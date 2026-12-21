@@ -92,8 +92,27 @@ public final class ControlloTracce: Sendable {
     private let pausa = Atomic<Bool>(false)
     private let livelloMicrofono = Atomic<UInt32>(0)
     private let livelloSistema = Atomic<UInt32>(0)
+    private let livelloNonScritto = Atomic<UInt32>(0)
 
     public init() {}
+
+    /// 0...1, di cio' che il microfono sente mentre la chiamata risulta in muto e sul disco va silenzio.
+    /// Serve solo ad accorgersi di un muto letto male: non si salva.
+    public var livelloInMuto: Float { Float(bitPattern: livelloNonScritto.load(ordering: .relaxed)) }
+
+    func misuraInMuto<C: Collection>(_ campioni: C) where C.Element == Int16 {
+        livelloNonScritto.store(Self.valore(campioni).bitPattern, ordering: .relaxed)
+    }
+
+    /// RMS in dBFS, da -50 (0) a 0 (1).
+    static func valore<C: Collection>(_ campioni: C) -> Float where C.Element == Int16 {
+        guard !campioni.isEmpty else { return 0 }
+        var somma: Double = 0
+        for c in campioni { let v = Double(c); somma += v * v }
+        let rms = (somma / Double(campioni.count)).squareRoot() / 32_768
+        let db = rms > 0 ? 20 * log10(rms) : -100
+        return Float(min(max((db + 50) / 50, 0), 1))
+    }
 
     /// In pausa le tracce scrivono silenzio: il tempo scorre, la voce non arriva al disco.
     public var inPausa: Bool { pausa.load(ordering: .relaxed) }
@@ -108,11 +127,7 @@ public final class ControlloTracce: Sendable {
     /// Misura un tratto scritto: RMS in dBFS, da -50 (0) a 0 (1).
     func misura<C: Collection>(_ campioni: C, traccia: Traccia) where C.Element == Int16 {
         guard !campioni.isEmpty else { return }
-        var somma: Double = 0
-        for c in campioni { let v = Double(c); somma += v * v }
-        let rms = (somma / Double(campioni.count)).squareRoot() / 32_768
-        let db = rms > 0 ? 20 * log10(rms) : -100
-        let valore = Float(min(max((db + 50) / 50, 0), 1))
+        let valore = Self.valore(campioni)
         if traccia == .microfono {
             livelloMicrofono.store(valore.bitPattern, ordering: .relaxed)
         } else {
@@ -123,6 +138,7 @@ public final class ControlloTracce: Sendable {
     func azzera() {
         livelloMicrofono.store(0, ordering: .relaxed)
         livelloSistema.store(0, ordering: .relaxed)
+        livelloNonScritto.store(0, ordering: .relaxed)
     }
 }
 

@@ -356,9 +356,9 @@ struct PulsantePieno: ButtonStyle {
             .padding(.horizontal, basso ? 12 : 20)
             .frame(maxWidth: largo ? .infinity : nil)
             .frame(height: basso ? 28 : 38)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .background(Capsule()
                 .fill(colore.opacity(configuration.isPressed ? 0.8 : 1)))
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(Capsule())
     }
 }
 

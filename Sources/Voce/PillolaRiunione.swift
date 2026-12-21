@@ -394,7 +394,11 @@ private struct VistaPillola: View {
                 } else {
                     Text(Self.tempo(contesto.date.timeIntervalSince(riunione.inizio))).monospacedDigit()
                 }
-                if riunioni.inMuto == true {
+                if riunioni.sospettoMuto {
+                    Button("Ti sento: registra la mia voce") { riunioni.registraComunque() }
+                        .foregroundStyle(Color.brace)
+                        .help("Vocely ti legge in muto nella chiamata, ma sente la tua voce. Premi se non sei in muto.")
+                } else if riunioni.inMuto == true {
                     Image(systemName: "mic.slash.fill").foregroundStyle(.white.opacity(0.7))
                         .help("Sei in muto: la tua voce non si registra")
                 }

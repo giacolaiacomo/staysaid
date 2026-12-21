@@ -5,6 +5,9 @@ import os, sys
 
 EN = {
 # barra laterale e finestra
+"Ti sento: registra la mia voce": "I can hear you: record my voice",
+"Vocely ti legge in muto nella chiamata, ma sente la tua voce. Premi se non sei in muto.": "Vocely reads you as muted in the call, but it can hear your voice. Click if you are not muted.",
+"Risulti in muto, ma ti sento parlare": "You look muted, but I can hear you talking",
 "Vocely è già accesa nella lista ma qui non cambia? Selezionala, toglila con il tasto «−» e accendila di nuovo.": "Vocely is already on in the list but nothing changes here? Select it, remove it with the “−” button and turn it on again.",
 "Cerca aggiornamenti": "Check for updates",
 "Cerca aggiornamenti…": "Check for Updates…",

@@ -594,6 +594,7 @@ private final class SessioneRiunioneMicrofono: @unchecked Sendable {
                 // In muto nella chiamata o in pausa: la voce non arriva mai al disco, il tempo si'.
                 try [Int16](repeating: 0, count: pezzo.count).withUnsafeBufferPointer { try scrittore.scrivi($0, host: host) }
                 controllo.misura([0], traccia: .microfono)
+                if muto.inMuto, !controllo.inPausa { controllo.misuraInMuto(pezzo) }
             } else {
                 try scrittore.scrivi(pezzo, host: host)
                 controllo.misura(pezzo, traccia: .microfono)

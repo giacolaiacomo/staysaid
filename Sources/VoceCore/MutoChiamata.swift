@@ -14,6 +14,25 @@ public final class InterruttoreMuto: Sendable {
     public func imposta(_ muto: Bool) { chiuso.store(muto, ordering: .relaxed) }
 }
 
+/// Si accorge di un muto letto male: la chiamata risulta in muto, ma il microfono sente una voce mentre gli altri tacciono.
+/// Non registra niente da solo: dice solo quando avvisare, e chi registra decide.
+struct SospettoMuto {
+    /// Voce nel microfono: sopra circa -35 dBFS, nella scala 0...1 di `ControlloTracce`.
+    static let voce: Float = 0.3
+    /// Gli altri tacciono: sotto circa -42 dBFS. Con le casse la loro voce rientra nel microfono e non deve contare.
+    static let quiete: Float = 0.15
+    /// Quanta voce serve, sommata, prima di avvisare: una frase detta a qualcuno nella stanza non basta.
+    static let quanta: TimeInterval = 8
+
+    private var sentita: TimeInterval = 0
+
+    /// Un giro di lettura in muto. Vero quando la voce sentita arriva a `quanta`.
+    mutating func passo(microfono: Float, sistema: Float, durata: TimeInterval) -> Bool {
+        if microfono >= Self.voce, sistema < Self.quiete { sentita += durata }
+        return sentita >= Self.quanta
+    }
+}
+
 /// Dice se chi registra e' in muto nella chiamata.
 public protocol LettoreMuto: Sendable {
     /// `app`: radice del bundle, come `Chiamata.id`. Nil se adesso non si riesce a leggere.

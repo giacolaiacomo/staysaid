@@ -11,6 +11,11 @@ public final class CoordinatoreRiunioni {
     public private(set) var spazio: Int64 = 0
     /// Nil finche' non si riesce a leggere dalla chiamata. In muto la voce di chi registra non si scrive.
     public private(set) var inMuto: Bool?
+    /// La chiamata risulta in muto ma il microfono sente parlare: forse il muto e' letto male. Chi registra decide.
+    public private(set) var sospettoMuto = false
+    @ObservationIgnored private var sospetto = SospettoMuto()
+    /// Scelta di chi registra per questa riunione: il muto letto dalla chiamata non conta piu'.
+    @ObservationIgnored private var mutoIgnorato = false
     /// La registrazione in corso e' in pausa: le tracce scrivono silenzio.
     public private(set) var inPausa = false
     /// Pausa e volume delle tracce, condivisi con i registratori.
@@ -498,6 +503,7 @@ public final class CoordinatoreRiunioni {
                 let letto = await lettore.inMuto(app: app)
                 guard !Task.isCancelled, let self, self.sessioneAttiva == sessione else { return }
                 self.segnaMuto(letto)
+                self.controllaSospetto()
                 if self.inMuto == nil, !avvisato, ContinuousClock.now >= limite {
                     avvisato = true
                     self.avviso("Non vedo se sei in muto: registro sempre la tua voce", errore: true)
@@ -508,14 +514,37 @@ public final class CoordinatoreRiunioni {
 
     /// Se non si legge resta l'ultimo stato: con la scheda della chiamata nascosta il pulsante sparisce, il muto no.
     private func segnaMuto(_ letto: Bool?) {
-        guard let letto, letto != inMuto else { return }
+        guard !mutoIgnorato, let letto, letto != inMuto else { return }
         interruttore.imposta(letto)
         inMuto = letto
+    }
+
+    /// In muto con una voce nel microfono mentre gli altri tacciono: dopo qualche secondo si avvisa, una volta.
+    private func controllaSospetto() {
+        guard inMuto == true, !inPausa, !mutoIgnorato else { sospetto = SospettoMuto(); return }
+        let scattato = sospetto.passo(microfono: controllo.livelloInMuto, sistema: controllo.livello(.sistema),
+                                      durata: Double(Self.intervalloMuto.components.attoseconds) / 1e18)
+        if scattato, !sospettoMuto {
+            sospettoMuto = true
+            avviso("Risulti in muto, ma ti sento parlare", errore: true)
+        }
+    }
+
+    /// Chi registra dice che non e' in muto: da qui alla fine della riunione la sua voce si registra sempre.
+    public func registraComunque() {
+        guard sospettoMuto || inMuto == true else { return }
+        mutoIgnorato = true
+        sospettoMuto = false
+        interruttore.imposta(false)
+        inMuto = nil
     }
 
     private func lasciaMuto() {
         ascoltoMuto?.cancel()
         ascoltoMuto = nil
+        sospettoMuto = false
+        mutoIgnorato = false
+        sospetto = SospettoMuto()
         interruttore.imposta(false)
         inMuto = nil
     }

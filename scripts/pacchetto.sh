@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSIONE=0.11.1
+VERSIONE=0.11.2
 # Aggiornamenti (Sparkle): la meta' pubblica della chiave EdDSA; la privata sta nel portachiavi (account «vocely»).
 CHIAVE_AGGIORNAMENTI="q/Cvfgnv/AR+gu79C12gfLaBV4tUqqvJasLSgfCMVKE="
 ELENCO_AGGIORNAMENTI="https://github.com/giacolaiacomo/vocely/releases/latest/download/appcast.xml"
@@ -98,8 +98,14 @@ IDENTITA="$(security find-identity -v -p codesigning | awk -v f="$FIRMA" 'index(
 MARCA=""
 if [ "$FIRMA" = "Developer ID Application" ]; then MARCA="--timestamp"; fi
 if [ -z "$IDENTITA" ]; then
-    echo "pacchetto: nessuna identita' di firma «${FIRMA}» nel portachiavi" >&2
-    exit 1
+    if [ "$FIRMA" = "Developer ID Application" ]; then
+        echo "pacchetto: nessuna identita' di firma «${FIRMA}» nel portachiavi" >&2
+        exit 1
+    fi
+    # Chi costruisce dal codice senza un certificato Apple: firma locale. L'app gira su questo Mac;
+    # macOS richiede i permessi a ogni nuova costruzione.
+    echo "pacchetto: nessun certificato «${FIRMA}», firmo in locale (ad hoc)" >&2
+    IDENTITA="-"
 fi
 
 xattr -cr "$APP"

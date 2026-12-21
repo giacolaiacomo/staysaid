@@ -178,6 +178,10 @@ struct PannelloMenu: View {
                 Text(riunione.inizio, style: .timer).monospacedDigit().font(.system(size: 13)).foregroundStyle(.secondary)
             }
             Text(testoMuto(riunioni.inMuto)).font(.system(size: 12.5)).foregroundStyle(.secondary)
+            if riunioni.sospettoMuto {
+                Button("Ti sento: registra la mia voce") { riunioni.registraComunque() }
+                    .buttonStyle(.plain).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Color.vermiglio)
+            }
         }
         .scheda(margine: 12)
     }
@@ -186,8 +190,8 @@ struct PannelloMenu: View {
         if let riunioni {
             switch riunioni.stato {
             case .nessuna:
-                Button { chiudi(); riunioni.avviaAMano() } label: { etichetta("Registra riunione", punto: true) }
-                    .buttonStyle(PulsanteChiaro(basso: true))
+                Button { chiudi(); riunioni.avviaAMano() } label: { etichetta("Registra riunione", punto: true, suPieno: true) }
+                    .buttonStyle(PulsantePieno(largo: true, basso: true))
             case .chiede:
                 Button { chiudi(); riunioni.rispondi(registra: true) } label: { etichetta("Registra riunione", punto: true) }
                     .buttonStyle(PulsantePieno(largo: true, basso: true))
@@ -207,10 +211,10 @@ struct PannelloMenu: View {
         }
     }
 
-    private func etichetta(_ testo: String, punto: Bool) -> some View {
+    private func etichetta(_ testo: String, punto: Bool, suPieno: Bool = false) -> some View {
         HStack(spacing: 7) {
             if punto {
-                Circle().fill(Color.vermiglio).frame(width: 9, height: 9)
+                Circle().fill(suPieno ? Color.white : Color.vermiglio).frame(width: 8, height: 8)
             } else {
                 RoundedRectangle(cornerRadius: 2).fill(.white).frame(width: 8, height: 8)
             }
@@ -328,9 +332,9 @@ struct PulsanteChiaro: ButtonStyle {
             .padding(.horizontal, 18)
             .frame(maxWidth: largo ? .infinity : nil)
             .frame(height: basso ? 30 : 38)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .background(Capsule()
                 .fill(Color.white.opacity(configuration.isPressed ? 0.7 : 1)))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.inchiostro.opacity(0.14)))
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(Capsule().strokeBorder(Color.inchiostro.opacity(0.14)))
+            .contentShape(Capsule())
     }
 }
