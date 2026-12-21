@@ -1,0 +1,128 @@
+<div align="center">
+
+<img src="docs/icon.png" width="128" height="128" alt="Vocely icon">
+
+# Vocely
+
+**Talk instead of typing. Keep every meeting, word for word.**<br>
+Dictation anywhere on your Mac and meeting transcripts with who said what, all on your Mac.
+
+<a href="https://github.com/giacolaiacomo/vocely/releases/latest/download/Vocely.dmg"><img src="docs/download.svg" width="280" height="60" alt="Download for macOS"></a>
+
+<sub>macOS 15+ · Apple Silicon · signed &amp; notarized · updates itself · free</sub>
+
+<br>
+
+<a href="https://github.com/giacolaiacomo/vocely/releases/latest"><img src="https://img.shields.io/github/v/release/giacolaiacomo/vocely?label=release&color=D9583B" alt="Latest release"></a>
+<img src="https://img.shields.io/badge/macOS-15%2B-black?logo=apple" alt="macOS 15+">
+<img src="https://img.shields.io/badge/runs-on%20your%20Mac-2ea44f" alt="Runs on your Mac">
+<img src="https://img.shields.io/badge/account-none-2ea44f" alt="No account">
+<img src="https://img.shields.io/badge/telemetry-none-2ea44f" alt="No telemetry">
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT"></a>
+
+</div>
+
+<br>
+
+<p align="center">
+  <img src="docs/hero.png" alt="A meeting open in Vocely: the transcript with speakers, the waveform coloured by who is talking, the word being played highlighted">
+</p>
+<p align="center"><sub>Images use made-up demo data.</sub></p>
+
+Vocely lives in the menu bar and does two things.
+
+**Dictation.** Tap a key, talk, tap again: the text lands where your cursor is, in any app, without the "ehm".
+
+**Meetings.** When a call starts, Vocely asks whether to record it. Afterwards you get the transcript with one line per speaker, and you can listen back with the text following the audio word by word.
+
+Both run on your Mac with [Cohere Transcribe 2](https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf). There is no account and no subscription, and nothing you say is uploaded.
+
+<p align="center">
+  <img src="docs/opening.gif" width="720" alt="Vocely's opening animation: three voice lines become the V mark">
+</p>
+
+## Dictation
+
+<img src="docs/dictations.png" alt="The Dictations section: status, today's numbers, the key gestures and the history">
+
+| Gesture | What happens |
+|---|---|
+| **Tap** the key | Starts listening. Tap again to stop and type the text. |
+| **Hold** the key | Dictates for as long as you hold it. |
+| **Double tap** to finish | Types the text without pressing Return. |
+| **Esc** | Cancels. |
+
+- The key is the right Command by default. You can pick right Option, right Control or Fn.
+- Clean style removes filler words; word-for-word keeps everything.
+- Pick the language you dictate in, or let Vocely detect it.
+- A **dictionary** fixes the names and words the model gets wrong, every time.
+- For the apps you choose, Vocely presses Return after typing: handy in chats and terminals.
+- Follows the system microphone, or one you pick. Plug in AirPods mid-sentence and it carries on.
+
+## Meetings
+
+<img src="docs/meetings.png" alt="The Meetings section: filters, today's calendar, people, and the list of meetings with their waveforms">
+
+- **Asks, never assumes.** Vocely notices when an app starts a call (Meet in the browser, Zoom, Teams, WhatsApp, FaceTime…) and asks whether to record.
+- **Two tracks.** Your microphone and the other people's audio are recorded separately, so your voice is always "You".
+- **Muted means muted.** While you are muted in the call, your microphone is not recorded.
+- **Who said what.** The other speakers are told apart automatically. Give them a name once and it applies to the whole transcript.
+- **Read and listen.** The waveform shows who talks when. Click any line to listen from there; the current word is highlighted. 1×, 1.5× and 2×.
+- **Import audio.** Drop a recording made elsewhere and it is transcribed the same way.
+- **Plain files.** Every transcript is a Markdown file in `~/Vocely`, ready for your notes or your own tools.
+
+## Settings
+
+<img src="docs/settings.png" alt="The Settings section, with the state of permissions and model at a glance">
+
+Everything is in four tabs, with the state of permissions and model always visible. English and Italian.
+
+## Install
+
+1. Download **[Vocely.dmg](https://github.com/giacolaiacomo/vocely/releases/latest/download/Vocely.dmg)** and drag Vocely to Applications.
+2. Open it. The first launch walks you through the permissions and downloads the models (about 2.5 GB, once).
+3. Tap the right Command key and talk.
+
+Vocely checks for new versions by itself and asks before installing one. You can also check from Settings or from the menu bar icon.
+
+Requirements: macOS 15 or later, a Mac with Apple Silicon, about 3 GB of free disk space.
+
+## Privacy
+
+- Audio and text never leave your Mac. Transcription runs in a local process.
+- Two network requests in all: the one-time model download from Hugging Face, verified with a checksum, and a daily check for a new version on GitHub.
+- No account, no telemetry, no crash reporting.
+
+Details in [SECURITY.md](SECURITY.md).
+
+## Build from source
+
+You need the Xcode command line tools and `cmake`.
+
+```sh
+git clone https://github.com/giacolaiacomo/vocely.git
+cd vocely
+scripts/prepara-motore.sh   # fetches and builds transcribe.cpp at the pinned commit
+scripts/verifica.sh         # builds and runs the tests
+scripts/pacchetto.sh        # makes prodotti/Vocely.app
+```
+
+The code and its comments are written in Italian.
+
+## Known limits
+
+Vocely is young. Today:
+
+- Reading the mute state does not work with every call app yet. If Vocely shows you as muted while you are talking, tell me which app you were using.
+- Without headphones, the other people's voices come back into your microphone. The transcript and the playback filter it out, but while people talk over each other some of your words can be lost.
+- Apple Silicon only.
+
+## Thanks
+
+- [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) runs the models.
+- [Cohere Transcribe 2](https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf) and Nemotron 3 Diarization are downloaded from their repositories and keep their own licences.
+- Titles are set in [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) (OFL).
+
+## Licence
+
+[MIT](LICENSE)

@@ -1,0 +1,8 @@
+.build/
+terze/
+.superpowers/
+docs/superpowers/
+*.gguf
+.DS_Store
+prodotti/
+__pycache__/

@@ -1,0 +1,1217 @@
+import AppKit
+import AVFoundation
+import EventKit
+import ServiceManagement
+import SwiftUI
+import UniformTypeIdentifiers
+import VoceCore
+
+/// Finestra classica: barra laterale con il marchio, a destra la sezione su fondo carta.
+struct FinestraVoce: View {
+    let ambiente: Ambiente
+
+    private enum Sezione: Hashable, CaseIterable, Identifiable {
+        case dettature, riunioni, dizionario, impostazioni
+        var id: Self { self }
+        var nome: String {
+            switch self {
+            case .dettature: "Dettature"
+            case .riunioni: "Riunioni"
+            case .dizionario: "Dizionario"
+            case .impostazioni: "Impostazioni"
+            }
+        }
+        var icona: String {
+            switch self {
+            case .dettature: "text.bubble"
+            case .riunioni: "person.2"
+            case .dizionario: "character.book.closed"
+            case .impostazioni: "gearshape"
+            }
+        }
+    }
+
+    @State private var sezione: Sezione
+    /// Solo per le anteprime: la sezione Riunioni si apre sulla riunione piu' recente.
+    private let apriRiunione: Bool
+    /// `apri` serve alle anteprime: il nome della sezione da mostrare.
+    init(ambiente: Ambiente, apri: String? = nil) {
+        self.ambiente = ambiente
+        let scelta: Sezione = switch apri {
+        case "riunioni", "lettore": .riunioni
+        case "dizionario": .dizionario
+        case "impostazioni": .impostazioni
+        default: .dettature
+        }
+        _sezione = State(initialValue: scelta)
+        apriRiunione = apri == "lettore"
+    }
+
+    var body: some View {
+        Group {
+            if ambiente.preparazione.aperta {
+                Benvenuto(preparazione: ambiente.preparazione)
+            } else {
+                contenuto
+            }
+        }
+        .foregroundStyle(Color.inchiostro)
+        .environment(\.colorScheme, .light)
+        .tint(.vermiglio)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ignoresSafeArea(edges: .top)
+        .onReceive(NotificationCenter.default.publisher(for: .apriSezione)) { nota in
+            if let nome = nota.object as? String, let s = Sezione.allCases.first(where: { "\($0)" == nome }) { sezione = s }
+        }
+        .background {
+            Group {
+            // Comando+1…4 cambia sezione, Comando+virgola apre le Impostazioni.
+            ForEach(Array(Sezione.allCases.enumerated()), id: \.offset) { n, s in
+                Button("") { sezione = s }.keyboardShortcut(KeyEquivalent(Character("\(n + 1)")), modifiers: .command)
+            }
+            Button("") { sezione = .impostazioni }.keyboardShortcut(",", modifiers: .command)
+            }
+            .opacity(0)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private var contenuto: some View {
+        HStack(spacing: 0) {
+            binario
+            switch sezione {
+            case .dettature: VistaDettature(coordinatore: ambiente.coordinatore)
+            case .riunioni: VistaRiunioni(riunioni: ambiente.riunioni, trascrizione: ambiente.trascrizione, apriPrima: apriRiunione)
+            case .dizionario: VistaDizionario(archivio: ambiente.archivio)
+            case .impostazioni: Impostazioni(preparazione: ambiente.preparazione) { ambiente.applicaScelte() }
+            }
+        }
+        .background(Color.carta)
+    }
+
+    /// Binario scuro a sinistra: il segno, le sezioni come icone, in fondo le impostazioni.
+    private var binario: some View {
+        VStack(spacing: 8) {
+            LogoVoce().fill(Color.brace).frame(width: 30, height: 18).padding(.bottom, 14)
+            ForEach(Array([Sezione.dettature, .riunioni, .dizionario].enumerated()), id: \.offset) { n, s in voce(s, numero: n + 1) }
+            Spacer()
+            voce(.impostazioni, numero: nil)
+        }
+        .padding(.top, 54)
+        .padding(.bottom, 14)
+        .frame(width: 76)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Color.inchiostro)
+    }
+
+    private func voce(_ s: Sezione, numero: Int?) -> some View {
+        let scelta = sezione == s
+        return Button {
+            sezione = s
+        } label: {
+            Image(systemName: s.icona)
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(scelta ? Color.white : Color.carta.opacity(0.6))
+                .frame(width: 44, height: 44)
+                .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(scelta ? Color.brace : .clear))
+                .shadow(color: scelta ? Color.brace.opacity(0.35) : .clear, radius: 7, y: 3)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("\(s.nome.loc)  \(numero.map { "⌘\($0)" } ?? "⌘,")")
+        .accessibilityLabel(s.nome.loc)
+        .accessibilityAddTraits(scelta ? .isSelected : [])
+    }
+}
+
+/// La colonna di mezzo, uguale in ogni sezione: il titolo e sotto cio' che guida il contenuto a destra.
+struct Colonna<Contenuto: View>: View {
+    let titolo: String
+    @ViewBuilder let contenuto: Contenuto
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(titolo.loc).font(Caratteri.titolo(24, peso: 750)).tracking(-0.4)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 12)
+                contenuto
+            }
+            .padding(.top, 30)
+            .frame(width: 272, alignment: .leading)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .background(Color.sabbiaChiara)
+            Rectangle().fill(Color.inchiostro.opacity(0.1)).frame(width: 1)
+        }
+    }
+}
+
+/// Titoletto di un gruppo dentro la colonna.
+struct TitolettoColonna: View {
+    let testo: String
+
+    var body: some View {
+        Text(testo.loc).font(.system(size: 10.5, weight: .bold)).tracking(0.7).textCase(.uppercase)
+            .foregroundStyle(Color.grigio.opacity(0.85))
+            .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 6)
+    }
+}
+
+/// Una riga della colonna che si sceglie: a sinistra il nome, a destra un numero o un valore.
+struct RigaColonna: View {
+    let nome: String
+    var valore: String? = nil
+    var simbolo: String? = nil
+    var scelta = false
+    /// Un pallino di stato al posto del simbolo: verde se va, rosso se manca.
+    var pallino: Bool? = nil
+    var azione: (() -> Void)? = nil
+
+    var body: some View {
+        let riga = HStack(spacing: 9) {
+            if let pallino {
+                Circle().fill(pallino ? Color(.sRGB, red: 0.31, green: 0.61, blue: 0.43) : Color.vermiglio).frame(width: 7, height: 7).frame(width: 16)
+            } else if let simbolo {
+                Image(systemName: simbolo).font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(scelta ? Color.vermiglio : Color.grigio).frame(width: 16)
+            }
+            Text(nome).font(.system(size: 13, weight: scelta ? .semibold : .regular)).lineLimit(1)
+            Spacer(minLength: 6)
+            if let valore { Text(valore).font(.system(size: 12)).monospacedDigit().foregroundStyle(Color.grigio).lineLimit(1) }
+        }
+        .padding(.leading, 13)
+        .padding(.trailing, 16)
+        .frame(height: 30)
+        .background(scelta ? Color.carta : .clear)
+        .overlay(alignment: .leading) { Rectangle().fill(scelta ? Color.vermiglio : .clear).frame(width: 3) }
+        .contentShape(Rectangle())
+        if let azione {
+            Button(action: azione) { riga }.buttonStyle(.plain).accessibilityAddTraits(scelta ? .isSelected : [])
+        } else {
+            riga
+        }
+    }
+}
+
+/// Le dettature: a sinistra lo stato e i gesti del tasto, a destra la cronologia.
+private struct VistaDettature: View {
+    let coordinatore: Coordinatore
+    @State private var ricerca = ""
+
+    private var stato: (testo: String, acceso: Bool) {
+        switch coordinatore.stato {
+        case .ferma: ("Pronta", false)
+        case .registra: ("Ti ascolto", true)
+        case .trascrive: ("Trascrivo…", true)
+        case .errore: ("Qualcosa non va", true)
+        }
+    }
+
+    /// Dettature, parole e minuti risparmiati da `inizio` a oggi. A scrivere si fanno circa 40 parole al minuto.
+    private func numeri(da inizio: Date) -> (dettature: Int, parole: Int, risparmiati: Int) {
+        let voci = coordinatore.ultime.filter { $0.data >= inizio }
+        let parole = voci.reduce(0) { $0 + ($1.testo ?? "").split(separator: " ").count }
+        let minuti = Double(parole) / 40 - voci.reduce(0) { $0 + $1.durata } / 60
+        return (voci.count, parole, max(0, Int(minuti.rounded())))
+    }
+
+    private func numero(_ valore: Int, _ nome: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(verbatim: valore.formatted()).font(Caratteri.titolo(19, peso: 750)).monospacedDigit()
+            Text(nome.loc).font(.system(size: 11)).foregroundStyle(Color.grigio)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Colonna(titolo: "Dettature") {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
+                        Circle().fill(stato.acceso ? Color.brace : Color.carta.opacity(0.4)).frame(width: 8, height: 8)
+                        Text(stato.testo.loc).font(.system(size: 13.5, weight: .bold))
+                        Spacer()
+                        Tasto(nome: Scelte.tasto.nome, scuro: true, piccolo: true)
+                    }
+                    // Le tre righe della voce: ferme da pronta, vive mentre ascolta.
+                    TimelineView(.animation(paused: !stato.acceso)) { orologio in
+                        SegnoVivo(forma: 0, traccia: 1, centro: CGPoint(x: 104, y: 17), larghezza: 13,
+                                  battito: stato.acceso ? orologio.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 600) : 1.3,
+                                  ampiezza: 0.34)
+                            .fill(Color.brace)
+                    }
+                    .frame(height: 34)
+                    .frame(maxWidth: .infinity)
+                    .clipped()
+                    .accessibilityHidden(true)
+                }
+                .foregroundStyle(Color.carta)
+                .padding(14)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.inchiostro))
+                .shadow(color: Color.inchiostro.opacity(0.2), radius: 10, y: 5)
+                .padding(.horizontal, 16)
+                .accessibilityElement(children: .combine)
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        let oggi = numeri(da: Calendar.current.startOfDay(for: Date()))
+                        let settimana = numeri(da: Calendar.current.date(byAdding: .day, value: -6, to: Calendar.current.startOfDay(for: Date())) ?? Date())
+                        TitolettoColonna(testo: "Oggi")
+                        HStack(spacing: 8) {
+                            numero(oggi.dettature, "dettature")
+                            numero(oggi.parole, "parole")
+                            numero(oggi.risparmiati, "min risparmiati")
+                        }
+                        .padding(.horizontal, 16)
+                        Text("Negli ultimi 7 giorni: %d parole, circa %d min risparmiati rispetto a scriverle.".loc(settimana.parole, settimana.risparmiati))
+                            .font(.system(size: 11.5)).foregroundStyle(Color.grigio).fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 16).padding(.top, 8)
+
+                        TitolettoColonna(testo: "In uso")
+                        RigaColonna(nome: "Microfono".loc, valore: Microfoni.elenco().first { $0.id == Scelte.microfono }?.nome ?? "Quello di sistema".loc, simbolo: "mic") {
+                            NotificationCenter.default.post(name: .apriSezione, object: "impostazioni")
+                        }
+                        RigaColonna(nome: "Lingua".loc, valore: Scelte.codiceLingua == "auto" ? "Automatica".loc : (Scelte.lingue.first { $0.codice == Scelte.codiceLingua }?.nome ?? Scelte.codiceLingua), simbolo: "globe") {
+                            NotificationCenter.default.post(name: .apriSezione, object: "impostazioni")
+                        }
+
+                        TitolettoColonna(testo: "Come si usa")
+                        VStack(alignment: .leading, spacing: 11) {
+                            gesto("hand.tap", "Un tocco", "Inizia. Un altro tocco finisce e scrive.")
+                            gesto("hand.point.down", "Tieni premuto", "Detti finché lo tieni giù.")
+                            gesto("return", "Due tocchi alla fine", "Scrive senza premere Invio.")
+                            gesto("escape", "Esc", "Annulla la dettatura.")
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.top, 2)
+                        .padding(.bottom, 16)
+                    }
+                }
+                .scrollIndicators(.never)
+            }
+            VStack(spacing: 10) {
+                HStack {
+                    Text("Oggi e i giorni scorsi").font(.system(size: 13)).foregroundStyle(Color.grigio)
+                    Spacer()
+                    CampoRicerca(testo: $ricerca, invito: "Cerca nelle dettature").frame(width: 240)
+                }
+                .padding(.horizontal, 24)
+                Cronologia(coordinatore: coordinatore, ricerca: ricerca)
+            }
+            .padding(.top, 30)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    private func gesto(_ simbolo: String, _ nome: String, _ cosa: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: simbolo)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Color.vermiglio)
+                .frame(width: 28, height: 28)
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(nome.loc).font(.system(size: 12.5, weight: .semibold))
+                Text(cosa.loc).font(.system(size: 11.5)).foregroundStyle(Color.grigio).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+// MARK: stile
+
+extension View {
+    /// Il contenuto che scorre sfuma verso i bordi invece di finire tagliato.
+    func sfumaBordi() -> some View {
+        mask {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 10)
+                Rectangle()
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 32)
+            }
+        }
+    }
+
+    /// Scheda bianca con angoli morbidi e ombra leggera.
+    func scheda(margine: CGFloat = 14) -> some View {
+        padding(margine)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white))
+            .shadow(color: .black.opacity(0.06), radius: 10, y: 3)
+            .shadow(color: .black.opacity(0.04), radius: 1, y: 1)
+    }
+}
+
+/// Pulsante pieno, vermiglio salvo diversa indicazione.
+struct PulsantePieno: ButtonStyle {
+    var colore: Color = .vermiglio
+    var largo = false
+    /// Piu' basso e stretto, per i comandi secondari.
+    var basso = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: basso ? 12.5 : 14, weight: .semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, basso ? 12 : 20)
+            .frame(maxWidth: largo ? .infinity : nil)
+            .frame(height: basso ? 28 : 38)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(colore.opacity(configuration.isPressed ? 0.8 : 1)))
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+}
+
+/// Etichetta piccola di stato.
+struct Chip: View {
+    let testo: String
+    var colore: Color? = nil
+
+    var body: some View {
+        Text(testo.loc)
+            .font(.system(size: 11.5, weight: .medium))
+            .foregroundStyle(colore ?? Color.inchiostro.opacity(0.75))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill((colore ?? Color.inchiostro).opacity(colore == nil ? 0.06 : 0.12)))
+    }
+}
+
+/// Icona d'azione senza bordo, grigia.
+struct Azione: View {
+    let simbolo: String
+    let nome: String
+    /// Vero per le azioni senza effetto visibile (copia): dopo il clic l'icona diventa una spunta per un attimo.
+    var conferma = false
+    let azione: () -> Void
+    @State private var fatta = false
+
+    var body: some View {
+        Button {
+            azione()
+            guard conferma else { return }
+            fatta = true
+            Task {
+                try? await Task.sleep(for: .seconds(1.2))
+                fatta = false
+            }
+        } label: {
+            Image(systemName: fatta ? "checkmark" : simbolo)
+                .font(.system(size: 13, weight: fatta ? .bold : .medium))
+                .foregroundStyle(fatta ? AnyShapeStyle(Color.vermiglio) : AnyShapeStyle(.secondary))
+                .frame(width: 24, height: 24)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(nome.loc)
+        .accessibilityLabel(nome.loc)
+    }
+}
+
+/// Campo di ricerca a pillola bianca.
+struct CampoRicerca: View {
+    @Binding var testo: String
+    let invito: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField(invito.loc, text: $testo).textFieldStyle(.plain)
+            if !testo.isEmpty {
+                Button { testo = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Cancella la ricerca")
+            }
+        }
+        .font(.system(size: 14))
+        .padding(.horizontal, 12)
+        .frame(height: 36)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.inchiostro.opacity(0.12)))
+    }
+}
+
+/// Elenco vuoto.
+struct Vuoto: View {
+    let titolo: String
+    let simbolo: String
+    let descrizione: String
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: simbolo)
+                .font(.system(size: 22, weight: .medium))
+                .foregroundStyle(Color.vermiglio)
+                .frame(width: 56, height: 56)
+                .background(Circle().fill(Color.vermiglio.opacity(0.1)))
+                .padding(.bottom, 6)
+            Text(titolo.loc).font(Caratteri.titolo(20))
+            Text(descrizione.loc).font(.system(size: 13.5)).foregroundStyle(Color.grigio).multilineTextAlignment(.center)
+        }
+        .padding(32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// «Oggi 18:42», «Ieri 17:03», «15 dic 10:15».
+private func quando(_ data: Date) -> String {
+    let ora = data.formatted(.dateTime.hour().minute())
+    let calendario = Calendar.current
+    if calendario.isDateInToday(data) { return "Oggi %@".loc(ora) }
+    if calendario.isDateInYesterday(data) { return "Ieri %@".loc(ora) }
+    return "\(data.formatted(.dateTime.day().month(.abbreviated))) \(ora)"
+}
+
+// MARK: dettature
+
+private struct Cronologia: View {
+    let coordinatore: Coordinatore
+    let ricerca: String
+
+    private var filtrate: [Dettatura] {
+        let r = ricerca.trimmingCharacters(in: .whitespaces)
+        guard !r.isEmpty else { return coordinatore.ultime }
+        return coordinatore.ultime.filter { ($0.testo ?? "").localizedCaseInsensitiveContains(r) }
+    }
+
+    /// Le dettature raggruppate per giorno, dal piu' recente.
+    private var giorni: [(giorno: Date, voci: [Dettatura])] {
+        let calendario = Calendar.current
+        let gruppi = Dictionary(grouping: filtrate) { calendario.startOfDay(for: $0.data) }
+        return gruppi.keys.sorted(by: >).map { ($0, gruppi[$0] ?? []) }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if filtrate.isEmpty {
+                if ricerca.isEmpty {
+                    Vuoto(titolo: "Nessuna dettatura", simbolo: "waveform", descrizione: "Premi %@ per dettare.".loc(Scelte.tasto.nome))
+                } else {
+                    Vuoto(titolo: "Nessun risultato", simbolo: "magnifyingglass",
+                          descrizione: "Nessuna dettatura contiene «%@».".loc(ricerca))
+                }
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 8) {
+                        ForEach(giorni, id: \.giorno) { gruppo in
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(nome(gruppo.giorno)).font(.system(size: 13, weight: .semibold))
+                                Spacer()
+                                Text(riassunto(gruppo.voci)).font(.system(size: 12)).monospacedDigit().foregroundStyle(Color.grigio)
+                            }
+                            .padding(.horizontal, 4)
+                            .padding(.top, 8)
+                            VStack(spacing: 0) {
+                                ForEach(gruppo.voci) { d in
+                                    RigaDettatura(dettatura: d, coordinatore: coordinatore)
+                                    if d.id != gruppo.voci.last?.id {
+                                        Rectangle().fill(Color.filo).frame(height: 1).padding(.leading, 78)
+                                    }
+                                }
+                            }
+                            .scheda(margine: 0)
+                        }
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 28)
+                }
+                .scrollIndicators(.never)
+                .sfumaBordi()
+            }
+        }
+        .task { await coordinatore.ricarica() }
+    }
+
+    private func nome(_ giorno: Date) -> String {
+        let calendario = Calendar.current
+        if calendario.isDateInToday(giorno) { return "Oggi".loc }
+        if calendario.isDateInYesterday(giorno) { return "Ieri".loc }
+        let testo = giorno.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        return testo.prefix(1).uppercased() + testo.dropFirst()
+    }
+
+    /// «4 dettature · 1:06 di voce».
+    private func riassunto(_ voci: [Dettatura]) -> String {
+        let durata = Duration.seconds(voci.reduce(0) { $0 + $1.durata }).formatted(.time(pattern: .minuteSecond))
+        return voci.count == 1 ? "1 dettatura · %@ di voce".loc(durata) : "%d dettature · %@ di voce".loc(voci.count, durata)
+    }
+}
+
+private struct RigaDettatura: View {
+    let dettatura: Dettatura
+    let coordinatore: Coordinatore
+    @State private var sopra = false
+
+    private var audioPresente: Bool {
+        guard let audio = dettatura.audio else { return false }
+        return FileManager.default.fileExists(atPath: audio)
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(dettatura.data.formatted(.dateTime.hour().minute()))
+                    .font(.system(size: 13, weight: .semibold))
+                Text(Duration.seconds(dettatura.durata).formatted(.time(pattern: .minuteSecond)))
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Color.grigio)
+            }
+            .monospacedDigit()
+            .frame(width: 62, alignment: .leading)
+
+            if let testo = dettatura.testo {
+                Text(testo)
+                    .font(.system(size: 14))
+                    .lineSpacing(2.5)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                // Senza testo e senza errore mentre il motore lavora: e' in trascrizione, non fallita.
+                let inLavoro = dettatura.errore == nil && coordinatore.stato == .trascrive
+                Text((inLavoro ? "Trascrivo…" : dettatura.errore ?? "Non trascritta").loc)
+                    .font(.system(size: 14))
+                    .foregroundStyle(inLavoro ? Color.grigio : Color.vermiglio)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            HStack(spacing: 0) {
+                if let testo = dettatura.testo {
+                    Azione(simbolo: "doc.on.doc", nome: "Copia", conferma: true) { Coordinatore.copiaNegliAppunti(testo) }
+                }
+                if audioPresente {
+                    Azione(simbolo: "arrow.clockwise", nome: "Trascrivi di nuovo e copia", conferma: true) { coordinatore.riprova(dettatura.id) }
+                }
+                Azione(simbolo: "trash", nome: "Elimina") { Task { await coordinatore.elimina(dettatura.id) } }
+            }
+            .opacity(sopra ? 1 : 0.4)
+            .padding(.leading, 10)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
+        .background(sopra ? Color.inchiostro.opacity(0.025) : .clear)
+        .onHover { sopra = $0 }
+    }
+}
+
+// MARK: riunioni
+
+/// Barra che scorre mentre si trascrive: la trascrizione non sa a che punto e'.
+struct BarraLavoro: View {
+    @State private var posizione: CGFloat = 0
+
+    var body: some View {
+        GeometryReader { g in
+            Capsule().fill(Color.inchiostro.opacity(0.07))
+                .overlay(alignment: .leading) {
+                    Capsule().fill(Color.vermiglio)
+                        .frame(width: g.size.width * 0.35)
+                        .offset(x: posizione * g.size.width * 0.65)
+                }
+                .clipShape(Capsule())
+        }
+        .frame(height: 5)
+        .onAppear {
+            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { posizione = 1 }
+        }
+        .accessibilityLabel("Trascrizione in corso")
+    }
+}
+
+// MARK: dizionario
+
+private struct VistaDizionario: View {
+    let archivio: Archivio
+    @State private var voci: [VoceDizionario] = []
+    @State private var caricato = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Dizionario").font(Caratteri.titolo(24, peso: 750)).tracking(-0.4)
+                        Text("Dopo ogni trascrizione le parole a sinistra si scrivono come a destra. Mettici i nomi e le parole che Vocely sbaglia.")
+                            .font(.system(size: 13)).foregroundStyle(Color.grigio).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 12)
+                    Button {
+                        voci.append(VoceDizionario(sentito: "", scritto: ""))
+                    } label: {
+                        HStack(spacing: 6) { Image(systemName: "plus").font(.system(size: 11, weight: .bold)); Text("Aggiungi parola") }
+                    }
+                    .buttonStyle(PulsanteCapsula())
+                }
+                .padding(.horizontal, 4)
+                .padding(.bottom, 4)
+                if caricato && voci.isEmpty {
+                    Vuoto(titolo: "Dizionario vuoto", simbolo: "character.book.closed",
+                          descrizione: "Aggiungi i nomi e le parole che la trascrizione sbaglia.")
+                        .scheda()
+                } else if !voci.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach($voci) { $voce in
+                            HStack(spacing: 8) {
+                                CampoParola(invito: "Sentito", testo: $voce.sentito)
+                                Image(systemName: "arrow.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(.tertiary)
+                                CampoParola(invito: "Scritto", testo: $voce.scritto)
+                                Azione(simbolo: "trash", nome: "Elimina") {
+                                    let id = voce.id
+                                    voci.removeAll { $0.id == id }
+                                }
+                            }
+                            .padding(.vertical, 6)
+                            if voce.id != voci.last?.id { Divider().opacity(0.5) }
+                        }
+                    }
+                    .scheda(margine: 12)
+                }
+            }
+            .padding(.horizontal, 28)
+            .padding(.top, 30)
+            .padding(.bottom, 28)
+            .frame(maxWidth: 760, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .scrollIndicators(.never)
+        .task {
+            voci = await archivio.dizionario().voci
+            caricato = true
+        }
+        .task(id: voci) {
+            guard caricato else { return }
+            do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+            await salva()
+        }
+        .onDisappear { Task { await salva() } }
+    }
+
+    private func salva() async {
+        guard caricato else { return }
+        let valide = voci.filter { !$0.sentito.trimmingCharacters(in: .whitespaces).isEmpty }
+        try? await archivio.salva(Dizionario(voci: valide))
+    }
+}
+
+/// Campo di testo leggero dentro una scheda.
+private struct CampoParola: View {
+    let invito: String
+    @Binding var testo: String
+
+    var body: some View {
+        TextField(invito.loc, text: $testo)
+            .textFieldStyle(.plain)
+            .font(.system(size: 13.5))
+            .padding(.horizontal, 10)
+            .frame(height: 30)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.carta.opacity(0.7)))
+    }
+}
+
+// MARK: impostazioni
+
+/// Gruppo di impostazioni: titolo in grassetto e righe in una scheda bianca.
+private struct Gruppo<Contenuto: View>: View {
+    let titolo: String
+    @ViewBuilder let contenuto: Contenuto
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(titolo.loc).font(.system(size: 14, weight: .bold)).padding(.horizontal, 4)
+            VStack(alignment: .leading, spacing: 13) { contenuto }
+                .font(.system(size: 14.5))
+                .scheda(margine: 18)
+        }
+        .padding(.top, 6)
+    }
+}
+
+/// Riga con il nome a sinistra e lo stato o i comandi a destra.
+private struct Riga<Destra: View>: View {
+    let nome: String
+    @ViewBuilder let destra: Destra
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(nome.loc)
+            Spacer(minLength: 8)
+            destra
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.regular)
+        .frame(minHeight: 26)
+    }
+}
+
+/// Nota piccola e grigia sotto una riga.
+private struct Nota: View {
+    let testo: String
+
+    var body: some View {
+        Text(testo.loc)
+            .font(.system(size: 13))
+            .lineSpacing(2)
+            .foregroundStyle(Color.grigio)
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+private struct Impostazioni: View {
+    let preparazione: Preparazione
+    /// Da chiamare dopo ogni cambio di una scelta sulla dettatura.
+    let applica: () -> Void
+    @State private var linguaDettatura = Scelte.codiceLingua
+    @State private var stile = Scelte.stile
+    @State private var microfonoScelto = Scelte.microfono ?? ""
+    @State private var microfoni = Microfoni.elenco()
+    @State private var silenzio = Scelte.secondiSilenzio
+    @State private var giorniAudio = Scelte.giorniAudio
+    @State private var suoni = Scelte.suoni
+    @State private var tasto = Scelte.tasto
+    @State private var lingua = LinguaApp.scelta
+    @State private var linguaNuova: LinguaApp?
+    @State private var chiedeAzzera = false
+    @State private var microfono = AVCaptureDevice.authorizationStatus(for: .audio)
+    @State private var accessibilita = AXIsProcessTrusted()
+    @State private var calendario = CalendarioRiunioni.permesso
+    @State private var login = SMAppService.mainApp.status
+    @State private var erroreLogin: String?
+    @State private var modelloPresente = false
+    @State private var parlantiPresente = false
+    @State private var cartellaTesti = CartellaTesti.url
+    @State private var programmiInvio = ProgrammiInvio.lista
+    @State private var audioChiamate: ProvaAudio = UserDefaults.standard.bool(forKey: Self.chiaveAudio) ? .funziona : .daProvare
+
+    private enum ProvaAudio { case daProvare, inCorso, funziona, nonFunziona }
+    private static let chiaveAudio = "audioChiamateFunziona"
+
+    private enum Scheda: String, CaseIterable, Identifiable {
+        case dettatura = "Dettatura", riunioni = "Riunioni", generale = "Generale", avanzate = "Avanzate"
+        var id: Self { self }
+        var icona: String {
+            switch self {
+            case .dettatura: "mic"
+            case .riunioni: "person.2"
+            case .generale: "slider.horizontal.3"
+            case .avanzate: "wrench.and.screwdriver"
+            }
+        }
+        var cosa: String {
+            switch self {
+            case .dettatura: "Tasto, lingua, microfono"
+            case .riunioni: "Registrazione e file"
+            case .generale: "Permessi, avvio, lingua"
+            case .avanzate: "Modello e primo avvio"
+            }
+        }
+    }
+
+    @State private var scheda: Scheda = .dettatura
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Colonna(titolo: "Impostazioni") {
+                ForEach(Scheda.allCases) { s in
+                    let scelta = scheda == s
+                    Button { scheda = s } label: {
+                        HStack(spacing: 11) {
+                            Image(systemName: s.icona)
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(scelta ? Color.white : Color.vermiglio)
+                                .frame(width: 30, height: 30)
+                                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(scelta ? Color.vermiglio : .white))
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(s.rawValue.loc).font(.system(size: 13.5, weight: .semibold))
+                                Text(s.cosa.loc).font(.system(size: 11.5)).foregroundStyle(Color.grigio).lineLimit(1)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.leading, 13)
+                        .padding(.trailing, 12)
+                        .padding(.vertical, 9)
+                        .background(scelta ? Color.carta : .clear)
+                        .overlay(alignment: .leading) { Rectangle().fill(scelta ? Color.vermiglio : .clear).frame(width: 3) }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(scelta ? .isSelected : [])
+                }
+                TitolettoColonna(testo: "Stato")
+                RigaColonna(nome: "Microfono".loc, valore: (microfono == .authorized ? "Concesso" : "Manca").loc, pallino: microfono == .authorized) { scheda = .generale }
+                RigaColonna(nome: "Accessibilità".loc, valore: (accessibilita ? "Concesso" : "Manca").loc, pallino: accessibilita) { scheda = .generale }
+                RigaColonna(nome: "Calendario".loc, valore: (calendario == .fullAccess ? "Concesso" : "Manca").loc, pallino: calendario == .fullAccess) { scheda = .generale }
+                RigaColonna(nome: "Modello".loc, valore: (modelloPresente ? "Installato" : "Manca").loc, pallino: modelloPresente) { scheda = .avanzate }
+                Spacer()
+                HStack(spacing: 6) {
+                    Text(verbatim: "Vocely \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
+                        .foregroundStyle(Color.grigio)
+                    if Aggiornamenti.disponibili {
+                        Spacer(minLength: 4)
+                        Button("Cerca aggiornamenti") { Aggiornamenti.controlla() }
+                            .buttonStyle(.plain).foregroundStyle(Color.vermiglio).fontWeight(.semibold)
+                    }
+                }
+                .font(.system(size: 11))
+                .padding(.horizontal, 16).padding(.vertical, 9)
+            }
+        ScrollView {
+            VStack(spacing: 12) {
+                Text(scheda.rawValue.loc).font(Caratteri.titolo(22, peso: 750)).tracking(-0.3)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4).padding(.top, 30)
+                switch scheda {
+                case .dettatura:
+                    Gruppo(titolo: "Scorciatoia") {
+                        Riga(nome: "Tasto della dettatura") {
+                            Picker("Tasto della dettatura", selection: $tasto) {
+                                ForEach(TastoDettatura.allCases) { Text(verbatim: $0.nome).tag($0) }
+                            }
+                            .labelsHidden().fixedSize()
+                            .onChange(of: tasto) { Scelte.tasto = tasto; applica() }
+                        }
+                        Nota(testo: "Un tocco per iniziare e un altro per finire, oppure tienilo premuto mentre parli. Due tocchi veloci alla fine incollano senza Invio. Esc annulla.")
+                    }
+
+                    Gruppo(titolo: "Dettatura") {
+                        Riga(nome: "Lingua in cui detti") {
+                            Picker("Lingua in cui detti", selection: $linguaDettatura) {
+                                Text("Automatica").tag("auto")
+                                Divider()
+                                ForEach(Scelte.lingue, id: \.codice) { Text(verbatim: $0.nome).tag($0.codice) }
+                            }
+                            .labelsHidden().fixedSize()
+                            .onChange(of: linguaDettatura) { Scelte.codiceLingua = linguaDettatura; applica() }
+                        }
+                        Nota(testo: "Con «Automatica» Vocely riconosce la lingua da sola. Sulle frasi molto corte può sbagliare: se detti sempre nella stessa lingua, sceglila.")
+                        Divider().opacity(0.5)
+                        Riga(nome: "Stile") {
+                            Picker("Stile", selection: $stile) {
+                                Text("Pulito, senza «ehm»").tag(Stile.pulito)
+                                Text("Parola per parola").tag(Stile.fedele)
+                            }
+                            .labelsHidden().fixedSize()
+                            .onChange(of: stile) { Scelte.stile = stile; applica() }
+                        }
+                        Divider().opacity(0.5)
+                        Riga(nome: "Microfono") {
+                            Picker("Microfono", selection: $microfonoScelto) {
+                                Text("Quello di sistema").tag("")
+                                Divider()
+                                ForEach(microfoni) { Text(verbatim: $0.nome).tag($0.id) }
+                                // Scelto e ora scollegato: resta in lista, cosi' si capisce cosa e' impostato.
+                                if !microfonoScelto.isEmpty, !microfoni.contains(where: { $0.id == microfonoScelto }) {
+                                    Text("Non collegato").tag(microfonoScelto)
+                                }
+                            }
+                            .labelsHidden().fixedSize()
+                            .onChange(of: microfonoScelto) { Scelte.microfono = microfonoScelto.isEmpty ? nil : microfonoScelto; applica() }
+                        }
+                        Nota(testo: "Vale per la dettatura e per le riunioni, dalla prossima registrazione.")
+                        Divider().opacity(0.5)
+                        Riga(nome: "Ferma da sola dopo un silenzio di") {
+                            Picker("Ferma da sola dopo un silenzio di", selection: $silenzio) {
+                                Text("30 secondi").tag(30)
+                                Text("1 minuto").tag(60)
+                                Text("2 minuti").tag(120)
+                                Text("5 minuti").tag(300)
+                                Text("Mai").tag(0)
+                            }
+                            .labelsHidden().fixedSize()
+                            .onChange(of: silenzio) { Scelte.secondiSilenzio = silenzio; applica() }
+                        }
+                        Divider().opacity(0.5)
+                        Riga(nome: "Tieni l'audio delle dettature per") {
+                            Picker("Tieni l'audio delle dettature per", selection: $giorniAudio) {
+                                Text("1 giorno").tag(1)
+                                Text("7 giorni").tag(7)
+                                Text("30 giorni").tag(30)
+                                Text("Sempre").tag(0)
+                            }
+                            .labelsHidden().fixedSize()
+                            .onChange(of: giorniAudio) { Scelte.giorniAudio = giorniAudio }
+                        }
+                        Nota(testo: "Il testo resta sempre. L'audio serve per trascrivere di nuovo una dettatura.")
+                        Divider().opacity(0.5)
+                        Toggle(isOn: $suoni) {
+                            Text("Suono all'inizio e alla fine").frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .toggleStyle(.switch)
+                        .onChange(of: suoni) { Scelte.suoni = suoni }
+                    }
+
+                    Gruppo(titolo: "Invio dopo la dettatura") {
+                        Nota(testo: "In questi programmi Vocely incolla il testo e preme Invio, se il cursore è rimasto dov'era quando hai iniziato. Per incollare senza Invio, finisci la dettatura con due tocchi veloci del tasto.")
+                        ForEach(programmiInvio, id: \.self) { programma in
+                            Divider().opacity(0.5)
+                            Riga(nome: ProgrammiInvio.nome(programma)) {
+                                Button("Togli") { cambiaProgrammi(programmiInvio.filter { $0 != programma }) }
+                            }
+                        }
+                        Divider().opacity(0.5)
+                        Button("Aggiungi programma…") { aggiungiProgramma() }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                    }
+
+                case .riunioni:
+                    Gruppo(titolo: "Trascrizioni delle riunioni") {
+                        Text((cartellaTesti.path as NSString).abbreviatingWithTildeInPath)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .help(cartellaTesti.path)
+                        HStack(spacing: 8) {
+                            Button("Cambia cartella…") { scegliCartella() }
+                            Button("Mostra nel Finder") { mostraCartella() }
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+
+                case .generale:
+                    Gruppo(titolo: "Permessi") {
+                        Riga(nome: "Microfono") {
+                            Stato(attivo: microfono == .authorized, testo: testoMicrofono)
+                            if microfono == .notDetermined {
+                                Button("Consenti") {
+                                    Task {
+                                        _ = await AVCaptureDevice.requestAccess(for: .audio)
+                                        aggiorna()
+                                    }
+                                }
+                            } else if microfono != .authorized {
+                                Button("Apri Impostazioni") { apri("Privacy_Microphone") }
+                            }
+                        }
+                        Divider().opacity(0.5)
+                        Riga(nome: "Accessibilità") {
+                            Stato(attivo: accessibilita, testo: accessibilita ? "Consentita" : "Da consentire")
+                            if !accessibilita {
+                                Button("Apri Impostazioni") { apri("Privacy_Accessibility") }
+                            }
+                        }
+                        Divider().opacity(0.5)
+                        Riga(nome: "Calendario, per i nomi delle riunioni") {
+                            Stato(attivo: calendario == .fullAccess, testo: calendario == .fullAccess ? "Consentito" : "Da consentire")
+                            if calendario == .notDetermined {
+                                Button("Consenti") {
+                                    Task {
+                                        await CalendarioRiunioni.chiedi()
+                                        aggiorna()
+                                    }
+                                }
+                            } else if calendario != .fullAccess {
+                                Button("Apri Impostazioni") { apri("Privacy_Calendars") }
+                            }
+                        }
+                        Divider().opacity(0.5)
+                        Riga(nome: "Audio delle chiamate") {
+                            switch audioChiamate {
+                            case .daProvare: Stato(attivo: false, testo: "Da provare")
+                            case .inCorso: ProgressView().controlSize(.small)
+                            case .funziona: Stato(attivo: true, testo: "Funziona")
+                            case .nonFunziona: Stato(attivo: false, testo: "Non funziona")
+                            }
+                            Button("Prova") { provaAudio() }
+                                .disabled(audioChiamate == .inCorso)
+                            if audioChiamate == .nonFunziona {
+                                Button("Apri Impostazioni") { apri("Privacy_AudioCapture") }
+                            }
+                        }
+                    }
+
+                    Gruppo(titolo: "Avvio") {
+                        // Chiusura e non `set: cambiaLogin`: il riferimento al metodo manda in crash il compilatore (Swift 6.2.4).
+                        Toggle(isOn: Binding(get: { login == .enabled }, set: { attivo in cambiaLogin(attivo) })) {
+                            Text("Apri Vocely all'accesso").frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .toggleStyle(.switch)
+                        .tint(.vermiglio)
+                        if login == .requiresApproval {
+                            Riga(nome: "Da approvare in Elementi login.") {
+                                Button("Apri") { SMAppService.openSystemSettingsLoginItems() }
+                            }
+                            .foregroundStyle(.secondary)
+                        }
+                        if let erroreLogin { Text(erroreLogin.loc).foregroundStyle(Color.vermiglio) }
+                    }
+
+                    Gruppo(titolo: "Lingua") {
+                        Riga(nome: "Lingua di Vocely") {
+                            Picker("Lingua di Vocely", selection: Binding(get: { lingua }, set: { nuova in
+                                if nuova != lingua { linguaNuova = nuova }
+                            })) {
+                                ForEach(LinguaApp.allCases) { Text($0.nome).tag($0) }
+                            }
+                            .labelsHidden()
+                            .fixedSize()
+                        }
+                        Nota(testo: "Per cambiare lingua Vocely si chiude e si riapre.")
+                    }
+
+                case .avanzate:
+                    Gruppo(titolo: "Modello") {
+                        Riga(nome: "Cohere Transcribe 2 · grande · in locale") {
+                            Stato(attivo: modelloPresente, testo: modelloPresente ? "Presente" : "Mancante")
+                        }
+                        if !modelloPresente {
+                            Nota(testo: "Chiudi e riapri Vocely: lo scarica al primo avvio.")
+                        }
+                        Divider().opacity(0.5)
+                        Riga(nome: "Nemotron 3 Diarization · parlanti") {
+                            Stato(attivo: parlantiPresente, testo: parlantiPresente ? "Presente" : "Mancante")
+                        }
+                        if !parlantiPresente {
+                            // Il motore delle riunioni lo cerca solo all'avvio.
+                            Nota(testo: "Senza questo modello le riunioni non distinguono le persone. Chiudi e riapri Vocely: lo scarica al primo avvio.")
+                        }
+                    }
+
+                    Gruppo(titolo: "Primo avvio") {
+                        Riga(nome: "Rivedi la presentazione e la guida") {
+                            Button("Rivedi") { preparazione.ricomincia() }
+                        }
+                        Nota(testo: "Non cambia niente: permessi, modelli e riunioni restano come sono.")
+                        Divider().opacity(0.5)
+                        Riga(nome: "Ricomincia da zero") {
+                            Button("Azzera i permessi…") { chiedeAzzera = true }
+                        }
+                        Nota(testo: "Toglie a Vocely tutti i permessi di macOS e la riapre dal primo passo, come su un Mac nuovo. Dettature, riunioni e modelli restano.")
+                    }
+
+                    Text("Cohere Transcribe 2.0 (Apache 2.0), Nemotron 3 Diarization di NVIDIA (OpenMDW 1.1), transcribe.cpp (MIT).")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 8)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 28)
+            .padding(.top, 6)
+            .padding(.bottom, 28)
+        }
+        .scrollIndicators(.never)
+        .sfumaBordi()
+        }
+        .confirmationDialog("Vocely si riavvia per cambiare lingua.", isPresented: Binding(get: { linguaNuova != nil }, set: { if !$0 { linguaNuova = nil } }), titleVisibility: .visible) {
+            Button("Riavvia") {
+                linguaNuova?.salva()
+                Ambiente.riavvia()
+            }
+            Button("Annulla", role: .cancel) {}
+        }
+        .confirmationDialog("Tolgo a Vocely tutti i permessi e ricomincio dal primo passo?", isPresented: $chiedeAzzera, titleVisibility: .visible) {
+            Button("Azzera e riavvia", role: .destructive) {
+                Ambiente.azzeraPermessi()
+                preparazione.ricomincia()
+                Ambiente.riavvia()
+            }
+            Button("Annulla", role: .cancel) {}
+        } message: {
+            Text("Dovrai ridare microfono, Accessibilità, audio delle chiamate e calendario.")
+        }
+        .task {
+            while !Task.isCancelled {
+                aggiorna()
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
+    }
+
+    private var testoMicrofono: String {
+        switch microfono {
+        case .authorized: "Consentito"
+        case .notDetermined: "Da chiedere"
+        default: "Negato"
+        }
+    }
+
+    private func aggiorna() {
+        microfono = AVCaptureDevice.authorizationStatus(for: .audio)
+        accessibilita = AXIsProcessTrusted()
+        calendario = CalendarioRiunioni.permesso
+        login = SMAppService.mainApp.status
+        microfoni = Microfoni.elenco()
+        modelloPresente = FileManager.default.fileExists(atPath: Ambiente.modello.path)
+        parlantiPresente = FileManager.default.fileExists(atPath: Ambiente.modelloParlanti.path)
+    }
+
+    private func scegliCartella() {
+        let pannello = NSOpenPanel()
+        pannello.canChooseDirectories = true
+        pannello.canChooseFiles = false
+        pannello.canCreateDirectories = true
+        pannello.allowsMultipleSelection = false
+        pannello.directoryURL = cartellaTesti
+        pannello.prompt = "Scegli".loc
+        guard pannello.runModal() == .OK, let url = pannello.url else { return }
+        CartellaTesti.url = url
+        cartellaTesti = url
+    }
+
+    private func cambiaProgrammi(_ nuovi: [String]) {
+        ProgrammiInvio.lista = nuovi
+        programmiInvio = nuovi
+    }
+
+    private func aggiungiProgramma() {
+        let pannello = NSOpenPanel()
+        pannello.allowedContentTypes = [.application]
+        pannello.allowsMultipleSelection = false
+        pannello.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
+        pannello.prompt = "Aggiungi".loc
+        guard pannello.runModal() == .OK, let url = pannello.url,
+              let identificativo = Bundle(url: url)?.bundleIdentifier, !programmiInvio.contains(identificativo) else { return }
+        cambiaProgrammi(programmiInvio + [identificativo])
+    }
+
+    /// Se la cartella non c'e' ancora, si crea qui.
+    private func mostraCartella() {
+        do {
+            try FileManager.default.createDirectory(at: cartellaTesti, withIntermediateDirectories: true)
+            NSWorkspace.shared.activateFileViewerSelecting([cartellaTesti])
+        } catch {
+            NSSound.beep()
+        }
+    }
+
+    private func provaAudio() {
+        audioChiamate = .inCorso
+        Task {
+            let funziona = await RegistratoreSistema.provaPermesso()
+            audioChiamate = funziona ? .funziona : .nonFunziona
+            UserDefaults.standard.set(funziona, forKey: Self.chiaveAudio)
+        }
+    }
+
+    private func cambiaLogin(_ attivo: Bool) {
+        do {
+            if attivo { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            erroreLogin = nil
+        } catch {
+            erroreLogin = attivo ? "Non riesco ad attivare l'avvio all'accesso." : "Non riesco a togliere l'avvio all'accesso."
+        }
+        login = SMAppService.mainApp.status
+    }
+
+    private func apri(_ pannello: String) {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pannello)") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+}
+
+private struct Stato: View {
+    let attivo: Bool
+    let testo: String
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: attivo ? "checkmark" : "exclamationmark.circle.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(attivo ? Color.inchiostro : Color.vermiglio)
+            Text(testo.loc)
+        }
+    }
+}

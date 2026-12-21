@@ -1,0 +1,118 @@
+import AppKit
+import SwiftUI
+import VoceCore
+
+/// Rende le schermate su file PNG, per guardarle senza aprire l'app vera.
+/// Uso: `Voce --anteprima <cartella>` con `VOCELY_DATI=<cartella di prova>`; non tocca i dati veri.
+@MainActor
+enum Anteprime {
+    static var richieste: URL? {
+        guard let i = CommandLine.arguments.firstIndex(of: "--anteprima"), CommandLine.arguments.count > i + 1 else { return nil }
+        return URL(fileURLWithPath: CommandLine.arguments[i + 1], isDirectory: true)
+    }
+
+    static func rendi(in cartella: URL) async {
+        try? FileManager.default.createDirectory(at: cartella, withIntermediateDirectories: true)
+        seminaRiunioni(testi: cartella)
+        let ambiente = Ambiente()
+        await semina(ambiente)
+        for sezione in ["dettature", "riunioni", "dizionario", "impostazioni", "lettore"] {
+            await scatta(FinestraVoce(ambiente: ambiente, apri: sezione), nome: "finestra-\(sezione)", in: cartella)
+        }
+        let preparazione = Preparazione(modelli: Ambiente.modelliRemoti)
+        for (passo, fase) in (0...9).map({ (0, $0) }) + [(1, 9), (2, 9), (3, 9), (4, 9), (5, 9), (6, 9)] {
+            await scatta(Benvenuto(preparazione: preparazione, passoIniziale: passo, faseIniziale: fase)
+                .foregroundStyle(Color.inchiostro).environment(\.colorScheme, .light).tint(.vermiglio),
+                         nome: "avvio-\(passo)-\(fase)", in: cartella)
+        }
+        if let riunioni = ambiente.riunioni {
+            await scatta(PannelloMenu(coordinatore: ambiente.coordinatore, riunioni: riunioni, trascrizione: ambiente.trascrizione, apri: { _ in }),
+                         nome: "pannello", in: cartella, misura: NSSize(width: 292, height: 380))
+        }
+    }
+
+    /// Riunioni inventate nell'archivio di prova: testo, tempi delle parole e onda, senza audio.
+    private static func seminaRiunioni(testi: URL) {
+        guard let dati = ProcessInfo.processInfo.environment["VOCELY_DATI"] else { return }
+        let archivio = URL(fileURLWithPath: dati).appendingPathComponent("riunioni")
+        try? FileManager.default.removeItem(at: archivio)
+        let battute: [(Int, String, String)] = [
+            (3, "Tu", "Morning everyone. Let's start with the delivery schedule, then the numbers."),
+            (11, "Sara", "News on the schedule: the supplier confirmed the date, so we can keep delivery on the twentieth."),
+            (24, "Tu", "Great. Then we take the risk off the list and tell the client today."),
+            (31, "Persona 3", "I'd wait until tomorrow, I want to see it in writing first."),
+            (40, "Sara", "Fine, the written confirmation comes in today. Moving on to the quarter's numbers."),
+            (52, "Tu", "Go ahead."),
+        ]
+        let finte: [(nome: String, app: String, ore: Double, minuti: Double, stato: String)] = [
+            ("Weekly sync", "Google Meet", 2, 25, "fatta"), ("Bianchi Studio", "WhatsApp", 3.2, 12, "fatta"),
+            ("Customer interview", "Zoom", 4, 48, "daFare"), ("Pricing review", "Zoom", 28, 23, "fatta"), ("Design critique", "Google Meet", 30, 39, "fatta"),
+        ]
+        for (n, f) in finte.enumerated() {
+            let id = "1A2B3C4\(n)-0000-4000-8000-000000000000"
+            let dir = archivio.appendingPathComponent("finta-\(n)")
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let testo = testi.appendingPathComponent("riunione-finta-\(n).md")
+            let righe = "# \(f.nome)\n\nRiunione: 1a2b3c4\(n)\n\n" + battute.map { "[00:\(String(format: "%02d", $0.0))] **\($0.1):** \($0.2)" }.joined(separator: "\n") + "\n"
+            try? righe.write(to: testo, atomically: true, encoding: .utf8)
+            let inizio = Date().addingTimeInterval(-f.ore * 3600).timeIntervalSinceReferenceDate
+            let json = "{\"id\":\"\(id)\",\"inizio\":\(inizio),\"app\":\"\(f.app)\",\"durata\":\(f.minuti * 60),\"stato\":\"completa\",\"trascrizione\":\"\(f.stato)\",\"nome\":\"\(f.nome)\",\"testo\":\"\(testo.path)\",\"persone\":{\"2\":\"Sara\"}}"
+            try? Data(json.utf8).write(to: dir.appendingPathComponent("riunione.json"))
+            var seme = UInt64(n * 7 + 3)
+            func caso() -> Float { seme = seme &* 6364136223846793005 &+ 1442695040888963407; return Float(seme >> 40) / Float(1 << 24) }
+            var tu = false
+            let livelli = (0..<OndaRiunione.barre).map { _ in caso() < 0.12 ? Float(0.06) : 0.25 + 0.75 * caso() }
+            let chi = (0..<OndaRiunione.barre).map { k -> Bool in if k % 9 == 0 { tu = caso() < 0.45 }; return tu }
+            // Un minuto di silenzio per traccia e i tempi delle parole: il lettore si mostra come con una riunione vera.
+            let campioni = 16_000 * 60
+            var wav = Data("RIFF".utf8)
+            func numero<T: FixedWidthInteger>(_ v: T) -> Data { withUnsafeBytes(of: v.littleEndian) { Data($0) } }
+            wav += numero(UInt32(36 + campioni * 2)) + Data("WAVEfmt ".utf8) + numero(UInt32(16)) + numero(UInt16(1)) + numero(UInt16(1))
+            wav += numero(UInt32(16_000)) + numero(UInt32(32_000)) + numero(UInt16(2)) + numero(UInt16(16)) + Data("data".utf8) + numero(UInt32(campioni * 2))
+            wav += Data(count: campioni * 2)
+            for traccia in ["microfono", "sistema"] { try? wav.write(to: dir.appendingPathComponent("\(traccia).wav")) }
+            let tempi = battute.map { b -> [String: Any] in
+                let parole = b.2.split(separator: " ").count
+                return ["inizio": Double(b.0), "fine": Double(b.0) + Double(parole) * 0.35, "tempi": (0..<parole).map { Double(b.0) + Double($0) * 0.35 }]
+            }
+            if let dati = try? JSONSerialization.data(withJSONObject: tempi) { try? dati.write(to: dir.appendingPathComponent(TempiBattuta.nomeFile)) }
+            if let onda = try? JSONEncoder().encode(OndaRiunione(livelli: livelli, tu: chi)) { try? onda.write(to: dir.appendingPathComponent(OndaRiunione.nomeFile)) }
+        }
+    }
+
+    private static func semina(_ ambiente: Ambiente) async {
+        guard await ambiente.archivio.dettature().isEmpty else { return }
+        let testi = [
+            "Hi Sara, confirming tomorrow's meeting at ten. I'll bring the updated numbers for the quarter.",
+            "Add a test for the case where the file is empty, then run the full check again.",
+            "Remind me to call the plumber before Friday.",
+            "The proposal works, but I'd move delivery by a week: the supplier hasn't confirmed timing yet and I don't want to promise a date we can't keep.",
+        ]
+        for (n, testo) in testi.enumerated() {
+            let d = Dettatura(data: Date().addingTimeInterval(-Double(n) * 5_400 - 600), durata: Double(6 + n * 7), testo: testo)
+            try? await ambiente.archivio.salva(d)
+        }
+        try? await ambiente.archivio.salva(Dizionario(voci: [VoceDizionario(sentito: "cohere", scritto: "Cohere"),
+                                                          VoceDizionario(sentito: "vocili", scritto: "Vocely")]))
+        await ambiente.coordinatore.ricarica()
+    }
+
+    private static func scatta(_ vista: some View, nome: String, in cartella: URL,
+                               misura: NSSize = NSSize(width: 980, height: 660)) async {
+        let ospite = NSHostingView(rootView: vista.frame(width: misura.width, height: misura.height))
+        let finestra = NSWindow(contentRect: NSRect(origin: .zero, size: misura), styleMask: [.borderless],
+                                backing: .buffered, defer: false)
+        finestra.appearance = NSAppearance(named: .aqua)
+        finestra.backgroundColor = NSColor(srgbRed: 0xF4 / 255, green: 0xF0 / 255, blue: 0xEA / 255, alpha: 1)
+        finestra.contentView = ospite
+        finestra.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+        finestra.orderBack(nil)
+        // Le viste caricano i dati e finiscono le animazioni d'ingresso.
+        try? await Task.sleep(for: .milliseconds(900))
+        ospite.layoutSubtreeIfNeeded()
+        guard let foto = ospite.bitmapImageRepForCachingDisplay(in: ospite.bounds) else { return }
+        ospite.cacheDisplay(in: ospite.bounds, to: foto)
+        try? foto.representation(using: .png, properties: [:])?.write(to: cartella.appendingPathComponent("\(nome).png"))
+        finestra.orderOut(nil)
+    }
+}
