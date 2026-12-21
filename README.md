@@ -9,7 +9,8 @@ Dictation anywhere on your Mac and meeting transcripts with who said what, all o
 
 <a href="https://github.com/giacolaiacomo/vocely/releases/latest/download/Vocely.dmg"><img src="docs/download.svg" width="280" height="60" alt="Download for macOS"></a>
 
-<sub>macOS 15+ · Apple Silicon · signed &amp; notarized · updates itself · free</sub>
+<sub>macOS 15+ · Apple Silicon · signed &amp; notarized · updates itself · free</sub><br>
+<sub>or with Homebrew: <code>brew install --cask giacolaiacomo/tap/vocely</code></sub>
 
 <br>
 
