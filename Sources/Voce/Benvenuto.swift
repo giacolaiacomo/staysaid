@@ -465,6 +465,8 @@ struct Benvenuto: View {
                     apri("Privacy_Accessibility")
                 }
                 .buttonStyle(PulsantePieno())
+                Text("Vocely è già accesa nella lista ma qui non cambia? Selezionala, toglila con il tasto «−» e accendila di nuovo.")
+                    .font(.system(size: 12.5)).foregroundStyle(Color.grigio).fixedSize(horizontal: false, vertical: true)
             }
         case .riunioni:
             VStack(spacing: 0) {

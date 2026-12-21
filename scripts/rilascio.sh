@@ -14,20 +14,27 @@ APP=prodotti/Vocely.app
 VERSIONE="$(defaults read "$PWD/$APP/Contents/Info" CFBundleShortVersionString)"
 DMG="prodotti/Vocely.dmg"
 
+if ! xcrun notarytool history --keychain-profile "$PROFILO" >/dev/null 2>&1; then
+    echo "rilascio: mancano le credenziali «${PROFILO}» per la notarizzazione (vedi in testa a questo script)." >&2
+    exit 2
+fi
+
+# Prima l'app, con la ricevuta attaccata: si apre anche senza rete.
 BANCO="$(mktemp -d)"
 trap 'rm -rf "$BANCO"' EXIT
-ditto "$APP" "$BANCO/Vocely.app"
-ln -s /Applications "$BANCO/Applications"
+ditto -c -k --keepParent "$APP" "$BANCO/Vocely.zip"
+xcrun notarytool submit "$BANCO/Vocely.zip" --keychain-profile "$PROFILO" --wait
+xcrun stapler staple "$APP"
+
+# La DMG con la sua finestra: sfondo, app a sinistra, Applicazioni a destra.
 rm -f "$DMG"
-hdiutil create -quiet -volname "Vocely" -srcfolder "$BANCO" -format UDZO "$DMG"
+VENV=.build/dmgvenv
+[ -x "$VENV/bin/dmgbuild" ] || { python3 -m venv "$VENV" && "$VENV/bin/pip" -q install dmgbuild; }
+"$VENV/bin/dmgbuild" -s scripts/dmg-finestra.py -D app="$PWD/$APP" -D background="$PWD/risorse/dmg/background.png" "Vocely" "$DMG" >/dev/null
 
 IDENTITA="$(security find-identity -v -p codesigning | awk 'index($0, "Developer ID Application") && $2 ~ /^[0-9A-F]{40}$/ { print $2; exit }')"
 codesign --force --timestamp --sign "$IDENTITA" "$DMG"
 
-if ! xcrun notarytool history --keychain-profile "$PROFILO" >/dev/null 2>&1; then
-    echo "rilascio: $DMG e' firmata ma NON notarizzata: mancano le credenziali «${PROFILO}» (vedi in testa a questo script)." >&2
-    exit 2
-fi
 xcrun notarytool submit "$DMG" --keychain-profile "$PROFILO" --wait
 xcrun stapler staple "$DMG"
 spctl -a -t open --context context:primary-signature -v "$DMG"

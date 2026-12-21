@@ -5,6 +5,7 @@ import os, sys
 
 EN = {
 # barra laterale e finestra
+"Vocely è già accesa nella lista ma qui non cambia? Selezionala, toglila con il tasto «−» e accendila di nuovo.": "Vocely is already on in the list but nothing changes here? Select it, remove it with the “−” button and turn it on again.",
 "Cerca aggiornamenti": "Check for updates",
 "Cerca aggiornamenti…": "Check for Updates…",
 "Tu": "You",
