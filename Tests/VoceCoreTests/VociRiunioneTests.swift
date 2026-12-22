@@ -123,6 +123,8 @@ import VoceCore
         let estratto = ConfrontoVoci.estratto(markdown: md, numero: 2, persone: ["3": "Sara"])
         #expect(estratto?.testo == "questa e' la piu' lunga")
         #expect(estratto?.tempo == 31)
+        // Finisce alla battuta dopo, ma non oltre 15 secondi.
+        #expect(estratto?.fine == 46)
         #expect(ConfrontoVoci.estratto(markdown: md, numero: 3, persone: ["3": "Sara"])?.testo == "altra")
         #expect(ConfrontoVoci.estratto(markdown: md, numero: 7, persone: [:]) == nil)
     }

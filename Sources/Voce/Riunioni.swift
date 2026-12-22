@@ -1,3 +1,4 @@
+import AVFoundation
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
@@ -376,7 +377,7 @@ private struct ColonneRiunioni: View {
                 AttesaRiunione(riunione: r, attiva: attiva(r), lavora: trascrizione.inCorso == r.id, azioni: azioni(r)) { scelta = nil }
             }
         } else if revisione {
-            RevisioneVoci(voci: daConfermare, riunioni: riunioni.riunioni,
+            RevisioneVoci(voci: daConfermare, riunioni: riunioni.riunioni, audio: { await riunioni.audio(per: $0) },
                           apri: { voce in apriA = voce.tempo; scelta = voce.riunione },
                           conferma: { voci in
                               Task {
@@ -715,7 +716,9 @@ private struct AttesaRiunione: View {
 private struct RevisioneVoci: View {
     let voci: [VoceDaConfermare]
     let riunioni: [Riunione]
+    let audio: (UUID) async -> [URL]
     let apri: (VoceDaConfermare) -> Void
+    @State private var ascolto = AscoltoEstratto()
     let conferma: ([VoceDaConfermare]) -> Void
     let rifiuta: (VoceDaConfermare) -> Void
 
@@ -763,6 +766,7 @@ private struct RevisioneVoci: View {
         }
         .padding(.top, 30)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .onDisappear { ascolto.ferma() }
     }
 
     private func scheda(_ voce: VoceDaConfermare) -> some View {
@@ -778,11 +782,27 @@ private struct RevisioneVoci: View {
                 Spacer()
             }
             if !voce.estratto.isEmpty {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text(String(format: "%02d:%02d", Int(voce.tempo) / 60, Int(voce.tempo) % 60))
-                        .font(.system(size: 12.5, weight: .semibold)).monospacedDigit().foregroundStyle(Color.vermiglio)
-                    Text(verbatim: "«\(voce.estratto)»").font(.system(size: 14)).lineLimit(3)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(alignment: .top, spacing: 12) {
+                    Button {
+                        if ascolto.attiva == voce.id { ascolto.ferma() } else {
+                            Task { ascolto.suona(voce, file: await audio(voce.riunione)) }
+                        }
+                    } label: {
+                        Image(systemName: ascolto.attiva == voce.id ? "stop.fill" : "play.fill")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(Color.white)
+                            .frame(width: 34, height: 34)
+                            .background(Circle().fill(Color.vermiglio))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Ascolta questa frase".loc)
+                    .accessibilityLabel((ascolto.attiva == voce.id ? "Ferma" : "Ascolta questa frase").loc)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(verbatim: "«\(voce.estratto)»").font(.system(size: 14)).lineLimit(3)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(String(format: "%02d:%02d", Int(voce.tempo) / 60, Int(voce.tempo) % 60))
+                            .font(.system(size: 12, weight: .medium)).monospacedDigit().foregroundStyle(Color.grigio)
+                    }
                 }
             }
             HStack(spacing: 8) {
@@ -802,5 +822,36 @@ private struct RevisioneVoci: View {
         .padding(.vertical, 14)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white))
         .shadow(color: Color.inchiostro.opacity(0.06), radius: 8, y: 3)
+    }
+}
+
+/// Fa sentire la frase di una scheda: solo quel pezzo dell'audio degli altri, poi si ferma.
+@MainActor @Observable
+private final class AscoltoEstratto {
+    /// La scheda che sta suonando.
+    private(set) var attiva: String?
+    @ObservationIgnored private var lettore: AVAudioPlayer?
+    @ObservationIgnored private var fine: Task<Void, Never>?
+
+    func suona(_ voce: VoceDaConfermare, file: [URL]) {
+        ferma()
+        // Le altre persone stanno nella traccia di sistema; una riunione importata ha un file solo.
+        guard let traccia = file.first(where: { $0.lastPathComponent.hasPrefix(Traccia.sistema.rawValue) }) ?? file.first,
+              let nuovo = try? AVAudioPlayer(contentsOf: traccia) else { return }
+        nuovo.currentTime = min(voce.tempo, max(0, nuovo.duration - 1))
+        guard nuovo.play() else { return }
+        lettore = nuovo
+        attiva = voce.id
+        let durata = max(2, voce.fine - voce.tempo)
+        fine = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(durata))
+            if !Task.isCancelled { self?.ferma() }
+        }
+    }
+
+    func ferma() {
+        fine?.cancel(); fine = nil
+        lettore?.stop(); lettore = nil
+        attiva = nil
     }
 }

@@ -54,9 +54,11 @@ public struct VoceDaConfermare: Identifiable, Equatable, Sendable {
     /// La battuta piu' lunga di quella persona, e il suo secondo nell'audio.
     public let estratto: String
     public let tempo: TimeInterval
+    /// Dove finisce nell'audio: l'inizio della battuta dopo, al massimo 15 secondi.
+    public let fine: TimeInterval
     public var id: String { "\(riunione.uuidString)-\(proposta.numero)" }
-    public init(riunione: UUID, proposta: PropostaVoce, estratto: String, tempo: TimeInterval) {
-        self.riunione = riunione; self.proposta = proposta; self.estratto = estratto; self.tempo = tempo
+    public init(riunione: UUID, proposta: PropostaVoce, estratto: String, tempo: TimeInterval, fine: TimeInterval) {
+        self.riunione = riunione; self.proposta = proposta; self.estratto = estratto; self.tempo = tempo; self.fine = fine
     }
 }
 
@@ -115,11 +117,13 @@ public enum ConfrontoVoci {
     }
 
     /// La battuta piu' lunga di una persona: basta a riconoscerla a colpo d'occhio.
-    public static func estratto(markdown: String, numero: Int, persone: [String: String]) -> (testo: String, tempo: TimeInterval)? {
-        let sue = TestoRiunione.leggi(markdown).righe.filter { self.numero(di: $0.chi, persone: persone) == numero }
+    public static func estratto(markdown: String, numero: Int, persone: [String: String]) -> (testo: String, tempo: TimeInterval, fine: TimeInterval)? {
+        let righe = TestoRiunione.leggi(markdown).righe.filter { $0.chi != nil }
+        let sue = righe.indices.filter { self.numero(di: righe[$0].chi, persone: persone) == numero }
         // A parita' vince la prima: l'ordine non deve cambiare tra una lettura e l'altra.
-        guard let scelta = sue.enumerated().max(by: { ($0.element.testo.count, -$0.offset) < ($1.element.testo.count, -$1.offset) })?.element else { return nil }
-        return (scelta.testo, scelta.tempo)
+        guard let i = sue.max(by: { (righe[$0].testo.count, -$0) < (righe[$1].testo.count, -$1) }) else { return nil }
+        let dopo = i + 1 < righe.count ? righe[i + 1].tempo : righe[i].tempo + 15
+        return (righe[i].testo, righe[i].tempo, max(righe[i].tempo + 2, min(dopo, righe[i].tempo + 15)))
     }
 
     private static func numero(di chi: String?, persone: [String: String]) -> Int? {

@@ -259,7 +259,7 @@ public final class TrascrizioneRiunioni {
             let markdown = riunione.testo.flatMap { try? String(contentsOf: URL(fileURLWithPath: $0), encoding: .utf8) } ?? ""
             for proposta in proposte {
                 let estratto = ConfrontoVoci.estratto(markdown: markdown, numero: proposta.numero, persone: riunione.persone ?? [:])
-                trovate.append(VoceDaConfermare(riunione: riunione.id, proposta: proposta, estratto: estratto?.testo ?? "", tempo: estratto?.tempo ?? 0))
+                trovate.append(VoceDaConfermare(riunione: riunione.id, proposta: proposta, estratto: estratto?.testo ?? "", tempo: estratto?.tempo ?? 0, fine: estratto?.fine ?? 0))
             }
         }
         return trovate
