@@ -180,6 +180,12 @@ struct LettoreRiunione: View {
 
     private struct Passo { let tempo: TimeInterval; let riga: Int; let parola: Int }
 
+    /// Le voci che il riconoscimento crede di conoscere e che aspettano un si' o un no.
+    @State private var proposte: [PropostaVoce] = []
+
+    /// Le proposte si richiedono quando cambia la riunione aperta o il nome di una sua persona.
+    private struct ChiaveProposte: Equatable { let riunione: UUID; let persone: [String: String]? }
+
     private var file: URL? { riunione.testo.map { URL(fileURLWithPath: $0) } }
 
     /// Un colore per persona, nell'ordine in cui parlano. «Tu» e' sempre il rosso di Staysaid.
@@ -309,6 +315,9 @@ struct LettoreRiunione: View {
                 }
                 .font(.system(size: 12.5))
             }
+            ForEach(proposte) { proposta in
+                avvisoVoce(proposta).transition(.opacity)
+            }
 
             if caricato && testo.righe.isEmpty {
                 Text("Nessuna parola riconosciuta.").font(.system(size: 14)).foregroundStyle(Color.grigio).padding(.top, 20)
@@ -364,6 +373,12 @@ struct LettoreRiunione: View {
         // Un nome cambiato riscrive il file: si rilegge il testo, l'audio resta dov'e'.
         .onChange(of: riunione.persone) { leggiTesto() }
         .onChange(of: riunione.nome) { leggiTesto() }
+        // Le proposte di una riunione non devono restare a schermo su un'altra.
+        .onChange(of: riunione.id) { proposte = [] }
+        .task(id: ChiaveProposte(riunione: riunione.id, persone: riunione.persone)) {
+            let nuove = await trascrizione?.proposteVoci(per: riunione.id) ?? []
+            if !Task.isCancelled { proposte = nuove }
+        }
         .onDisappear { riproduttore.libera() }
         .alert("Audio non salvato".loc, isPresented: $audioNonSalvato) {
             Button("OK") {}
@@ -571,6 +586,48 @@ struct LettoreRiunione: View {
     private func numero(di chi: String) -> Int? {
         if chi.hasPrefix("Persona "), let n = Int(chi.dropFirst("Persona ".count)) { return n }
         return riunione.persone?.first { $0.value == chi }.flatMap { Int($0.key) }
+    }
+
+    // MARK: voci riconosciute
+
+    /// «Persona 1 sembra Sara», con il si' e il no.
+    private func avvisoVoce(_ proposta: PropostaVoce) -> some View {
+        // L'etichetta come sta nel file: il nome gia' dato, altrimenti «Persona N». E' il verso opposto di `numero(di:)`.
+        let chi = riunione.persone?[String(proposta.numero)] ?? "Persona \(proposta.numero)"
+        return HStack(spacing: 8) {
+            Image(systemName: "person.wave.2").foregroundStyle(Color.grigio)
+            Text("%@ sembra %@".loc(chi.nomeMostrato, proposta.nome))
+                .foregroundStyle(Color.grigio)
+            Spacer()
+            Group {
+                Button("Sì, è %@".loc(proposta.nome)) {
+                    guard let trascrizione else { return }
+                    // Con il nome nuovo il filtro sulla vecchia etichetta non troverebbe piu' niente.
+                    if soloDi == chi { soloDi = nil }
+                    Task {
+                        await trascrizione.confermaVoce(riunione.id, numero: proposta.numero, nome: proposta.nome)
+                        togli(proposta)
+                    }
+                }
+                .buttonStyle(PulsanteCapsula())
+                Button("Non è %@".loc(proposta.nome)) {
+                    guard let trascrizione else { return }
+                    Task {
+                        await trascrizione.rifiutaVoce(riunione.id, numero: proposta.numero, nome: proposta.nome)
+                        togli(proposta)
+                    }
+                }
+                .buttonStyle(PulsanteCapsula(pieno: false))
+            }
+            // Gli stili a capsula non si sbiadiscono da soli quando il pulsante e' spento.
+            .disabled(inModifica != nil)
+            .opacity(inModifica == nil ? 1 : 0.5)
+        }
+        .font(.system(size: 12.5))
+    }
+
+    private func togli(_ proposta: PropostaVoce) {
+        withAnimation(.easeOut(duration: 0.2)) { proposte.removeAll { $0.id == proposta.id } }
     }
 
     @ViewBuilder private func rigaTesto(_ riga: TestoRiunione.Riga) -> some View {
