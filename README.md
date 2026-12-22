@@ -70,6 +70,7 @@ Both run on your Mac with [Cohere Transcribe 2](https://huggingface.co/handy-com
 - **Two tracks.** Your microphone and the other people's audio are recorded separately, so your voice is always "You".
 - **Muted means muted.** While you are muted in the call, your microphone is not recorded.
 - **Who said what.** The other speakers are told apart automatically. Give them a name once and it applies to the whole transcript.
+- **Recognises a voice it has heard.** Optional, off by default: once you name someone, Staysaid suggests that name when the same voice shows up in another meeting. It only suggests; you confirm. Voice prints stay on your Mac and you can delete them.
 - **Quote with proof.** Copy any line as a quote with who said it, the minute and the meeting, and save the audio of just that line to send along.
 - **Fix it in place.** Hover a line and click the pencil to rewrite the text or change who said it. A new transcription never overwrites your fixes.
 - **Read and listen.** The waveform shows who talks when. Click any line to listen from there; the current word is highlighted. 1×, 1.5× and 2×.
@@ -104,7 +105,7 @@ Requirements: macOS 15 or later, a Mac with Apple Silicon, about 3 GB of free di
 ## Privacy
 
 - Audio and text never leave your Mac. Transcription runs in a local process.
-- By itself Staysaid makes two kinds of request: the one-time model download from Hugging Face, verified with a checksum, and a daily check for a new version on GitHub. A report from the Help tab leaves only when you press Send.
+- By itself Staysaid makes two kinds of request: the one-time model download from Hugging Face, verified with a checksum (plus a small voice model if you turn on voice recognition), and a daily check for a new version on GitHub. A report from the Help tab leaves only when you press Send.
 - No account, no telemetry, no crash reporting.
 
 Details in [SECURITY.md](SECURITY.md).
@@ -139,6 +140,7 @@ Settings, **Help** tab: write what went wrong or what you'd like and press Send.
 
 - [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) runs the models.
 - [Cohere Transcribe 2](https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf) and Nemotron 3 Diarization are downloaded from their repositories and keep their own licences.
+- The optional voice model is a Core ML conversion of [WeSpeaker](https://github.com/wenet-e2e/wespeaker) by pyannote and [Fluid Inference](https://huggingface.co/FluidInference/speaker-diarization-coreml), licensed [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/). The files are modified conversions and are downloaded only if you turn the feature on.
 - Titles are set in [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) (OFL).
 
 ## Licence

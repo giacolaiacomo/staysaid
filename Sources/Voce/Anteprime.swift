@@ -16,7 +16,9 @@ enum Anteprime {
         seminaRiunioni(testi: cartella)
         let ambiente = Ambiente()
         await semina(ambiente)
-        for sezione in ["dettature", "riunioni", "cerca", "dizionario", "parola", "impostazioni", "aiuto", "avanzate", "lettore", "correggi"] {
+        // Le proposte di voce si vedono anche senza modello: le impronte finte sono gia' sul disco.
+        ambiente.trascrizione?.calcolatoreImpronte = { ImpronteFinte() }
+        for sezione in ["dettature", "riunioni", "cerca", "dizionario", "parola", "impostazioni", "aiuto", "avanzate", "lettore", "correggi", "voci"] {
             await scatta(FinestraVoce(ambiente: ambiente, apri: sezione), nome: "finestra-\(sezione)", in: cartella)
         }
         let preparazione = Preparazione(modelli: Ambiente.modelliRemoti)
@@ -56,8 +58,11 @@ enum Anteprime {
             let righe = "# \(f.nome)\n\nRiunione: 1a2b3c4\(n)\n\n" + battute.map { "[00:\(String(format: "%02d", $0.0))] **\($0.1):** \($0.2)" }.joined(separator: "\n") + "\n"
             try? righe.write(to: testo, atomically: true, encoding: .utf8)
             let inizio = Date().addingTimeInterval(-f.ore * 3600).timeIntervalSinceReferenceDate
-            let json = "{\"id\":\"\(id)\",\"inizio\":\(inizio),\"app\":\"\(f.app)\",\"durata\":\(f.minuti * 60),\"stato\":\"completa\",\"trascrizione\":\"\(f.stato)\",\"nome\":\"\(f.nome)\",\"testo\":\"\(testo.path)\",\"persone\":{\"2\":\"Sara\"}}"
+            let json = "{\"id\":\"\(id)\",\"inizio\":\(inizio),\"app\":\"\(f.app)\",\"durata\":\(f.minuti * 60),\"stato\":\"completa\",\"trascrizione\":\"\(f.stato)\",\"nome\":\"\(f.nome)\",\"testo\":\"\(testo.path)\",\"persone\":\(n == 1 ? "{\"2\":\"Sara\",\"3\":\"Luca\"}" : "{\"2\":\"Sara\"}")}"
             try? Data(json.utf8).write(to: dir.appendingPathComponent("riunione.json"))
+            // La persona 3 della riunione piu' recente ha la stessa voce di «Luca» in un'altra: il lettore lo propone.
+            let voci = VociRiunione(modello: ImpronteCoreML.nomeModello, impronte: ["2": [1, 0, 0], "3": [0, 1, 0]])
+            try? voci.scrivi(in: dir)
             var seme = UInt64(n * 7 + 3)
             func caso() -> Float { seme = seme &* 6364136223846793005 &+ 1442695040888963407; return Float(seme >> 40) / Float(1 << 24) }
             var tu = false
@@ -144,4 +149,9 @@ enum Anteprime {
         try? foto.representation(using: .png, properties: [:])?.write(to: cartella.appendingPathComponent("\(nome).png"))
         finestra.orderOut(nil)
     }
+}
+
+/// Nelle anteprime non c'e' il modello delle voci: basta che la funzione risulti accesa.
+private struct ImpronteFinte: CalcolatoreImpronte {
+    func impronte(wav: URL, tratti: [Int: [TrattoVoce]]) async throws -> [Int: [Float]] { [:] }
 }

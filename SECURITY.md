@@ -10,6 +10,8 @@ Staysaid has no account, no telemetry and no crash reporting. It makes three kin
 - **Model download**, on first launch: the two model files from Hugging Face
   (`handy-computer/cohere-transcribe-2.0-gguf` and `handy-computer/Nemotron-3-Diarization-gguf`).
   Each file is checked against a SHA-256 built into the app before it is used.
+  If you turn on "Recognise voices across meetings", a third model (about 8 MB, from
+  `FluidInference/speaker-diarization-coreml`) is downloaded and checked the same way.
 - **Update check** ([Sparkle](https://sparkle-project.org)): `appcast.xml` from the latest GitHub release,
   about once a day. No system profile is sent. An update is installed only if its EdDSA signature matches
   the public key built into Staysaid.
@@ -34,6 +36,9 @@ Transcription runs in a separate local process (`voce-motore`). Audio and text a
 
 - Recordings, settings and the dictation history: `~/Library/Application Support/Vocely`, readable only by your user.
 - Meeting transcripts: Markdown files in `~/Staysaid`, or `~/Vocely` if you installed the app when it had that name (you can change the folder).
+- Voice prints, only if you turn on "Recognise voices across meetings": a `voci.json` file inside each meeting's folder,
+  readable only by your user. They are biometric data: they never go into reports, to the MCP server or onto the network.
+  Deleting a meeting deletes its voice prints; Settings, Meetings has a button that deletes all of them.
 - Dictation audio is deleted after the number of days you choose. Meeting audio stays until you delete the meeting.
 
 ## Reporting a problem
