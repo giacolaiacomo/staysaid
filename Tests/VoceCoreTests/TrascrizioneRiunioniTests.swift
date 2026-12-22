@@ -19,12 +19,15 @@ private actor FintoMotore: MotoreRiunioni {
     private var turniFalliti = false
     private var testoTu = "ciao"
     private var primaDiParole: (@Sendable () async -> Void)?
+    private var altri = paroleAltri
+    private var turniDegliAltri = turniFinti
 
     func fallisci(con errore: any Error, se condizione: @escaping @Sendable (URL) -> Bool = { _ in true }) {
         self.errore = errore; falliscaSe = condizione
     }
     func faiFallireITurni() { turniFalliti = true }
     func cambiaTestoTu(_ testo: String) { testoTu = testo }
+    func cambiaAltri(_ parole: [Parola], turni: [Turno]) { altri = parole; turniDegliAltri = turni }
     /// Eseguito una volta, alla prossima chiamata di `parole`.
     func allaProssimaParola(_ azione: @escaping @Sendable () async -> Void) { primaDiParole = azione }
 
@@ -39,13 +42,13 @@ private actor FintoMotore: MotoreRiunioni {
         }
         await Task.yield()
         if let errore, falliscaSe(audio) { throw errore }
-        return audio.lastPathComponent.hasPrefix("sistema") ? paroleAltri : paroleTu(testoTu)
+        return audio.lastPathComponent.hasPrefix("sistema") ? altri : paroleTu(testoTu)
     }
 
     func turni(_ audio: URL) async throws -> [Turno] {
         chiamateTurni.append(audio)
         if turniFalliti { throw ErroreMotore.terminato }
-        return turniFinti
+        return turniDegliAltri
     }
 }
 
@@ -668,3 +671,191 @@ private func leggi(_ percorso: String?) throws -> String {
     }
 }
 
+/// Una persona che parla per 50 secondi di fila: supera il minimo per avere un'impronta.
+private let paroleLunghe = (0..<50).map { Parola(inizio: Double($0), fine: Double($0 + 1), testo: "parola") }
+private let turnoLungo = [Turno(inizio: 0, fine: 50, persona: 0)]
+
+/// Impronte fisse per ogni persona chiesta; ricorda i WAV ricevuti e se in quel momento esistevano.
+private actor FintoCalcolatore: CalcolatoreImpronte {
+    private(set) var chiamate: [URL] = []
+    private(set) var esistevano: [Bool] = []
+    private(set) var persone: [[Int]] = []
+    private var guasto = false
+    private var durante: (@Sendable () async -> Void)?
+    func guastati() { guasto = true }
+    /// Eseguito una volta, durante il prossimo calcolo.
+    func alProssimoCalcolo(_ azione: @escaping @Sendable () async -> Void) { durante = azione }
+
+    func impronte(wav: URL, tratti: [Int: [TrattoVoce]]) async throws -> [Int: [Float]] {
+        chiamate.append(wav)
+        esistevano.append(FileManager.default.fileExists(atPath: wav.path))
+        persone.append(tratti.keys.sorted())
+        if let azione = durante {
+            durante = nil
+            await azione()
+        }
+        if guasto { throw Guasto() }
+        return tratti.mapValues { _ in [1, 0, 0] }
+    }
+}
+
+@MainActor @Suite struct VociNelGiroTests {
+    private func fileVoci(_ b: Banco, _ id: UUID) async -> URL {
+        await b.archivio.cartella(per: id).appendingPathComponent(VociRiunione.nomeFile)
+    }
+
+    /// Banco con una persona che parla abbastanza e il calcolatore finto acceso.
+    private func bancoConVoci() async throws -> (Banco, FintoCalcolatore) {
+        let b = try Banco()
+        let calcolatore = FintoCalcolatore()
+        await b.motore.cambiaAltri(paroleLunghe, turni: turnoLungo)
+        b.trascrizione.calcolatoreImpronte = { calcolatore }
+        return (b, calcolatore)
+    }
+
+    @Test func senzaCalcolatoreNonNasceIlFileDelleVoci() async throws {
+        let (b, calcolatore) = try await bancoConVoci(); defer { b.pulisci() }
+        b.trascrizione.calcolatoreImpronte = { nil }
+        let r = try await b.riunione(tracce: [.microfono, .sistema])
+        await b.giro()
+        #expect(await b.stato(r.id)?.trascrizione == .fatta)
+        #expect(await calcolatore.chiamate.isEmpty)
+        #expect(!b.esiste(await fileVoci(b, r.id)))
+    }
+
+    @Test func dopoLaTrascrizioneScriveLeImpronte() async throws {
+        let (b, calcolatore) = try await bancoConVoci(); defer { b.pulisci() }
+        let r = try await b.riunione(tracce: [.microfono, .sistema])
+        let sis = await b.wav(r.id, .sistema)
+        await b.giro()
+        #expect(await calcolatore.chiamate == [sis])
+        // Il WAV c'era ancora: la compressione viene dopo.
+        #expect(await calcolatore.esistevano == [true])
+        #expect(await calcolatore.persone == [[1]])
+        #expect(!b.esiste(sis))
+        let voci = VociRiunione.leggi(in: await b.archivio.cartella(per: r.id))
+        #expect(voci == VociRiunione(modello: ImpronteCoreML.nomeModello, impronte: ["1": [1, 0, 0]]))
+    }
+
+    @Test func unCalcolatoreCheFallisceNonRovinaLaTrascrizione() async throws {
+        let (b, calcolatore) = try await bancoConVoci(); defer { b.pulisci() }
+        let r = try await b.riunione(tracce: [.microfono, .sistema])
+        // Le impronte di una trascrizione precedente non valgono piu', nemmeno se il calcolo nuovo fallisce.
+        try VociRiunione(modello: ImpronteCoreML.nomeModello, impronte: ["1": [0, 1, 0]]).scrivi(in: await b.archivio.cartella(per: r.id))
+        await calcolatore.guastati()
+        await b.giro()
+        #expect(await calcolatore.chiamate.count == 1)
+        let fatta = try #require(await b.stato(r.id))
+        #expect(fatta.trascrizione == .fatta)
+        #expect(fatta.erroreTrascrizione == nil)
+        #expect(b.avvisi == [Avviso(testo: "Trascrizione pronta", errore: false)])
+        #expect(!b.esiste(await fileVoci(b, r.id)))
+        #expect(await b.compressione.compressi.count == 2)
+    }
+
+    @Test func ilNoNonFaTornareLaProposta() async throws {
+        let (b, _) = try await bancoConVoci(); defer { b.pulisci() }
+        let nota = try await b.riunione(tracce: [])
+        let nuova = try await b.riunione(tracce: [], inizio: Date(timeIntervalSince1970: 1_800_010_000))
+        try await b.archivio.registraEsito(nota.id, persone: ["2": "Sara"], versione: 1)
+        let cartella = await b.archivio.cartella(per: nuova.id)
+        try VociRiunione(modello: ImpronteCoreML.nomeModello, impronte: ["2": [1, 0, 0]]).scrivi(in: await b.archivio.cartella(per: nota.id))
+        try VociRiunione(modello: ImpronteCoreML.nomeModello, impronte: ["1": [1, 0, 0]]).scrivi(in: cartella)
+
+        let proposte = await b.trascrizione.proposteVoci(per: nuova.id)
+        #expect(proposte.map(\.numero) == [1])
+        #expect(proposte.map(\.nome) == ["Sara"])
+        await b.trascrizione.rifiutaVoce(nuova.id, numero: 1, nome: "Sara")
+        await b.trascrizione.rifiutaVoce(nuova.id, numero: 1, nome: "Sara")
+        #expect(await b.trascrizione.proposteVoci(per: nuova.id).isEmpty)
+        let voci = try #require(VociRiunione.leggi(in: cartella))
+        #expect(voci.rifiutate == ["1": ["Sara"]])
+        #expect(voci.impronte == ["1": [1, 0, 0]])
+    }
+
+    @Test func confermareDaIlNomeATutteLeBattute() async throws {
+        let (b, _) = try await bancoConVoci(); defer { b.pulisci() }
+        // Pausa di oltre 2 secondi: due battute della stessa persona.
+        await b.motore.cambiaAltri([Parola(inizio: 0, fine: 1, testo: "Buongiorno."), Parola(inizio: 6, fine: 7, testo: "Eccoci.")],
+                                   turni: [Turno(inizio: 0, fine: 7, persona: 0)])
+        let r = try await b.riunione(tracce: [.sistema])
+        await b.giro()
+        await b.trascrizione.confermaVoce(r.id, numero: 1, nome: "Sara")
+        let dopo = try #require(await b.stato(r.id))
+        #expect(dopo.persone == ["1": "Sara"])
+        let testo = try leggi(dopo.testo)
+        #expect(testo.contains("**Sara:** Buongiorno."))
+        #expect(testo.contains("**Sara:** Eccoci."))
+        #expect(!testo.contains("Persona 1"))
+    }
+
+    @Test func cancellaVociToglieTuttiIFile() async throws {
+        let (b, _) = try await bancoConVoci(); defer { b.pulisci() }
+        let una = try await b.riunione(tracce: [.sistema])
+        let due = try await b.riunione(tracce: [.sistema], inizio: Date(timeIntervalSince1970: 1_800_010_000))
+        await b.giro()
+        let file = [await fileVoci(b, una.id), await fileVoci(b, due.id)]
+        let prima = file.map { b.esiste($0) }
+        #expect(prima == [true, true])
+        await b.trascrizione.cancellaVoci()
+        let dopo = file.map { b.esiste($0) }
+        #expect(dopo == [false, false])
+        #expect(await b.stato(una.id)?.trascrizione == .fatta)
+    }
+
+    @Test func cancellareDuranteIlCalcoloNonLasciaImpronte() async throws {
+        let (b, calcolatore) = try await bancoConVoci(); defer { b.pulisci() }
+        let r = try await b.riunione(tracce: [.sistema])
+        await calcolatore.alProssimoCalcolo { @MainActor in await b.trascrizione.cancellaVoci() }
+        await b.giro()
+        #expect(await calcolatore.chiamate.count == 1)
+        #expect(!b.esiste(await fileVoci(b, r.id)))
+    }
+
+    @Test func unNomeDatoDuranteIlCalcoloArrivaNelFile() async throws {
+        let (b, calcolatore) = try await bancoConVoci(); defer { b.pulisci() }
+        let r = try await b.riunione(tracce: [.sistema])
+        await calcolatore.alProssimoCalcolo { @MainActor in await b.trascrizione.rinominaPersona(r.id, numero: 1, nome: "Sara") }
+        await b.giro()
+        let testo = try leggi(await b.stato(r.id)?.testo)
+        #expect(testo.contains("**Sara:** parola"))
+        #expect(!testo.contains("Persona 1"))
+    }
+
+    @Test func ilRecuperoCalcolaLeRiunioniGiaTrascritte() async throws {
+        let (b, calcolatore) = try await bancoConVoci(); defer { b.pulisci() }
+        b.trascrizione.calcolatoreImpronte = nil
+        let r = try await b.riunione(tracce: [.microfono, .sistema])
+        await b.giro()
+        #expect(!b.esiste(await fileVoci(b, r.id)))
+
+        b.trascrizione.calcolatoreImpronte = { calcolatore }
+        b.trascrizione.recuperaVoci()
+        await b.trascrizione.attendiRecupero()
+        // La traccia ormai e' un m4a: il calcolatore riceve il WAV espanso, che poi si toglie.
+        let m4a = await b.m4a(r.id, .sistema)
+        #expect(await b.compressione.espansi.map(\.path) == [m4a.path])
+        #expect(await calcolatore.esistevano == [true])
+        #expect(VociRiunione.leggi(in: await b.archivio.cartella(per: r.id))?.impronte == ["1": [1, 0, 0]])
+        #expect(b.temporaneiRimasti().isEmpty)
+
+        // Chi ha gia' il file non si rifa'.
+        b.trascrizione.recuperaVoci()
+        await b.trascrizione.attendiRecupero()
+        #expect(await calcolatore.chiamate.count == 1)
+    }
+
+    @Test func ilRecuperoSenzaTempiScriveUnFileVuoto() async throws {
+        let (b, calcolatore) = try await bancoConVoci(); defer { b.pulisci() }
+        b.trascrizione.calcolatoreImpronte = nil
+        let r = try await b.riunione(tracce: [.sistema])
+        await b.giro()
+        let cartella = await b.archivio.cartella(per: r.id)
+        try FileManager.default.removeItem(at: cartella.appendingPathComponent(TempiBattuta.nomeFile))
+        b.trascrizione.calcolatoreImpronte = { calcolatore }
+        b.trascrizione.recuperaVoci()
+        await b.trascrizione.attendiRecupero()
+        #expect(VociRiunione.leggi(in: cartella) == VociRiunione(modello: ImpronteCoreML.nomeModello))
+        #expect(await calcolatore.chiamate.isEmpty)
+    }
+}
