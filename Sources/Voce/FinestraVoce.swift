@@ -36,6 +36,7 @@ struct FinestraVoce: View {
     private let apriRiunione: Bool
     private let correggiBattuta: Bool
     private let apriAvanzate: Bool
+    private let apriVoci: Bool
     /// Solo per le anteprime: il testo gia' scritto nella ricerca delle riunioni.
     private let cercaRiunioni: String
     private let apriParola: String?
@@ -48,7 +49,7 @@ struct FinestraVoce: View {
         case "riunioni", "lettore", "correggi": .riunioni
         case "dizionario", "parola": .dizionario
         case "cerca": .riunioni
-        case "impostazioni", "aiuto", "avanzate": .impostazioni
+        case "impostazioni", "aiuto", "avanzate", "voci": .impostazioni
         default: .dettature
         }
         _sezione = State(initialValue: scelta)
@@ -58,6 +59,7 @@ struct FinestraVoce: View {
         apriParola = apri == "parola" ? "Kubernetes" : nil
         _aiuto = State(initialValue: apri == "aiuto")
         apriAvanzate = apri == "avanzate"
+        apriVoci = apri == "voci"
     }
 
     var body: some View {
@@ -98,7 +100,7 @@ struct FinestraVoce: View {
             case .dettature: VistaDettature(coordinatore: ambiente.coordinatore)
             case .riunioni: VistaRiunioni(riunioni: ambiente.riunioni, trascrizione: ambiente.trascrizione, apriPrima: apriRiunione, cerca: cercaRiunioni, correggi: correggiBattuta)
             case .dizionario: VistaDizionario(archivio: ambiente.archivio, apriParola: apriParola)
-            case .impostazioni: Impostazioni(preparazione: ambiente.preparazione, aiuto: $aiuto, avanzateSubito: apriAvanzate) { ambiente.applicaScelte() }
+            case .impostazioni: Impostazioni(preparazione: ambiente.preparazione, preparazioneVoci: ambiente.preparazioneVoci, trascrizione: ambiente.trascrizione, aiuto: $aiuto, avanzateSubito: apriAvanzate, vociSubito: apriVoci) { ambiente.applicaScelte() }
             }
         }
         .background(Color.carta)
@@ -680,12 +682,13 @@ private struct Riga<Destra: View>: View {
 /// Nota piccola e grigia sotto una riga.
 private struct Nota: View {
     let testo: String
+    var colore: Color = .grigio
 
     var body: some View {
         Text(testo.loc)
             .font(.system(size: 13))
             .lineSpacing(2)
-            .foregroundStyle(Color.grigio)
+            .foregroundStyle(colore)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -693,10 +696,16 @@ private struct Nota: View {
 
 private struct Impostazioni: View {
     let preparazione: Preparazione
+    /// Lo scaricamento del modello delle voci.
+    let preparazioneVoci: Preparazione
+    /// Nil senza riunioni.
+    let trascrizione: TrascrizioneRiunioni?
     /// Chiesta da fuori la scheda Aiuto: si apre e la richiesta si spegne.
     @Binding var aiuto: Bool
     /// Solo per le anteprime.
     var avanzateSubito = false
+    /// Solo per le anteprime: la scheda Riunioni, dove stanno le voci.
+    var vociSubito = false
     /// Da chiamare dopo ogni cambio di una scelta sulla dettatura.
     let applica: () -> Void
     @State private var linguaDettatura = Scelte.codiceLingua
@@ -706,6 +715,8 @@ private struct Impostazioni: View {
     @State private var silenzio = Scelte.secondiSilenzio
     @State private var giorniAudio = Scelte.giorniAudio
     @State private var suoni = Scelte.suoni
+    @State private var riconosciVoci = Scelte.riconosciVoci
+    @State private var chiedeCancellaVoci = false
     @State private var tasto = Scelte.tasto
     @State private var lingua = LinguaApp.scelta
     @State private var linguaNuova: LinguaApp?
@@ -916,6 +927,28 @@ private struct Impostazioni: View {
                         .controlSize(.small)
                     }
 
+                    Gruppo(titolo: "Voci") {
+                        Toggle(isOn: $riconosciVoci) {
+                            Text("Riconosci le voci tra le riunioni").frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .toggleStyle(.switch)
+                        .onChange(of: riconosciVoci) { cambiaRiconosciVoci() }
+                        Nota(testo: "Quando dai un nome a una persona, Staysaid ricorda la sua voce e te la propone nelle riunioni dopo. Le impronte delle voci restano su questo Mac.")
+                        if preparazioneVoci.stato == .inCorso {
+                            HStack(spacing: 10) {
+                                ProgressView(value: preparazioneVoci.frazione)
+                                Nota(testo: "Scarico il modello delle voci…")
+                            }
+                        }
+                        if case .errore = preparazioneVoci.stato {
+                            Nota(testo: "Non riesco a scaricare il modello delle voci. Controlla la rete e riaccendi l'interruttore.", colore: .vermiglio)
+                        }
+                        Button("Cancella le impronte delle voci") { chiedeCancellaVoci = true }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        Nota(testo: "Modello delle voci: WeSpeaker, pyannote e Fluid Inference, licenza CC-BY-4.0, convertito in Core ML.")
+                    }
+
                 case .generale:
                     Gruppo(titolo: "Permessi") {
                         Riga(nome: "Microfono") {
@@ -1059,7 +1092,17 @@ private struct Impostazioni: View {
         .scrollIndicators(.never)
         .sfumaBordi()
         }
-        .onChange(of: aiuto, initial: true) { if aiuto { scheda = .aiuto; aiuto = false } else if avanzateSubito, scheda == .dettatura { scheda = .avanzate } }
+        .onChange(of: aiuto, initial: true) { if aiuto { scheda = .aiuto; aiuto = false } else if avanzateSubito, scheda == .dettatura { scheda = .avanzate } else if vociSubito, scheda == .dettatura { scheda = .riunioni } }
+        // Qui e non sul gruppo, e anche all'apertura: lo scaricamento puo' finire mentre si guarda altrove.
+        .onChange(of: preparazioneVoci.stato, initial: true) { seguiScaricamentoVoci() }
+        .confirmationDialog("Cancello tutte le impronte delle voci?", isPresented: $chiedeCancellaVoci, titleVisibility: .visible) {
+            Button("Cancella le impronte", role: .destructive) {
+                Task { await trascrizione?.cancellaVoci() }
+            }
+            Button("Annulla", role: .cancel) {}
+        } message: {
+            Text("I nomi già scritti nelle riunioni restano. Staysaid non riconoscerà più le voci finché non dai di nuovo un nome.")
+        }
         .confirmationDialog("Staysaid si riavvia per cambiare lingua.", isPresented: Binding(get: { linguaNuova != nil }, set: { if !$0 { linguaNuova = nil } }), titleVisibility: .visible) {
             Button("Riavvia") {
                 linguaNuova?.salva()
@@ -1082,6 +1125,30 @@ private struct Impostazioni: View {
                 aggiorna()
                 try? await Task.sleep(for: .seconds(2))
             }
+        }
+    }
+
+    /// Spegnere ferma solo lo scaricamento: impronte e modello restano.
+    private func cambiaRiconosciVoci() {
+        Scelte.riconosciVoci = riconosciVoci
+        if !riconosciVoci {
+            if preparazioneVoci.stato == .inCorso { preparazioneVoci.ferma() }
+        } else if !Ambiente.modelloVociPresente {
+            preparazioneVoci.scarica()
+        } else {
+            trascrizione?.recuperaVoci()
+        }
+    }
+
+    private func seguiScaricamentoVoci() {
+        switch preparazioneVoci.stato {
+        case .fatto:
+            if riconosciVoci { trascrizione?.recuperaVoci() }
+        case .errore:
+            riconosciVoci = false
+            Scelte.riconosciVoci = false
+        case .daFare, .inCorso:
+            break
         }
     }
 
