@@ -1147,7 +1147,10 @@ private struct Impostazioni: View {
         case .errore:
             riconosciVoci = false
             Scelte.riconosciVoci = false
-        case .daFare, .inCorso:
+        case .daFare:
+            // Chiusa l'app o fermato a metà con l'interruttore di nuovo acceso: riprende dal file parziale.
+            if riconosciVoci, !Ambiente.modelloVociPresente { preparazioneVoci.scarica() }
+        case .inCorso:
             break
         }
     }
