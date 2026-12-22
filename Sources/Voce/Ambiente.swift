@@ -7,9 +7,7 @@ import VoceCore
 @MainActor
 final class Ambiente {
     /// `VOCELY_DATI` porta altrove i dati: serve alle anteprime, che non devono toccare quelli veri.
-    static let cartellaDati = ProcessInfo.processInfo.environment["VOCELY_DATI"].map { URL(fileURLWithPath: $0, isDirectory: true) }
-        ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Vocely", isDirectory: true)
+    static let cartellaDati = CartellaDati.url
     static let modello = cartellaDati.appendingPathComponent("modelli/cohere-transcribe-2.0-Q8_0.gguf")
     static let modelloParlanti = cartellaDati.appendingPathComponent("modelli/Nemotron-3-Diarization-Q8_0.gguf")
     static let motore = (Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0]))

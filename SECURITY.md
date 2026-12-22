@@ -13,6 +13,7 @@ Vocely has no account, no telemetry and no crash reporting. It makes three kinds
 - **Update check** ([Sparkle](https://sparkle-project.org)): `appcast.xml` from the latest GitHub release,
   about once a day. No system profile is sent. An update is installed only if its EdDSA signature matches
   the public key built into Vocely.
+- **AI assistants**: Vocely ships a read-only MCP server (`vocely-mcp`) that an assistant on your Mac can start, if you configure it, to list, read and search transcribed meetings. Vocely itself sends nothing; what the assistant reads goes to that assistant's service.
 - **Reports**, only when you press Send in Settings, Help: your text, the email if you typed one, Vocely's and macOS's
   version, the Mac model, the languages, and which permissions and models are present. You can read it all before sending.
   It goes to `vocely.gianlucola.it` ([its code](servizio/segnala.js)), which files it in a private repository and keeps

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.0
+- AI assistants can read your meetings: Settings, Advanced, "AI assistants" gives you the command for Claude Code and the config for Claude, Cursor and others (MCP). Ask "what did we decide with Sara?" and the assistant searches and quotes the minute. Read-only, and only when you ask.
+- Today's numbers in Dictations stay on one line.
+
 ## 0.14.0
 - Search inside your meetings: type a word and see who said it and when, across every meeting. Click a line to open the meeting right there, ready to play.
 - Copy for ChatGPT or Claude: from a meeting's menu, copies the transcript with a request for a summary, ready to paste. Vocely itself sends nothing.

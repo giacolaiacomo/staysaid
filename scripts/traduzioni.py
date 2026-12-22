@@ -5,6 +5,13 @@ import os, sys
 
 EN = {
 # barra laterale e finestra
+"Assistenti AI": "AI assistants",
+"Copia il comando": "Copy the command",
+"Copia la configurazione": "Copy the config",
+"Claude, Cursor e gli altri": "Claude, Cursor and the others",
+"Incollalo nel Terminale: da quel momento Claude Code può cercare e leggere le tue riunioni.": "Paste it into Terminal: from then on Claude Code can search and read your meetings.",
+"Va nel file di configurazione MCP dell'assistente. L'assistente legge solo le riunioni già trascritte, sul tuo Mac, e solo quando glielo chiedi: quello che legge lo manda poi al suo servizio, come ogni testo che gli dai.": "It goes into the assistant's MCP config file. The assistant reads only meetings already transcribed, on your Mac, and only when you ask: what it reads then goes to its own service, like any text you give it.",
+"Modello, assistenti AI, primo avvio": "Model, AI assistants, first run",
 "Cerca nelle riunioni": "Search meetings",
 "e altre %d battute": "and %d more lines",
 "Copia per ChatGPT o Claude": "Copy for ChatGPT or Claude",
@@ -65,7 +72,7 @@ EN = {
 "Nessuna riunione in questo elenco.": "No meetings in this list.",
 "dettature": "dictations",
 "parole": "words",
-"min risparmiati": "min saved",
+"risparmiati": "saved",
 "In uso": "In use",
 "Stato": "Status",
 "Concesso": "Granted",
@@ -93,7 +100,6 @@ EN = {
 "Tasto, lingua, microfono": "Key, language, microphone",
 "Registrazione e file": "Recording and files",
 "Permessi, avvio, lingua": "Permissions, startup, language",
-"Modello e primo avvio": "Model and first run",
 "Altre azioni": "More actions",
 "La registrazione è in corso. Quando la fermi, Vocely la trascrive da solo.": "Recording in progress. When you stop it, Vocely transcribes it on its own.",
 "Sto trascrivendo. Per un'ora di riunione servono pochi minuti.": "Transcribing. An hour of meeting takes a few minutes.",

@@ -34,6 +34,7 @@ struct FinestraVoce: View {
     @State private var sezione: Sezione
     /// Solo per le anteprime: la sezione Riunioni si apre sulla riunione piu' recente.
     private let apriRiunione: Bool
+    private let apriAvanzate: Bool
     /// Solo per le anteprime: il testo gia' scritto nella ricerca delle riunioni.
     private let cercaRiunioni: String
     private let apriParola: String?
@@ -46,7 +47,7 @@ struct FinestraVoce: View {
         case "riunioni", "lettore": .riunioni
         case "dizionario", "parola": .dizionario
         case "cerca": .riunioni
-        case "impostazioni", "aiuto": .impostazioni
+        case "impostazioni", "aiuto", "avanzate": .impostazioni
         default: .dettature
         }
         _sezione = State(initialValue: scelta)
@@ -54,6 +55,7 @@ struct FinestraVoce: View {
         cercaRiunioni = apri == "cerca" ? "schedule" : ""
         apriParola = apri == "parola" ? "Kubernetes" : nil
         _aiuto = State(initialValue: apri == "aiuto")
+        apriAvanzate = apri == "avanzate"
     }
 
     var body: some View {
@@ -94,7 +96,7 @@ struct FinestraVoce: View {
             case .dettature: VistaDettature(coordinatore: ambiente.coordinatore)
             case .riunioni: VistaRiunioni(riunioni: ambiente.riunioni, trascrizione: ambiente.trascrizione, apriPrima: apriRiunione, cerca: cercaRiunioni)
             case .dizionario: VistaDizionario(archivio: ambiente.archivio, apriParola: apriParola)
-            case .impostazioni: Impostazioni(preparazione: ambiente.preparazione, aiuto: $aiuto) { ambiente.applicaScelte() }
+            case .impostazioni: Impostazioni(preparazione: ambiente.preparazione, aiuto: $aiuto, avanzateSubito: apriAvanzate) { ambiente.applicaScelte() }
             }
         }
         .background(Color.carta)
@@ -226,10 +228,15 @@ private struct VistaDettature: View {
         return (voci.count, parole, max(0, Int(minuti.rounded())))
     }
 
-    private func numero(_ valore: Int, _ nome: String) -> some View {
+    /// Un numero con il suo nome sotto, sempre su una riga: l'unita' di misura sta accanto al numero.
+    private func numero(_ valore: Int, _ nome: String, unita: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(verbatim: valore.formatted()).font(Caratteri.titolo(19, peso: 750)).monospacedDigit()
-            Text(nome.loc).font(.system(size: 11)).foregroundStyle(Color.grigio)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(verbatim: valore.formatted()).font(Caratteri.titolo(19, peso: 750)).monospacedDigit()
+                if let unita { Text(unita.loc).font(.system(size: 12, weight: .semibold)) }
+            }
+            .lineLimit(1).minimumScaleFactor(0.7)
+            Text(nome.loc).font(.system(size: 11)).foregroundStyle(Color.grigio).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -271,7 +278,7 @@ private struct VistaDettature: View {
                         HStack(spacing: 8) {
                             numero(oggi.dettature, "dettature")
                             numero(oggi.parole, "parole")
-                            numero(oggi.risparmiati, "min risparmiati")
+                            numero(oggi.risparmiati, "risparmiati", unita: "min")
                         }
                         .padding(.horizontal, 16)
                         Text("Negli ultimi 7 giorni: %d parole, circa %d min risparmiati rispetto a scriverle.".loc(settimana.parole, settimana.risparmiati))
@@ -685,6 +692,8 @@ private struct Impostazioni: View {
     let preparazione: Preparazione
     /// Chiesta da fuori la scheda Aiuto: si apre e la richiesta si spegne.
     @Binding var aiuto: Bool
+    /// Solo per le anteprime.
+    var avanzateSubito = false
     /// Da chiamare dopo ogni cambio di una scelta sulla dettatura.
     let applica: () -> Void
     @State private var linguaDettatura = Scelte.codiceLingua
@@ -697,6 +706,15 @@ private struct Impostazioni: View {
     @State private var tasto = Scelte.tasto
     @State private var lingua = LinguaApp.scelta
     @State private var linguaNuova: LinguaApp?
+    @State private var copiatoPer: String?
+    /// Il server MCP sta accanto all'eseguibile, dentro l'app.
+    private static let serverAssistenti = (Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0]))
+        .deletingLastPathComponent().appendingPathComponent("vocely-mcp").path
+    private func copia(_ testo: String, per chi: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(testo, forType: .string)
+        copiatoPer = chi
+    }
     @State private var chiedeAzzera = false
     @State private var microfono = AVCaptureDevice.authorizationStatus(for: .audio)
     @State private var accessibilita = AXIsProcessTrusted()
@@ -729,7 +747,7 @@ private struct Impostazioni: View {
             case .dettatura: "Tasto, lingua, microfono"
             case .riunioni: "Registrazione e file"
             case .generale: "Permessi, avvio, lingua"
-            case .avanzate: "Modello e primo avvio"
+            case .avanzate: "Modello, assistenti AI, primo avvio"
             case .aiuto: "Segnala un problema o un'idea"
             }
         }
@@ -994,6 +1012,20 @@ private struct Impostazioni: View {
                         }
                     }
 
+                    Gruppo(titolo: "Assistenti AI") {
+                        Riga(nome: "Claude Code") {
+                            Button((copiatoPer == "code" ? "Copiato" : "Copia il comando").loc) { copia("claude mcp add vocely -- \"\(Self.serverAssistenti)\"", per: "code") }
+                        }
+                        Nota(testo: "Incollalo nel Terminale: da quel momento Claude Code può cercare e leggere le tue riunioni.")
+                        Divider().opacity(0.5)
+                        Riga(nome: "Claude, Cursor e gli altri") {
+                            Button((copiatoPer == "json" ? "Copiata" : "Copia la configurazione").loc) {
+                                copia("{\n  \"mcpServers\": {\n    \"vocely\": { \"command\": \"\(Self.serverAssistenti)\" }\n  }\n}", per: "json")
+                            }
+                        }
+                        Nota(testo: "Va nel file di configurazione MCP dell'assistente. L'assistente legge solo le riunioni già trascritte, sul tuo Mac, e solo quando glielo chiedi: quello che legge lo manda poi al suo servizio, come ogni testo che gli dai.")
+                    }
+
                     Gruppo(titolo: "Primo avvio") {
                         Riga(nome: "Rivedi la presentazione e la guida") {
                             Button("Rivedi") { preparazione.ricomincia() }
@@ -1024,7 +1056,7 @@ private struct Impostazioni: View {
         .scrollIndicators(.never)
         .sfumaBordi()
         }
-        .onChange(of: aiuto, initial: true) { if aiuto { scheda = .aiuto; aiuto = false } }
+        .onChange(of: aiuto, initial: true) { if aiuto { scheda = .aiuto; aiuto = false } else if avanzateSubito, scheda == .dettatura { scheda = .avanzate } }
         .confirmationDialog("Vocely si riavvia per cambiare lingua.", isPresented: Binding(get: { linguaNuova != nil }, set: { if !$0 { linguaNuova = nil } }), titleVisibility: .visible) {
             Button("Riavvia") {
                 linguaNuova?.salva()

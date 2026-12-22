@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSIONE=0.14.0
+VERSIONE=0.15.0
 # Aggiornamenti (Sparkle): la meta' pubblica della chiave EdDSA; la privata sta nel portachiavi (account «vocely»).
 CHIAVE_AGGIORNAMENTI="q/Cvfgnv/AR+gu79C12gfLaBV4tUqqvJasLSgfCMVKE="
 ELENCO_AGGIORNAMENTI="https://github.com/giacolaiacomo/vocely/releases/latest/download/appcast.xml"
@@ -17,6 +17,7 @@ rm -rf "$APP"
 mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Frameworks"
 cp "$BIN/Voce" "$CONTENTS/MacOS/Vocely"
 cp "$BIN/voce-motore" "$CONTENTS/MacOS/"
+cp "$BIN/vocely-mcp" "$CONTENTS/MacOS/"
 ditto --norsrc --noextattr "$BIN/CTranscribe.framework" "$CONTENTS/Frameworks/CTranscribe.framework"
 rm -rf "$CONTENTS/Frameworks/CTranscribe.framework/Versions/A/Headers" \
        "$CONTENTS/Frameworks/CTranscribe.framework/Versions/A/Modules" \
@@ -115,6 +116,7 @@ codesign --force $MARCA --options runtime --sign "$IDENTITA" "$SPARKLE/Versions/
 codesign --force $MARCA --options runtime --sign "$IDENTITA" "$SPARKLE/Versions/B/Updater.app"
 codesign --force $MARCA --options runtime --sign "$IDENTITA" "$SPARKLE"
 codesign --force $MARCA --options runtime --sign "$IDENTITA" "$CONTENTS/MacOS/voce-motore"
+codesign --force $MARCA --options runtime --sign "$IDENTITA" "$CONTENTS/MacOS/vocely-mcp"
 codesign --force $MARCA --options runtime --entitlements "$LAVORO/voce.entitlements" --sign "$IDENTITA" "$APP"
 codesign --verify --deep --strict "$APP"
 echo "pacchetto: $APP firmata"

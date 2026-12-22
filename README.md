@@ -71,6 +71,7 @@ Both run on your Mac with [Cohere Transcribe 2](https://huggingface.co/handy-com
 - **Read and listen.** The waveform shows who talks when. Click any line to listen from there; the current word is highlighted. 1×, 1.5× and 2×.
 - **Search everything.** Type a word and see who said it and when, across all your meetings. Click to listen from there.
 - **Summaries, your way.** "Copy for ChatGPT or Claude" puts the transcript and a summary request on the clipboard. Vocely sends nothing.
+- **Ask your assistant.** A built-in MCP server lets Claude, Cursor and others search and read your meetings: "what did we decide with Sara?". Read-only, set up from Settings, Advanced.
 - **Import audio.** Drop a recording made elsewhere and it is transcribed the same way.
 - **Plain files.** Every transcript is a Markdown file in `~/Vocely`, ready for your notes or your own tools.
 
