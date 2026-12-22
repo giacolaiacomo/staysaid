@@ -7,7 +7,7 @@
 **Talk instead of typing. Keep every meeting, word for word.**<br>
 Dictation anywhere on your Mac and meeting transcripts with who said what, all on your Mac.
 
-<a href="https://github.com/giacolaiacomo/vocely/releases/latest/download/Staysaid.dmg"><img src="docs/download.svg" width="280" height="60" alt="Download for macOS"></a>
+<a href="https://github.com/giacolaiacomo/staysaid/releases/latest/download/Staysaid.dmg"><img src="docs/download.svg" width="280" height="60" alt="Download for macOS"></a>
 
 <sub>Staysaid was called Vocely until version 0.17. Same app, same data.</sub><br>
 <sub>macOS 15+ · Apple Silicon · signed &amp; notarized · updates itself · free</sub><br>
@@ -15,7 +15,7 @@ Dictation anywhere on your Mac and meeting transcripts with who said what, all o
 
 <br>
 
-<a href="https://github.com/giacolaiacomo/vocely/releases/latest"><img src="https://img.shields.io/github/v/release/giacolaiacomo/vocely?label=release&color=D9583B" alt="Latest release"></a>
+<a href="https://github.com/giacolaiacomo/staysaid/releases/latest"><img src="https://img.shields.io/github/v/release/giacolaiacomo/staysaid?label=release&color=D9583B" alt="Latest release"></a>
 <img src="https://img.shields.io/badge/macOS-15%2B-black?logo=apple" alt="macOS 15+">
 <img src="https://img.shields.io/badge/runs-on%20your%20Mac-2ea44f" alt="Runs on your Mac">
 <img src="https://img.shields.io/badge/account-none-2ea44f" alt="No account">
@@ -93,7 +93,7 @@ Everything is in five tabs, with the state of permissions and model always visib
 
 ## Install
 
-1. Download **[Staysaid.dmg](https://github.com/giacolaiacomo/vocely/releases/latest/download/Staysaid.dmg)** and drag Staysaid to Applications.
+1. Download **[Staysaid.dmg](https://github.com/giacolaiacomo/staysaid/releases/latest/download/Staysaid.dmg)** and drag Staysaid to Applications.
 2. Open it. The first launch walks you through the permissions and downloads the models (about 2.5 GB, once).
 3. Tap the right Command key and talk.
 
@@ -114,8 +114,8 @@ Details in [SECURITY.md](SECURITY.md).
 You need the Xcode command line tools and `cmake`.
 
 ```sh
-git clone https://github.com/giacolaiacomo/vocely.git
-cd vocely
+git clone https://github.com/giacolaiacomo/staysaid.git
+cd staysaid
 scripts/prepara-motore.sh   # fetches and builds transcribe.cpp at the pinned commit
 scripts/verifica.sh         # builds and runs the tests
 scripts/pacchetto.sh        # makes prodotti/Staysaid.app
@@ -133,7 +133,7 @@ Staysaid is young. Today:
 
 ## Feedback
 
-Settings, **Help** tab: write what went wrong or what you'd like and press Send. No account needed. It goes with Staysaid's version, your Mac model and the state of permissions, which you can read before sending; never your dictations or meetings. If you prefer GitHub, [open an issue](https://github.com/giacolaiacomo/vocely/issues/new).
+Settings, **Help** tab: write what went wrong or what you'd like and press Send. No account needed. It goes with Staysaid's version, your Mac model and the state of permissions, which you can read before sending; never your dictations or meetings. If you prefer GitHub, [open an issue](https://github.com/giacolaiacomo/staysaid/issues/new).
 
 ## Thanks
 

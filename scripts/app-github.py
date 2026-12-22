@@ -5,8 +5,8 @@ import base64, http.server, json, os, secrets, subprocess, sys, time, urllib.par
 uscita, padrone, repo = sys.argv[1], sys.argv[2], sys.argv[3]
 PORTA = 47123
 stato = secrets.token_urlsafe(16)
-manifesto = {"name": "Vocely segnalazioni", "url": "https://github.com/giacolaiacomo/vocely", "public": False,
-             "redirect_url": f"http://localhost:{PORTA}/fatto", "hook_attributes": {"url": "https://github.com/giacolaiacomo/vocely", "active": False},
+manifesto = {"name": "Vocely segnalazioni", "url": "https://github.com/giacolaiacomo/staysaid", "public": False,
+             "redirect_url": f"http://localhost:{PORTA}/fatto", "hook_attributes": {"url": "https://github.com/giacolaiacomo/staysaid", "active": False},
              "default_permissions": {"issues": "write"}, "default_events": []}
 codice = None
 

@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 VERSIONE=0.18.0
 # Aggiornamenti (Sparkle): la meta' pubblica della chiave EdDSA; la privata sta nel portachiavi (account «vocely»).
 CHIAVE_AGGIORNAMENTI="q/Cvfgnv/AR+gu79C12gfLaBV4tUqqvJasLSgfCMVKE="
-ELENCO_AGGIORNAMENTI="https://github.com/giacolaiacomo/vocely/releases/latest/download/appcast.xml"
+ELENCO_AGGIORNAMENTI="https://github.com/giacolaiacomo/staysaid/releases/latest/download/appcast.xml"
 
 swift build -c release
 BIN="$(swift build -c release --show-bin-path)"

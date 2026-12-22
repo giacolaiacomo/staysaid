@@ -45,7 +45,7 @@ xcrun stapler staple "$DMG"
 spctl -a -t open --context context:primary-signature -v "$DMG"
 
 # L'elenco degli aggiornamenti: una voce sola, firmata con la chiave EdDSA del portachiavi (dopo la ricevuta, che cambia il file).
-REPO="https://github.com/giacolaiacomo/vocely"
+REPO="https://github.com/giacolaiacomo/staysaid"
 FIRMA_EDDSA="$(.build/artifacts/sparkle/Sparkle/bin/sign_update --account vocely "$DMG")"
 [[ "$FIRMA_EDDSA" =~ sparkle:edSignature=\"[^\"]+\"\ length=\"[0-9]+\" ]] || { echo "rilascio: firma dell'aggiornamento inattesa" >&2; exit 1; }
 cat > prodotti/appcast.xml <<XML
