@@ -69,6 +69,8 @@ Both run on your Mac with [Cohere Transcribe 2](https://huggingface.co/handy-com
 - **Muted means muted.** While you are muted in the call, your microphone is not recorded.
 - **Who said what.** The other speakers are told apart automatically. Give them a name once and it applies to the whole transcript.
 - **Read and listen.** The waveform shows who talks when. Click any line to listen from there; the current word is highlighted. 1×, 1.5× and 2×.
+- **Search everything.** Type a word and see who said it and when, across all your meetings. Click to listen from there.
+- **Summaries, your way.** "Copy for ChatGPT or Claude" puts the transcript and a summary request on the clipboard. Vocely sends nothing.
 - **Import audio.** Drop a recording made elsewhere and it is transcribed the same way.
 - **Plain files.** Every transcript is a Markdown file in `~/Vocely`, ready for your notes or your own tools.
 

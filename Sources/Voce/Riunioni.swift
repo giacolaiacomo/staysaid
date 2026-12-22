@@ -9,10 +9,11 @@ struct VistaRiunioni: View {
     let trascrizione: TrascrizioneRiunioni?
     /// Solo per le anteprime.
     var apriPrima = false
+    var cerca = ""
 
     var body: some View {
         if let riunioni, let trascrizione {
-            ColonneRiunioni(riunioni: riunioni, trascrizione: trascrizione, apriPrima: apriPrima)
+            ColonneRiunioni(riunioni: riunioni, trascrizione: trascrizione, apriPrima: apriPrima, cercaSubito: cerca)
         } else {
             Vuoto(titolo: "Riunioni non disponibili", simbolo: "person.2",
                   descrizione: "Vocely non riesce a usare la cartella delle riunioni in Application Support.")
@@ -32,10 +33,16 @@ private struct ColonneRiunioni: View {
     let riunioni: CoordinatoreRiunioni
     let trascrizione: TrascrizioneRiunioni
     var apriPrima = false
+    var cercaSubito = ""
     @State private var apertaPrima = false
     /// La riunione aperta nel dettaglio. Nil: si vede l'elenco.
     @State private var scelta: UUID?
     @State private var ricerca = ""
+    /// Le battute che contengono il testo cercato, per riunione.
+    @State private var trovate: [UUID: TrovataRiunione] = [:]
+    @State private var cercatore = RicercaRiunioni()
+    /// Il punto da cui aprire il lettore: la battuta scelta tra quelle trovate.
+    @State private var apriA: TimeInterval?
     @State private var filtro: Filtro = .tutte
     /// Solo le riunioni con questa persona.
     @State private var persona: String?
@@ -100,7 +107,7 @@ private struct ColonneRiunioni: View {
         let visibili = riunioni.riunioni.filter { r in
             guard filtro.tiene(r) else { return false }
             if let persona, !(r.persone ?? [:]).values.contains(persona) { return false }
-            return cerca.isEmpty || r.titolo.localizedCaseInsensitiveContains(cerca)
+            return cerca.isEmpty || trovate[r.id] != nil || r.titolo.localizedCaseInsensitiveContains(cerca)
                 || (r.persone ?? [:]).values.contains { $0.localizedCaseInsensitiveContains(cerca) }
         }
         return Dictionary(grouping: visibili) { calendario.startOfDay(for: $0.inizio) }
@@ -149,6 +156,7 @@ private struct ColonneRiunioni: View {
             await riunioni.ricarica()
             // Eliminata mentre era aperta: si torna all'elenco.
             if aperta == nil { scelta = nil }
+            if !cercaSubito.isEmpty, ricerca.isEmpty { ricerca = cercaSubito }
             if apriPrima, !apertaPrima { apertaPrima = true; scelta = riunioni.riunioni.max { $0.inizio < $1.inizio }?.id }
             inCalendario = CalendarioRiunioni.oggi()
         }
@@ -240,7 +248,7 @@ private struct ColonneRiunioni: View {
             HStack {
                 Text(verbatim: persona ?? filtro.rawValue.loc).font(.system(size: 13)).foregroundStyle(Color.grigio)
                 Spacer()
-                CampoRicerca(testo: $ricerca, invito: "Cerca una riunione").frame(width: 240)
+                CampoRicerca(testo: $ricerca, invito: "Cerca nelle riunioni").frame(width: 240)
             }
             .padding(.horizontal, 24)
             if riunioni.riunioni.isEmpty {
@@ -259,7 +267,12 @@ private struct ColonneRiunioni: View {
                                 .padding(.top, 8)
                             ForEach(gruppo.riunioni) { r in
                                 VoceElenco(riunione: r, attiva: attiva(r), lavora: trascrizione.inCorso == r.id,
-                                           riunioni: riunioni, azioni: azioni(r)) { scelta = r.id }
+                                           riunioni: riunioni, azioni: azioni(r)) { apriA = nil; scelta = r.id }
+                                if let trovata = trovate[r.id] {
+                                    BraniTrovati(trovata: trovata, cercato: ricerca.trimmingCharacters(in: .whitespaces)) { tempo in
+                                        apriA = tempo; scelta = r.id
+                                    }
+                                }
                             }
                         }
                     }
@@ -272,6 +285,14 @@ private struct ColonneRiunioni: View {
         }
         .padding(.top, 30)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // Si cerca dentro i testi poco dopo l'ultimo tasto, non a ogni lettera.
+        .task(id: ricerca) {
+            let cerca = ricerca.trimmingCharacters(in: .whitespaces)
+            guard cerca.count >= 2 else { trovate = [:]; return }
+            do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
+            let esito = await cercatore.cerca(cerca, in: riunioni.riunioni.filter { $0.trascrizione == .fatta })
+            if !Task.isCancelled { trovate = esito }
+        }
     }
 
     private static func nome(giorno: Date) -> String {
@@ -331,7 +352,7 @@ private struct ColonneRiunioni: View {
         if let r = aperta {
             let fatta = r.trascrizione == .fatta && r.testo.map { FileManager.default.fileExists(atPath: $0) } == true
             if fatta, !attiva(r), trascrizione.inCorso != r.id {
-                LettoreRiunione(riunione: r, riunioni: riunioni, trascrizione: trascrizione, azioni: azioni(r)) { scelta = nil }
+                LettoreRiunione(riunione: r, riunioni: riunioni, trascrizione: trascrizione, azioni: azioni(r), apriA: apriA) { scelta = nil }
             } else {
                 AttesaRiunione(riunione: r, attiva: attiva(r), lavora: trascrizione.inCorso == r.id, azioni: azioni(r)) { scelta = nil }
             }
@@ -414,6 +435,54 @@ struct TornaAlleRiunioni: View {
 }
 
 /// Una riunione nell'elenco: nome, da dove viene, la sua onda e quanto dura. Un clic la apre.
+/// Sotto una riunione, le battute che contengono il testo cercato: un clic apre il lettore in quel punto.
+private struct BraniTrovati: View {
+    let trovata: TrovataRiunione
+    let cercato: String
+    let apri: (TimeInterval) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(trovata.brani) { brano in
+                Button { apri(brano.riga.tempo) } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(verbatim: Self.orologio(brano.riga.tempo)).font(.system(size: 11.5).monospacedDigit()).foregroundStyle(Color.grigio)
+                        Text(evidenziato(brano)).font(.system(size: 12.5)).lineLimit(2).multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, 5)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            if trovata.totale > trovata.brani.count {
+                Text("e altre %d battute".loc(trovata.totale - trovata.brani.count))
+                    .font(.system(size: 11.5)).foregroundStyle(Color.grigio).padding(.vertical, 3).padding(.leading, 44)
+            }
+        }
+        .padding(.leading, 60).padding(.trailing, 16).padding(.bottom, 6)
+    }
+
+    private func evidenziato(_ brano: TrovataRiunione.Brano) -> AttributedString {
+        var chi = AttributedString((brano.riga.chi ?? "") + "  ")
+        chi.font = .system(size: 12.5, weight: .semibold)
+        var testo = AttributedString(brano.ritaglio)
+        testo.foregroundColor = Color.grigio
+        var da = testo.startIndex
+        while let trovato = testo[da...].range(of: cercato, options: [.caseInsensitive, .diacriticInsensitive]) {
+            testo[trovato].foregroundColor = Color.inchiostro
+            testo[trovato].backgroundColor = Color.vermiglio.opacity(0.22)
+            da = trovato.upperBound
+        }
+        return chi + testo
+    }
+
+    private static func orologio(_ secondi: TimeInterval) -> String {
+        let totale = max(0, Int(secondi))
+        return String(format: "%02d:%02d", totale / 60, totale % 60)
+    }
+}
+
 private struct VoceElenco: View {
     let riunione: Riunione
     let attiva: Bool

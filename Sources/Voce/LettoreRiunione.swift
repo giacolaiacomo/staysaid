@@ -141,7 +141,13 @@ struct LettoreRiunione: View {
     let riunioni: CoordinatoreRiunioni?
     var trascrizione: TrascrizioneRiunioni? = nil
     var azioni: AzioniRiunione? = nil
+    /// Aperto da una ricerca: il punto da mostrare, in secondi.
+    var apriA: TimeInterval? = nil
     let chiudi: () -> Void
+
+    /// La riga a cui portare il testo appena caricato.
+    @State private var salto: Int?
+    @State private var copiato = false
 
     @State private var testo = TestoRiunione(righe: [])
     @State private var grezzo = ""
@@ -242,6 +248,11 @@ struct LettoreRiunione: View {
                 Spacer(minLength: 8)
                 CampoCerca(testo: $ricerca).frame(width: 190)
                 Menu {
+                    Button((copiato ? "Copiato: incollalo nell'assistente" : "Copia per ChatGPT o Claude").loc) {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(testo.perAssistente(titolo: riunione.titolo, richiesta: Self.richiesta.loc), forType: .string)
+                        copiato = true
+                    }
                     Button("Copia tutto") {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(grezzo, forType: .string)
@@ -304,6 +315,11 @@ struct LettoreRiunione: View {
                     }
                     .scrollIndicators(.never)
                     .padding(.horizontal, -4)
+                    .onChange(of: salto) { _, riga in
+                        guard let riga else { return }
+                        rullo.scrollTo(riga, anchor: .center)
+                        salto = nil
+                    }
                     .onChange(of: corrente) { _, nuova in
                         // Durante l'ascolto il testo segue la voce.
                         guard riproduttore.suona, ricerca.isEmpty, soloDi == nil, let nuova else { return }
@@ -316,11 +332,16 @@ struct LettoreRiunione: View {
         .padding(.top, 30)
         .task(id: riunione.id) {
             riproduttore.ferma()
-            ricerca = ""; soloDi = nil; onda = nil
+            ricerca = ""; soloDi = nil; onda = nil; copiato = false
             leggiTesto()
             if let riunioni {
                 allinea(await riunioni.tempi(per: riunione.id))
                 riproduttore.carica(await riunioni.audio(per: riunione.id))
+                // Aperto da una ricerca: l'audio e il testo sono gia' sul punto trovato, pronti da ascoltare.
+                if let apriA {
+                    riproduttore.vai(a: apriA)
+                    salto = testo.righe.last { $0.tempo <= apriA }?.id
+                }
                 onda = await riunioni.onda(per: riunione.id)
             }
         }
@@ -597,6 +618,8 @@ struct LettoreRiunione: View {
         }
         return uscita
     }
+
+    private static let richiesta = "Questa è la trascrizione di una riunione, con i minuti e chi parla. Fammi un riassunto in tre parti: decisioni prese, cose da fare (con chi le deve fare) e punti rimasti aperti. Usa solo quello che c'è nel testo: se una cosa non è stata detta, non scriverla."
 
     private func leggiTesto() {
         if let file, let contenuto = try? String(contentsOf: file, encoding: .utf8) {

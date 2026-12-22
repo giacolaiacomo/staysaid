@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.0
+- Search inside your meetings: type a word and see who said it and when, across every meeting. Click a line to open the meeting right there, ready to play.
+- Copy for ChatGPT or Claude: from a meeting's menu, copies the transcript with a request for a summary, ready to paste. Vocely itself sends nothing.
+
 ## 0.13.0
 - Help: write what went wrong or what you'd like and press Send. No GitHub account needed.
 - Dictionary: one compact list in alphabetical order with search, made for hundreds of words. Click a word to change it.

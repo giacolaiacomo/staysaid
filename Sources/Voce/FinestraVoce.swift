@@ -34,6 +34,8 @@ struct FinestraVoce: View {
     @State private var sezione: Sezione
     /// Solo per le anteprime: la sezione Riunioni si apre sulla riunione piu' recente.
     private let apriRiunione: Bool
+    /// Solo per le anteprime: il testo gia' scritto nella ricerca delle riunioni.
+    private let cercaRiunioni: String
     private let apriParola: String?
     /// Le Impostazioni si aprono sulla scheda Aiuto.
     @State private var aiuto: Bool
@@ -43,11 +45,13 @@ struct FinestraVoce: View {
         let scelta: Sezione = switch apri {
         case "riunioni", "lettore": .riunioni
         case "dizionario", "parola": .dizionario
+        case "cerca": .riunioni
         case "impostazioni", "aiuto": .impostazioni
         default: .dettature
         }
         _sezione = State(initialValue: scelta)
         apriRiunione = apri == "lettore"
+        cercaRiunioni = apri == "cerca" ? "schedule" : ""
         apriParola = apri == "parola" ? "Kubernetes" : nil
         _aiuto = State(initialValue: apri == "aiuto")
     }
@@ -88,7 +92,7 @@ struct FinestraVoce: View {
             binario
             switch sezione {
             case .dettature: VistaDettature(coordinatore: ambiente.coordinatore)
-            case .riunioni: VistaRiunioni(riunioni: ambiente.riunioni, trascrizione: ambiente.trascrizione, apriPrima: apriRiunione)
+            case .riunioni: VistaRiunioni(riunioni: ambiente.riunioni, trascrizione: ambiente.trascrizione, apriPrima: apriRiunione, cerca: cercaRiunioni)
             case .dizionario: VistaDizionario(archivio: ambiente.archivio, apriParola: apriParola)
             case .impostazioni: Impostazioni(preparazione: ambiente.preparazione, aiuto: $aiuto) { ambiente.applicaScelte() }
             }

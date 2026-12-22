@@ -5,6 +5,11 @@ import os, sys
 
 EN = {
 # barra laterale e finestra
+"Cerca nelle riunioni": "Search meetings",
+"e altre %d battute": "and %d more lines",
+"Copia per ChatGPT o Claude": "Copy for ChatGPT or Claude",
+"Copiato: incollalo nell'assistente": "Copied: paste it into your assistant",
+"Questa è la trascrizione di una riunione, con i minuti e chi parla. Fammi un riassunto in tre parti: decisioni prese, cose da fare (con chi le deve fare) e punti rimasti aperti. Usa solo quello che c'è nel testo: se una cosa non è stata detta, non scriverla.": "This is the transcript of a meeting, with timestamps and who is speaking. Summarise it in three parts: decisions made, action items (with who owns each) and open questions. Use only what is in the text: if something was not said, leave it out.",
 "Ricevuta, grazie.": "Got it, thank you.",
 "Scrivine un'altra": "Write another",
 "Ho un'idea": "I have an idea",
@@ -69,7 +74,6 @@ EN = {
 "Negli ultimi 7 giorni: %d parole, circa %d min risparmiati rispetto a scriverle.": "Last 7 days: %d words, about %d min saved compared to typing them.",
 "Quando inizia una chiamata, Vocely ti chiede se registrarla. Un file audio lo puoi anche trascinare qui.": "When a call starts, Vocely asks whether to record it. You can also drop an audio file here.",
 "%d riunioni · %@": "%d meetings · %@",
-"Cerca una riunione": "Search meetings",
 "Nessuna riunione contiene «%@».": "No meeting contains “%@”.",
 "Importa": "Import",
 "Qui trovi le riunioni registrate e gli audio importati.": "Recorded meetings and imported audio show up here.",
