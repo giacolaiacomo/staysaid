@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.17.0
+- Quote with proof: hover a line in a meeting and copy it as a quote, with who said it, the minute and the meeting. The button next to it saves the audio of just that line as a small file, so whoever gets the quote can hear it.
+
 ## 0.16.0
 - Fix a meeting's text inside Vocely: hover a line and click the pencil to rewrite what was said or change who said it. The audio and the minute stay where they are, and a new transcription never overwrites your fixes.
 - Shift and a tap of the dictation key types your last dictation again at the cursor, for when it landed in the wrong place.

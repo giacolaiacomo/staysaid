@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import SwiftUI
+import UniformTypeIdentifiers
 import VoceCore
 
 /// Suona l'audio di una riunione: le due tracce (la tua voce e quella degli altri) partono insieme.
@@ -20,6 +21,8 @@ final class Riproduttore {
     @ObservationIgnored private var misura: Task<Void, Never>?
     /// Le due tracce mescolate in un file solo, finche' il lettore e' aperto.
     @ObservationIgnored private var mescolato: URL?
+    /// Il file da cui tagliare uno spezzone: la traccia unica, o le due mescolate quando sono pronte. Nil nel frattempo.
+    private(set) var sorgente: URL?
 
     func carica(_ file: [URL]) {
         libera()
@@ -27,6 +30,7 @@ final class Riproduttore {
         durata = lettori.map(\.duration).max() ?? 0
         tempo = 0
         disponibile = !lettori.isEmpty
+        sorgente = file.count == 1 ? file[0] : nil
         // Con due tracce si prepara un file solo: voci alla pari, e il microfono aperto solo quando parli tu,
         // cosi' gli altri non si sentono due volte (dalle casse rientrano nel microfono). Intanto suonano le tracce cosi' come sono.
         guard let mic = file.first(where: { $0.lastPathComponent.hasPrefix(Traccia.microfono.rawValue) }),
@@ -47,6 +51,7 @@ final class Riproduttore {
             let suonava = self.suona
             self.lettori.forEach { $0.stop() }
             self.lettori = [nuovo]
+            self.sorgente = uscita
             nuovo.currentTime = min(self.tempo, nuovo.duration)
             if suonava { self.parti() }
         }
@@ -64,6 +69,7 @@ final class Riproduttore {
         ferma()
         misura?.cancel()
         lettori = []
+        sorgente = nil
         if let mescolato { try? FileManager.default.removeItem(at: mescolato) }
         mescolato = nil
     }
@@ -152,6 +158,7 @@ struct LettoreRiunione: View {
     @State private var bozza = ""
     @State private var bozzaChi = ""
     @FocusState private var scrive: Bool
+    @State private var audioNonSalvato = false
 
     /// La riga a cui portare il testo appena caricato.
     @State private var salto: Int?
@@ -358,6 +365,11 @@ struct LettoreRiunione: View {
         .onChange(of: riunione.persone) { leggiTesto() }
         .onChange(of: riunione.nome) { leggiTesto() }
         .onDisappear { riproduttore.libera() }
+        .alert("Audio non salvato".loc, isPresented: $audioNonSalvato) {
+            Button("OK") {}
+        } message: {
+            Text("Vocely non è riuscito a scrivere il file. Riprova, o scegli un'altra cartella.")
+        }
     }
 
     private var sottotitolo: String {
@@ -566,7 +578,9 @@ struct LettoreRiunione: View {
         if riga.chi != nil, inModifica == riga.id {
             modifica(riga)
         } else if let chi = riga.chi {
-            ConMatita(attiva: trascrizione != nil, azione: { correggi(riga) }) {
+            ConMatita(sempre: correggiSubito && riga.id == 0, cita: { cita(riga) },
+                      audio: riproduttore.sorgente == nil ? nil : { salvaAudio(riga) },
+                      correggi: trascrizione == nil ? nil : { correggi(riga) }) {
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 Button { riproduttore.ascolta(da: riga.tempo) } label: {
                     Text(Self.orologio(riga.tempo)).font(.system(size: 11.5, weight: .semibold)).monospacedDigit()
@@ -608,6 +622,38 @@ struct LettoreRiunione: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
+        }
+    }
+
+    // MARK: citazione
+
+    /// La frase con chi l'ha detta, il minuto e la riunione: pronta da incollare.
+    private func cita(_ riga: TestoRiunione.Riga) {
+        guard let chi = riga.chi else { return }
+        let frase = riga.testo.split(whereSeparator: \.isNewline).joined(separator: " ")
+        let giorno = riunione.inizio.formatted(.dateTime.day().month(.wide).year())
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString("«\(frase)»\n— \(chi.nomeMostrato), \(Self.orologio(riga.tempo)) · \(riunione.titolo), \(giorno)", forType: .string)
+    }
+
+    /// Salva in un file l'audio della battuta: chi riceve la citazione puo' sentirla.
+    private func salvaAudio(_ riga: TestoRiunione.Riga) {
+        guard let sorgente = riproduttore.sorgente, let chi = riga.chi else { return }
+        let inizio = tempi[riga.id]?.tempi.first ?? riga.tempo
+        let fine = tratti.first { $0.riga.id == riga.id }?.fine ?? riga.tempo + 5
+        let pannello = NSSavePanel()
+        pannello.allowedContentTypes = [.mpeg4Audio]
+        pannello.nameFieldStringValue = "\(riunione.titolo) \(Self.orologio(riga.tempo)) \(chi.nomeMostrato).m4a"
+            .replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: ".")
+        pannello.prompt = "Salva".loc
+        guard pannello.runModal() == .OK, let uscita = pannello.url else { return }
+        Task {
+            do {
+                try await SpezzoneRiunione.scrivi(da: sorgente, inizio: inizio, fine: fine, in: uscita)
+                NSWorkspace.shared.activateFileViewerSelecting([uscita])
+            } catch {
+                audioNonSalvato = true
+            }
         }
     }
 
@@ -738,36 +784,63 @@ struct LettoreRiunione: View {
     }
 }
 
-/// Una battuta con la matita che compare passandoci sopra.
+/// Una battuta con i suoi comandi, che compaiono passandoci sopra: cita, salva l'audio, correggi.
 private struct ConMatita<Contenuto: View>: View {
-    let attiva: Bool
-    let azione: () -> Void
+    /// Solo per le anteprime: i comandi si vedono senza il puntatore.
+    var sempre = false
+    let cita: () -> Void
+    /// Nil se l'audio non c'e' o si sta ancora preparando.
+    let audio: (() -> Void)?
+    /// Nil se il testo non si puo' correggere.
+    let correggi: (() -> Void)?
     @ViewBuilder let contenuto: Contenuto
     @State private var sopra = false
+    @State private var copiata = false
 
     var body: some View {
         contenuto
             .overlay(alignment: .topTrailing) {
-                if attiva, sopra {
-                    Button(action: azione) {
-                        Image(systemName: "pencil")
-                            .font(.system(size: 10.5, weight: .bold))
-                            .foregroundStyle(Color.inchiostro)
-                            .frame(width: 22, height: 22)
-                            .background(Circle().fill(.white))
-                            .overlay(Circle().strokeBorder(Color.inchiostro.opacity(0.14)))
-                            .contentShape(Circle())
+                if sopra || sempre {
+                    HStack(spacing: 5) {
+                        comando(copiata ? "checkmark" : "quote.opening", copiata ? "Copiata" : "Copia la citazione", azione: copia)
+                        if let audio { comando("waveform", "Salva l'audio di questa battuta", azione: audio) }
+                        if let correggi { comando("pencil", "Correggi questa battuta", azione: correggi) }
                     }
-                    .buttonStyle(.plain)
-                    .help("Correggi questa battuta".loc)
-                    .accessibilityLabel("Correggi questa battuta".loc)
                     .padding(.top, 5)
                     .padding(.trailing, 8)
                 }
             }
             .contentShape(Rectangle())
             .onHover { sopra = $0 }
-            .contextMenu { if attiva { Button("Correggi questa battuta", action: azione) } }
+            .contextMenu {
+                Button("Copia la citazione", action: cita)
+                if let audio { Button("Salva l'audio di questa battuta…", action: audio) }
+                if let correggi { Button("Correggi questa battuta", action: correggi) }
+            }
+    }
+
+    private func copia() {
+        cita()
+        copiata = true
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            copiata = false
+        }
+    }
+
+    private func comando(_ simbolo: String, _ nome: String, azione: @escaping () -> Void) -> some View {
+        Button(action: azione) {
+            Image(systemName: simbolo)
+                .font(.system(size: 10.5, weight: .bold))
+                .foregroundStyle(Color.inchiostro)
+                .frame(width: 22, height: 22)
+                .background(Circle().fill(.white))
+                .overlay(Circle().strokeBorder(Color.inchiostro.opacity(0.14)))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(nome.loc)
+        .accessibilityLabel(nome.loc)
     }
 }
 
