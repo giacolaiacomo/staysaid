@@ -6,6 +6,12 @@ import os, sys
 EN = {
 # voci tra riunioni
 "Voci": "Voices",
+"Voci riconosciute": "Recognised voices",
+"Ancora nessuna. Dai un nome a una persona in una riunione: da lì Staysaid riconosce la sua voce.": "None yet. Name a person in a meeting: from then on Staysaid recognises their voice.",
+"In 1 riunione": "In 1 meeting",
+"In %d riunioni": "In %d meetings",
+"Dimentica": "Forget",
+"Toglie l'impronta della voce. Il nome resta scritto nelle riunioni.": "Removes the voice print. The name stays written in your meetings.",
 "Riconosci le voci tra le riunioni": "Recognise voices across meetings",
 "Quando dai un nome a una persona, Staysaid ricorda la sua voce e te la propone nelle riunioni dopo. Le impronte delle voci restano su questo Mac.": "When you name a person, Staysaid remembers their voice and suggests it in later meetings. Voice prints stay on this Mac.",
 "Scarico il modello delle voci…": "Downloading the voice model…",

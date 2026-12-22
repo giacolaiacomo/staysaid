@@ -47,6 +47,14 @@ public struct PropostaVoce: Equatable, Sendable, Identifiable {
     public init(numero: Int, nome: String, somiglianza: Float) { self.numero = numero; self.nome = nome; self.somiglianza = somiglianza }
 }
 
+/// Una voce che l'app sa riconoscere: il nome e in quante riunioni ha la sua impronta.
+public struct VoceConosciuta: Equatable, Sendable, Identifiable {
+    public let nome: String
+    public let riunioni: Int
+    public var id: String { nome }
+    public init(nome: String, riunioni: Int) { self.nome = nome; self.riunioni = riunioni }
+}
+
 public enum ConfrontoVoci {
     /// Somiglianza minima per proporre un nome. Misurata su sette riunioni: stessa persona mai sotto 0,69, persone diverse mai sopra 0,50.
     public static let soglia: Float = 0.60
@@ -78,14 +86,26 @@ public enum ConfrontoVoci {
         // Con un conteggio diverso i tempi finirebbero sulla voce di un altro.
         guard righe.count == tempi.count else { return nil }
         return puliti(zip(righe, tempi).map { riga, tempo -> Intervento in
-            var numero = riga.chi.flatMap(numeroGenerico)
-            if numero == nil {
-                // Un nome dato a due persone non dice di chi e' la voce.
-                let chiavi = persone.filter { $0.value == riga.chi }.map(\.key)
-                if chiavi.count == 1 { numero = Int(chiavi[0]) }
-            }
-            return (numero, tempo.inizio, tempo.fine)
+            (numero(di: riga.chi, persone: persone), tempo.inizio, tempo.fine)
         })
+    }
+
+    /// Per le riunioni trascritte prima che esistesse `battute.json`: dal solo Markdown, che ha l'inizio di ogni battuta
+    /// al secondo. La fine e' l'inizio della battuta dopo, al massimo 20 secondi; i bordi si accorciano perche' incerti.
+    public static func tratti(markdown: String, persone: [String: String]) -> [Int: [TrattoVoce]] {
+        let righe = TestoRiunione.leggi(markdown).righe.filter { $0.chi != nil }
+        return puliti(righe.indices.map { i -> Intervento in
+            let inizio = righe[i].tempo
+            let dopo = i + 1 < righe.count ? righe[i + 1].tempo : inizio + 10
+            return (numero(di: righe[i].chi, persone: persone), inizio + 0.5, max(inizio + 0.5, min(dopo, inizio + 20) - 1))
+        })
+    }
+
+    private static func numero(di chi: String?, persone: [String: String]) -> Int? {
+        if let generico = chi.flatMap(numeroGenerico) { return generico }
+        // Un nome dato a due persone non dice di chi e' la voce.
+        let chiavi = persone.filter { $0.value == chi }.map(\.key)
+        return chiavi.count == 1 ? Int(chiavi[0]) : nil
     }
 
     /// Le voci con un nome nelle altre riunioni.

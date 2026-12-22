@@ -804,6 +804,24 @@ private actor FintoCalcolatore: CalcolatoreImpronte {
         #expect(await b.stato(una.id)?.trascrizione == .fatta)
     }
 
+    @Test func dimenticareUnaVoceToglieSoloLaSuaImpronta() async throws {
+        let (b, _) = try await bancoConVoci(); defer { b.pulisci() }
+        let una = try await b.riunione(tracce: [.sistema])
+        let due = try await b.riunione(tracce: [.sistema], inizio: Date(timeIntervalSince1970: 1_800_010_000))
+        await b.giro()
+        for r in [una, due] {
+            let cartella = await fileVoci(b, r.id).deletingLastPathComponent()
+            try VociRiunione(modello: ImpronteCoreML.nomeModello, impronte: ["1": [1, 0], "2": [0, 1]]).scrivi(in: cartella)
+            try await b.archivio.registraEsito(r.id, persone: ["1": "Sara", "2": "Luca"], versione: 1)
+        }
+        #expect(await b.trascrizione.vociConosciute() == [VoceConosciuta(nome: "Luca", riunioni: 2), VoceConosciuta(nome: "Sara", riunioni: 2)])
+        await b.trascrizione.dimenticaVoce("Sara")
+        #expect(await b.trascrizione.vociConosciute() == [VoceConosciuta(nome: "Luca", riunioni: 2)])
+        let rimaste = VociRiunione.leggi(in: await fileVoci(b, una.id).deletingLastPathComponent())?.impronte.keys.sorted()
+        #expect(rimaste == ["2"])
+        #expect(await b.stato(una.id)?.persone?["1"] == "Sara")
+    }
+
     @Test func leImpronteCancellateNonTornanoConIlRecupero() async throws {
         let (b, calcolatore) = try await bancoConVoci(); defer { b.pulisci() }
         let r = try await b.riunione(tracce: [.sistema])

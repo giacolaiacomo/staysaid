@@ -717,6 +717,7 @@ private struct Impostazioni: View {
     @State private var suoni = Scelte.suoni
     @State private var riconosciVoci = Scelte.riconosciVoci
     @State private var chiedeCancellaVoci = false
+    @State private var vociConosciute: [VoceConosciuta] = []
     @State private var tasto = Scelte.tasto
     @State private var lingua = LinguaApp.scelta
     @State private var linguaNuova: LinguaApp?
@@ -949,6 +950,30 @@ private struct Impostazioni: View {
                         Nota(testo: "Modello delle voci: WeSpeaker, pyannote e Fluid Inference, licenza CC-BY-4.0, convertito in Core ML.")
                     }
 
+                    if riconosciVoci || !vociConosciute.isEmpty {
+                        Gruppo(titolo: "Voci riconosciute") {
+                            if vociConosciute.isEmpty {
+                                Nota(testo: "Ancora nessuna. Dai un nome a una persona in una riunione: da lì Staysaid riconosce la sua voce.")
+                            }
+                            ForEach(vociConosciute) { voce in
+                                HStack(spacing: 10) {
+                                    Text(verbatim: voce.nome).frame(maxWidth: .infinity, alignment: .leading)
+                                    Text(voce.riunioni == 1 ? "In 1 riunione".loc : "In %d riunioni".loc(voce.riunioni))
+                                        .foregroundStyle(Color.grigio)
+                                    Button("Dimentica") {
+                                        Task {
+                                            await trascrizione?.dimenticaVoce(voce.nome)
+                                            vociConosciute = await trascrizione?.vociConosciute() ?? []
+                                        }
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.small)
+                                    .help("Toglie l'impronta della voce. Il nome resta scritto nelle riunioni.".loc)
+                                }
+                            }
+                        }
+                    }
+
                 case .generale:
                     Gruppo(titolo: "Permessi") {
                         Riga(nome: "Microfono") {
@@ -1171,6 +1196,7 @@ private struct Impostazioni: View {
         microfoni = Microfoni.elenco()
         modelloPresente = FileManager.default.fileExists(atPath: Ambiente.modello.path)
         parlantiPresente = FileManager.default.fileExists(atPath: Ambiente.modelloParlanti.path)
+        if scheda == .riunioni { Task { vociConosciute = await trascrizione?.vociConosciute() ?? [] } }
     }
 
     private func scegliCartella() {

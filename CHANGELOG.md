@@ -2,7 +2,8 @@
 
 ## 0.19.0
 - Staysaid can recognise a voice it has already heard. Turn on "Recognise voices across meetings" in Settings, Meetings: once you give someone a name, the next meetings suggest it ("Person 1 sounds like Sara") and you confirm with a click. It never writes a name by itself.
-- The feature is off until you turn it on, and downloads a small voice model (about 8 MB) the first time. Voice prints stay on your Mac, and a button in the same place deletes them all.
+- The feature is off until you turn it on, and downloads a small voice model (about 8 MB) the first time. Voice prints stay on your Mac.
+- Settings, Meetings lists the voices Staysaid knows, with a button to forget one, and a button that deletes them all.
 
 ## 0.18.0
 - Vocely is now called Staysaid: what you say stays said. New name, new mark (an S drawn with the same three lines), same app.

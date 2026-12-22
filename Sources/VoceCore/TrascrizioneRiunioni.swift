@@ -238,6 +238,44 @@ public final class TrascrizioneRiunioni {
         suCambio?()
     }
 
+    /// Le voci con un nome e un'impronta, in ordine alfabetico: quelle che l'app puo' proporre.
+    public func vociConosciute() async -> [VoceConosciuta] {
+        var coppie: [(riunione: Riunione, cartella: URL)] = []
+        for r in await archivio.riunioni() { coppie.append((r, await archivio.cartella(per: r.id))) }
+        return await Self.conosciute(coppie)
+    }
+
+    /// Toglie le impronte legate a un nome, in tutte le riunioni. Il nome resta scritto nei testi.
+    public func dimenticaVoce(_ nome: String) async {
+        cancellazioni += 1
+        var coppie: [(riunione: Riunione, cartella: URL)] = []
+        for r in await archivio.riunioni() { coppie.append((r, await archivio.cartella(per: r.id))) }
+        await Self.dimentica(nome, in: coppie)
+        suCambio?()
+    }
+
+    private nonisolated static func conosciute(_ coppie: [(riunione: Riunione, cartella: URL)]) async -> [VoceConosciuta] {
+        var conta: [String: Int] = [:]
+        for (riunione, cartella) in coppie {
+            guard let voci = VociRiunione.leggi(in: cartella) else { continue }
+            let nomi = ConfrontoVoci.note(da: [(riunione, voci)], esclusa: UUID(), modello: ImpronteCoreML.nomeModello).map(\.nome)
+            for nome in Set(nomi) { conta[nome, default: 0] += 1 }
+        }
+        return conta.map { VoceConosciuta(nome: $0.key, riunioni: $0.value) }
+            .sorted { $0.nome.localizedCaseInsensitiveCompare($1.nome) == .orderedAscending }
+    }
+
+    private nonisolated static func dimentica(_ nome: String, in coppie: [(riunione: Riunione, cartella: URL)]) async {
+        for (riunione, cartella) in coppie {
+            guard var voci = VociRiunione.leggi(in: cartella) else { continue }
+            let numeri = (riunione.persone ?? [:]).filter { $0.value == nome }.map(\.key)
+            guard numeri.contains(where: { voci.impronte[$0] != nil }) else { continue }
+            for numero in numeri { voci.impronte[numero] = nil }
+            // Il file resta, anche vuoto: il recupero non ricalcola quello che l'utente ha tolto.
+            try? voci.scrivi(in: cartella)
+        }
+    }
+
     /// Toglie le impronte di tutte le riunioni. I nomi gia' scritti restano.
     public func cancellaVoci() async {
         cancellazioni += 1
@@ -380,10 +418,14 @@ public final class TrascrizioneRiunioni {
 
     /// I tratti di una riunione gia' trascritta. Nil se il testo o i tempi mancano, o non combaciano.
     private nonisolated static func trattiSalvati(testo: String, cartella: URL, persone: [String: String]) async -> [Int: [TrattoVoce]]? {
-        guard let markdown = try? String(contentsOf: URL(fileURLWithPath: testo), encoding: .utf8),
-              let dati = try? Data(contentsOf: cartella.appendingPathComponent(TempiBattuta.nomeFile)),
-              let tempi = try? JSONDecoder().decode([TempiBattuta].self, from: dati) else { return nil }
-        return ConfrontoVoci.tratti(markdown: markdown, tempi: tempi, persone: persone)
+        guard let markdown = try? String(contentsOf: URL(fileURLWithPath: testo), encoding: .utf8) else { return nil }
+        if let dati = try? Data(contentsOf: cartella.appendingPathComponent(TempiBattuta.nomeFile)),
+           let tempi = try? JSONDecoder().decode([TempiBattuta].self, from: dati),
+           let precisi = ConfrontoVoci.tratti(markdown: markdown, tempi: tempi, persone: persone) {
+            return precisi
+        }
+        // Riunioni trascritte prima dei tempi parola per parola, o con il testo corretto a mano: bastano gli inizi delle battute.
+        return ConfrontoVoci.tratti(markdown: markdown, persone: persone)
     }
 
     /// Nil se l'audio non si espande o il calcolo non riesce.

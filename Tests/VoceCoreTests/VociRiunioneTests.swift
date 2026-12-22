@@ -106,6 +106,17 @@ import VoceCore
         #expect(ConfrontoVoci.tratti(markdown: markdown, tempi: tempi, persone: ["2": "Sara", "3": "Sara"]) == [:])
     }
 
+    @Test func trattiDalSoloMarkdownPerLeRiunioniVecchie() {
+        // Tre battute da 20 secondi di Persona 2 con «Tu» in mezzo: senza battute.json bastano gli inizi.
+        let md = ["[00:00] **Persona 2:** a", "[00:20] **Tu:** b", "[00:30] **Persona 2:** c", "[00:50] **Tu:** d",
+                  "[01:00] **Persona 2:** e", "[01:20] **Tu:** f"].joined(separator: "\n")
+        let tratti = ConfrontoVoci.tratti(markdown: md, persone: [:])
+        #expect(tratti.keys.sorted() == [2])
+        #expect(tratti[2]?.count == 3)
+        // I bordi sono accorciati: mezzo secondo dopo l'inizio, un secondo prima della battuta dopo.
+        #expect(tratti[2]?.first == TrattoVoce(inizio: 0.5, fine: 19))
+    }
+
     @Test func trattiDaMarkdownConConteggiDiversi() {
         let markdown = "[00:00] **Persona 1:** ciao\n[00:50] **Persona 2:** sì"
         let tempi = [TempiBattuta(battuta(.persona(1), 0, 45))]
