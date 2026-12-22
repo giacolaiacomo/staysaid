@@ -5,6 +5,7 @@ import os, sys
 
 EN = {
 # voci tra riunioni
+"Voci": "Voices",
 "Riconosci le voci tra le riunioni": "Recognise voices across meetings",
 "Quando dai un nome a una persona, Staysaid ricorda la sua voce e te la propone nelle riunioni dopo. Le impronte delle voci restano su questo Mac.": "When you name a person, Staysaid remembers their voice and suggests it in later meetings. Voice prints stay on this Mac.",
 "Scarico il modello delle voci…": "Downloading the voice model…",

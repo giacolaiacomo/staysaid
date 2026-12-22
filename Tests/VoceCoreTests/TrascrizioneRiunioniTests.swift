@@ -798,9 +798,22 @@ private actor FintoCalcolatore: CalcolatoreImpronte {
         let prima = file.map { b.esiste($0) }
         #expect(prima == [true, true])
         await b.trascrizione.cancellaVoci()
-        let dopo = file.map { b.esiste($0) }
-        #expect(dopo == [false, false])
+        // Resta un file senza impronte: dice al recupero di non ricalcolarle.
+        let dopo = file.map { VociRiunione.leggi(in: $0.deletingLastPathComponent())?.impronte.isEmpty }
+        #expect(dopo == [true, true])
         #expect(await b.stato(una.id)?.trascrizione == .fatta)
+    }
+
+    @Test func leImpronteCancellateNonTornanoConIlRecupero() async throws {
+        let (b, calcolatore) = try await bancoConVoci(); defer { b.pulisci() }
+        let r = try await b.riunione(tracce: [.sistema])
+        await b.giro()
+        await b.trascrizione.cancellaVoci()
+        let chiamate = await calcolatore.chiamate.count
+        b.trascrizione.recuperaVoci()
+        await b.trascrizione.attendiRecupero()
+        #expect(await calcolatore.chiamate.count == chiamate)
+        #expect(VociRiunione.leggi(in: await fileVoci(b, r.id).deletingLastPathComponent())?.impronte.isEmpty == true)
     }
 
     @Test func cancellareDuranteIlCalcoloNonLasciaImpronte() async throws {
@@ -809,7 +822,7 @@ private actor FintoCalcolatore: CalcolatoreImpronte {
         await calcolatore.alProssimoCalcolo { @MainActor in await b.trascrizione.cancellaVoci() }
         await b.giro()
         #expect(await calcolatore.chiamate.count == 1)
-        #expect(!b.esiste(await fileVoci(b, r.id)))
+        #expect(VociRiunione.leggi(in: await fileVoci(b, r.id).deletingLastPathComponent())?.impronte.isEmpty != false)
     }
 
     @Test func unNomeDatoDuranteIlCalcoloArrivaNelFile() async throws {

@@ -52,7 +52,8 @@ final class Preparazione {
                 }
                 scaricati = totale
                 stato = .fatto
-            } catch is CancellationError {
+            } catch where error is CancellationError || Task.isCancelled {
+                // Fermato apposta: anche quando lo scaricamento risponde «interrotto» invece dell'annullamento.
                 stato = .daFare
             } catch {
                 stato = .errore(Self.messaggio(error))

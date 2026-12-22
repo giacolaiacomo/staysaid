@@ -242,7 +242,13 @@ public final class TrascrizioneRiunioni {
     public func cancellaVoci() async {
         cancellazioni += 1
         daRecuperare = false
-        for r in await archivio.riunioni() { await Self.cancellaFileVoci(in: await archivio.cartella(per: r.id)) }
+        for r in await archivio.riunioni() {
+            let cartella = await archivio.cartella(per: r.id)
+            await Self.cancellaFileVoci(in: cartella)
+            // Un file senza impronte al posto di quello tolto: il recupero salta la riunione e le voci cancellate
+            // non tornano da sole. Tornano solo con una nuova trascrizione.
+            if r.trascrizione == .fatta { await Self.segnaSenzaVoci(in: cartella) }
+        }
         suCambio?()
     }
 
@@ -300,12 +306,17 @@ public final class TrascrizioneRiunioni {
     }
 
     /// Le impronte di una riunione appena trascritta. Qualunque errore si ignora: la trascrizione e' gia' riuscita.
+    private nonisolated static func segnaSenzaVoci(in cartella: URL) async {
+        try? VociRiunione(modello: ImpronteCoreML.nomeModello).scrivi(in: cartella)
+    }
+
     private func salvaVoci(_ id: UUID, _ prodotto: Prodotto) async {
-        guard let calcolatore = calcolatoreImpronte?() else { return }
         let prima = cancellazioni
         let cartella = await archivio.cartella(per: id)
-        // Le impronte di prima valgono per i numeri di prima: via subito, cosi' non restano nemmeno se il calcolo fallisce.
+        // Le impronte di prima valgono per i numeri di prima: via subito, anche a funzione spenta e anche se il calcolo
+        // fallisce. Altrimenti un nome resterebbe legato alla voce sbagliata.
         await Self.cancellaFileVoci(in: cartella)
+        guard let calcolatore = calcolatoreImpronte?() else { return }
         if let wav = prodotto.wavSistema {
             let tratti = await Self.tratti(prodotto.battute)
             if !tratti.isEmpty, let impronte = try? await calcolatore.impronte(wav: wav, tratti: tratti) {
