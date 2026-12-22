@@ -238,6 +238,33 @@ public final class TrascrizioneRiunioni {
         suCambio?()
     }
 
+    /// Tutte le proposte in attesa, dalla riunione piu' recente: per confermarle da un posto solo.
+    public func vociDaConfermare() async -> [VoceDaConfermare] {
+        guard calcolatoreImpronte?() != nil else { return [] }
+        var coppie: [(riunione: Riunione, cartella: URL)] = []
+        for r in await archivio.riunioni() { coppie.append((r, await archivio.cartella(per: r.id))) }
+        return await Self.daConfermare(coppie)
+    }
+
+    private nonisolated static func daConfermare(_ coppie: [(riunione: Riunione, cartella: URL)]) async -> [VoceDaConfermare] {
+        var conVoci: [(riunione: Riunione, voci: VociRiunione)] = []
+        for coppia in coppie {
+            if let voci = VociRiunione.leggi(in: coppia.cartella) { conVoci.append((coppia.riunione, voci)) }
+        }
+        var trovate: [VoceDaConfermare] = []
+        for (riunione, voci) in conVoci.sorted(by: { $0.riunione.inizio > $1.riunione.inizio }) where !voci.impronte.isEmpty {
+            let note = ConfrontoVoci.note(da: conVoci, esclusa: riunione.id, modello: voci.modello)
+            let proposte = ConfrontoVoci.proposte(riunione: riunione, voci: voci, note: note)
+            guard !proposte.isEmpty else { continue }
+            let markdown = riunione.testo.flatMap { try? String(contentsOf: URL(fileURLWithPath: $0), encoding: .utf8) } ?? ""
+            for proposta in proposte {
+                let estratto = ConfrontoVoci.estratto(markdown: markdown, numero: proposta.numero, persone: riunione.persone ?? [:])
+                trovate.append(VoceDaConfermare(riunione: riunione.id, proposta: proposta, estratto: estratto?.testo ?? "", tempo: estratto?.tempo ?? 0))
+            }
+        }
+        return trovate
+    }
+
     /// Le voci con un nome e un'impronta, in ordine alfabetico: quelle che l'app puo' proporre.
     public func vociConosciute() async -> [VoceConosciuta] {
         var coppie: [(riunione: Riunione, cartella: URL)] = []

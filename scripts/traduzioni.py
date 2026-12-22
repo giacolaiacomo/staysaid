@@ -7,6 +7,12 @@ EN = {
 # voci tra riunioni
 "Voci": "Voices",
 "Voci riconosciute": "Recognised voices",
+"Da confermare": "To confirm",
+"Voci da confermare": "Voices to confirm",
+"Niente da confermare": "Nothing to confirm",
+"Quando Staysaid riconosce una voce a cui hai già dato un nome, la trovi qui.": "When Staysaid recognises a voice you have already named, you find it here.",
+"Sì, in tutte e %d": "Yes, in all %d",
+"Apri in questo punto": "Open at this point",
 "Ancora nessuna. Dai un nome a una persona in una riunione: da lì Staysaid riconosce la sua voce.": "None yet. Name a person in a meeting: from then on Staysaid recognises their voice.",
 "In 1 riunione": "In 1 meeting",
 "In %d riunioni": "In %d meetings",

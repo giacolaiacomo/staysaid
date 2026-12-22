@@ -18,7 +18,7 @@ enum Anteprime {
         await semina(ambiente)
         // Le proposte di voce si vedono anche senza modello: le impronte finte sono gia' sul disco.
         ambiente.trascrizione?.calcolatoreImpronte = { ImpronteFinte() }
-        for sezione in ["dettature", "riunioni", "cerca", "dizionario", "parola", "impostazioni", "aiuto", "avanzate", "lettore", "correggi", "voci"] {
+        for sezione in ["dettature", "riunioni", "cerca", "dizionario", "parola", "impostazioni", "aiuto", "avanzate", "lettore", "correggi", "voci", "revisione"] {
             await scatta(FinestraVoce(ambiente: ambiente, apri: sezione), nome: "finestra-\(sezione)", in: cartella)
         }
         let preparazione = Preparazione(modelli: Ambiente.modelliRemoti)

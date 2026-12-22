@@ -117,6 +117,16 @@ import VoceCore
         #expect(tratti[2]?.first == TrattoVoce(inizio: 0.5, fine: 19))
     }
 
+    @Test func estrattoELaBattutaPiuLungaDellaPersona() {
+        let md = ["[00:05] **Persona 2:** corta", "[00:20] **Tu:** una battuta molto lunga ma non sua",
+                  "[00:31] **Persona 2:** questa e' la piu' lunga", "[00:50] **Sara:** altra"].joined(separator: "\n")
+        let estratto = ConfrontoVoci.estratto(markdown: md, numero: 2, persone: ["3": "Sara"])
+        #expect(estratto?.testo == "questa e' la piu' lunga")
+        #expect(estratto?.tempo == 31)
+        #expect(ConfrontoVoci.estratto(markdown: md, numero: 3, persone: ["3": "Sara"])?.testo == "altra")
+        #expect(ConfrontoVoci.estratto(markdown: md, numero: 7, persone: [:]) == nil)
+    }
+
     @Test func trattiDaMarkdownConConteggiDiversi() {
         let markdown = "[00:00] **Persona 1:** ciao\n[00:50] **Persona 2:** sì"
         let tempi = [TempiBattuta(battuta(.persona(1), 0, 45))]

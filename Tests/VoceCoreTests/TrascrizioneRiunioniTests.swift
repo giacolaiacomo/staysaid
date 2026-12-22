@@ -822,6 +822,25 @@ private actor FintoCalcolatore: CalcolatoreImpronte {
         #expect(await b.stato(una.id)?.persone?["1"] == "Sara")
     }
 
+    @Test func leVociDaConfermareSiRaccolgonoDaTutteLeRiunioni() async throws {
+        let (b, _) = try await bancoConVoci(); defer { b.pulisci() }
+        let una = try await b.riunione(tracce: [.sistema])
+        let due = try await b.riunione(tracce: [.sistema], inizio: Date(timeIntervalSince1970: 1_800_010_000))
+        await b.giro()
+        for r in [una, due] {
+            let cartella = await fileVoci(b, r.id).deletingLastPathComponent()
+            try VociRiunione(modello: ImpronteCoreML.nomeModello, impronte: ["1": [1, 0], "2": [0, 1]]).scrivi(in: cartella)
+        }
+        #expect(await b.trascrizione.vociDaConfermare().isEmpty)
+        try await b.archivio.registraEsito(una.id, persone: ["1": "Sara"], versione: 1)
+        let attese = await b.trascrizione.vociDaConfermare()
+        #expect(attese.map(\.riunione) == [due.id])
+        #expect(attese.first?.proposta.numero == 1)
+        #expect(attese.first?.proposta.nome == "Sara")
+        await b.trascrizione.confermaVoce(due.id, numero: 1, nome: "Sara")
+        #expect(await b.trascrizione.vociDaConfermare().isEmpty)
+    }
+
     @Test func leImpronteCancellateNonTornanoConIlRecupero() async throws {
         let (b, calcolatore) = try await bancoConVoci(); defer { b.pulisci() }
         let r = try await b.riunione(tracce: [.sistema])

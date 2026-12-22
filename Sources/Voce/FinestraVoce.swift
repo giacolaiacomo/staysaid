@@ -39,6 +39,7 @@ struct FinestraVoce: View {
     private let apriVoci: Bool
     /// Solo per le anteprime: il testo gia' scritto nella ricerca delle riunioni.
     private let cercaRiunioni: String
+    private let apriRevisione: Bool
     private let apriParola: String?
     /// Le Impostazioni si aprono sulla scheda Aiuto.
     @State private var aiuto: Bool
@@ -46,7 +47,7 @@ struct FinestraVoce: View {
     init(ambiente: Ambiente, apri: String? = nil) {
         self.ambiente = ambiente
         let scelta: Sezione = switch apri {
-        case "riunioni", "lettore", "correggi": .riunioni
+        case "riunioni", "lettore", "correggi", "revisione": .riunioni
         case "dizionario", "parola": .dizionario
         case "cerca": .riunioni
         case "impostazioni", "aiuto", "avanzate", "voci": .impostazioni
@@ -60,6 +61,7 @@ struct FinestraVoce: View {
         _aiuto = State(initialValue: apri == "aiuto")
         apriAvanzate = apri == "avanzate"
         apriVoci = apri == "voci"
+        apriRevisione = apri == "revisione"
     }
 
     var body: some View {
@@ -98,7 +100,7 @@ struct FinestraVoce: View {
             binario
             switch sezione {
             case .dettature: VistaDettature(coordinatore: ambiente.coordinatore)
-            case .riunioni: VistaRiunioni(riunioni: ambiente.riunioni, trascrizione: ambiente.trascrizione, apriPrima: apriRiunione, cerca: cercaRiunioni, correggi: correggiBattuta)
+            case .riunioni: VistaRiunioni(riunioni: ambiente.riunioni, trascrizione: ambiente.trascrizione, apriPrima: apriRiunione, cerca: cercaRiunioni, correggi: correggiBattuta, revisione: apriRevisione)
             case .dizionario: VistaDizionario(archivio: ambiente.archivio, apriParola: apriParola)
             case .impostazioni: Impostazioni(preparazione: ambiente.preparazione, preparazioneVoci: ambiente.preparazioneVoci, trascrizione: ambiente.trascrizione, aiuto: $aiuto, avanzateSubito: apriAvanzate, vociSubito: apriVoci) { ambiente.applicaScelte() }
             }

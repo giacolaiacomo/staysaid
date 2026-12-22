@@ -47,6 +47,19 @@ public struct PropostaVoce: Equatable, Sendable, Identifiable {
     public init(numero: Int, nome: String, somiglianza: Float) { self.numero = numero; self.nome = nome; self.somiglianza = somiglianza }
 }
 
+/// Una proposta in attesa, con una frase di quella voce: si conferma senza aprire la riunione.
+public struct VoceDaConfermare: Identifiable, Equatable, Sendable {
+    public let riunione: UUID
+    public let proposta: PropostaVoce
+    /// La battuta piu' lunga di quella persona, e il suo secondo nell'audio.
+    public let estratto: String
+    public let tempo: TimeInterval
+    public var id: String { "\(riunione.uuidString)-\(proposta.numero)" }
+    public init(riunione: UUID, proposta: PropostaVoce, estratto: String, tempo: TimeInterval) {
+        self.riunione = riunione; self.proposta = proposta; self.estratto = estratto; self.tempo = tempo
+    }
+}
+
 /// Una voce che l'app sa riconoscere: il nome e in quante riunioni ha la sua impronta.
 public struct VoceConosciuta: Equatable, Sendable, Identifiable {
     public let nome: String
@@ -99,6 +112,14 @@ public enum ConfrontoVoci {
             let dopo = i + 1 < righe.count ? righe[i + 1].tempo : inizio + 10
             return (numero(di: righe[i].chi, persone: persone), inizio + 0.5, max(inizio + 0.5, min(dopo, inizio + 20) - 1))
         })
+    }
+
+    /// La battuta piu' lunga di una persona: basta a riconoscerla a colpo d'occhio.
+    public static func estratto(markdown: String, numero: Int, persone: [String: String]) -> (testo: String, tempo: TimeInterval)? {
+        let sue = TestoRiunione.leggi(markdown).righe.filter { self.numero(di: $0.chi, persone: persone) == numero }
+        // A parita' vince la prima: l'ordine non deve cambiare tra una lettura e l'altra.
+        guard let scelta = sue.enumerated().max(by: { ($0.element.testo.count, -$0.offset) < ($1.element.testo.count, -$1.offset) })?.element else { return nil }
+        return (scelta.testo, scelta.tempo)
     }
 
     private static func numero(di chi: String?, persone: [String: String]) -> Int? {

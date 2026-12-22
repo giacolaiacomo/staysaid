@@ -11,10 +11,11 @@ struct VistaRiunioni: View {
     var apriPrima = false
     var cerca = ""
     var correggi = false
+    var revisione = false
 
     var body: some View {
         if let riunioni, let trascrizione {
-            ColonneRiunioni(riunioni: riunioni, trascrizione: trascrizione, apriPrima: apriPrima, cercaSubito: cerca, correggiSubito: correggi)
+            ColonneRiunioni(riunioni: riunioni, trascrizione: trascrizione, apriPrima: apriPrima, cercaSubito: cerca, correggiSubito: correggi, revisioneSubito: revisione)
         } else {
             Vuoto(titolo: "Riunioni non disponibili", simbolo: "person.2",
                   descrizione: "Staysaid non riesce a usare la cartella delle riunioni in Application Support.")
@@ -36,6 +37,10 @@ private struct ColonneRiunioni: View {
     var apriPrima = false
     var cercaSubito = ""
     var correggiSubito = false
+    var revisioneSubito = false
+    /// Le voci che aspettano un si' o un no, in tutte le riunioni.
+    @State private var daConfermare: [VoceDaConfermare] = []
+    @State private var revisione = false
     @State private var apertaPrima = false
     /// La riunione aperta nel dettaglio. Nil: si vede l'elenco.
     @State private var scelta: UUID?
@@ -162,6 +167,11 @@ private struct ColonneRiunioni: View {
             if apriPrima, !apertaPrima { apertaPrima = true; scelta = riunioni.riunioni.max { $0.inizio < $1.inizio }?.id }
             inCalendario = CalendarioRiunioni.oggi()
         }
+        // Un nome dato, una trascrizione finita o le impronte appena calcolate cambiano cio' che c'e' da confermare.
+        .task(id: riunioni.riunioni.map { "\($0.id)|\($0.trascrizione)|\(($0.persone ?? [:]).sorted { $0.key < $1.key })" }) {
+            await aggiornaVoci()
+            if revisioneSubito, !apertaPrima { apertaPrima = true; revisione = true }
+        }
     }
 
     // MARK: colonna
@@ -201,7 +211,14 @@ private struct ColonneRiunioni: View {
                     TitolettoColonna(testo: "Mostra")
                     ForEach(Filtro.allCases) { f in
                         RigaColonna(nome: f.rawValue.loc, valore: "\(riunioni.riunioni.filter(f.tiene).count)", simbolo: f.simbolo,
-                                    scelta: filtro == f && persona == nil) { filtro = f; persona = nil; scelta = nil }
+                                    scelta: filtro == f && persona == nil && !revisione) { filtro = f; persona = nil; scelta = nil; revisione = false }
+                    }
+
+                    if !daConfermare.isEmpty || revisione {
+                        TitolettoColonna(testo: "Voci")
+                        RigaColonna(nome: "Da confermare".loc, valore: "\(daConfermare.count)", simbolo: "person.wave.2", scelta: revisione) {
+                            revisione = true; persona = nil; scelta = nil
+                        }
                     }
 
                     TitolettoColonna(testo: "Oggi in calendario")
@@ -225,9 +242,9 @@ private struct ColonneRiunioni: View {
                     if !persone.isEmpty {
                         TitolettoColonna(testo: "Persone")
                         ForEach(persone, id: \.nome) { p in
-                            RigaColonna(nome: p.nome, valore: "\(p.volte)", simbolo: "person", scelta: persona == p.nome) {
+                            RigaColonna(nome: p.nome, valore: "\(p.volte)", simbolo: "person", scelta: persona == p.nome && !revisione) {
                                 persona = persona == p.nome ? nil : p.nome
-                                filtro = .tutte; scelta = nil
+                                filtro = .tutte; scelta = nil; revisione = false
                             }
                         }
                     }
@@ -358,9 +375,29 @@ private struct ColonneRiunioni: View {
             } else {
                 AttesaRiunione(riunione: r, attiva: attiva(r), lavora: trascrizione.inCorso == r.id, azioni: azioni(r)) { scelta = nil }
             }
+        } else if revisione {
+            RevisioneVoci(voci: daConfermare, riunioni: riunioni.riunioni,
+                          apri: { voce in apriA = voce.tempo; scelta = voce.riunione },
+                          conferma: { voci in
+                              Task {
+                                  for voce in voci { await trascrizione.confermaVoce(voce.riunione, numero: voce.proposta.numero, nome: voce.proposta.nome) }
+                                  await aggiornaVoci()
+                              }
+                          },
+                          rifiuta: { voce in
+                              Task {
+                                  await trascrizione.rifiutaVoce(voce.riunione, numero: voce.proposta.numero, nome: voce.proposta.nome)
+                                  await aggiornaVoci()
+                              }
+                          })
         } else {
             elenco
         }
+    }
+
+    private func aggiornaVoci() async {
+        let nuove = await trascrizione.vociDaConfermare()
+        withAnimation(.easeOut(duration: 0.2)) { daConfermare = nuove }
     }
 
     private func scegli(_ scelti: [URL]) {
@@ -671,5 +708,99 @@ private struct AttesaRiunione: View {
         }
         .padding(.horizontal, 24)
         .padding(.top, 30)
+    }
+}
+
+/// Le voci da confermare, raccolte per nome: una frase di ognuna, e si dice si' o no senza aprire la riunione.
+private struct RevisioneVoci: View {
+    let voci: [VoceDaConfermare]
+    let riunioni: [Riunione]
+    let apri: (VoceDaConfermare) -> Void
+    let conferma: ([VoceDaConfermare]) -> Void
+    let rifiuta: (VoceDaConfermare) -> Void
+
+    private var gruppi: [(nome: String, voci: [VoceDaConfermare])] {
+        Dictionary(grouping: voci, by: \.proposta.nome).map { ($0.key, $0.value) }
+            .sorted { $0.nome.localizedCaseInsensitiveCompare($1.nome) == .orderedAscending }
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack {
+                Text("Voci da confermare").font(.system(size: 13)).foregroundStyle(Color.grigio)
+                Spacer()
+            }
+            .padding(.horizontal, 24)
+            .frame(height: 30)
+            if voci.isEmpty {
+                Vuoto(titolo: "Niente da confermare", simbolo: "person.wave.2",
+                      descrizione: "Quando Staysaid riconosce una voce a cui hai già dato un nome, la trovi qui.")
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 8) {
+                        ForEach(gruppi, id: \.nome) { gruppo in
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(verbatim: gruppo.nome).font(.system(size: 15, weight: .semibold))
+                                Text(gruppo.voci.count == 1 ? "In 1 riunione".loc : "In %d riunioni".loc(gruppo.voci.count))
+                                    .font(.system(size: 12.5)).foregroundStyle(Color.grigio)
+                                Spacer()
+                                if gruppo.voci.count > 1 {
+                                    Button("Sì, in tutte e %d".loc(gruppo.voci.count)) { conferma(gruppo.voci) }
+                                        .buttonStyle(PulsanteCapsula())
+                                }
+                            }
+                            .padding(.horizontal, 4)
+                            .padding(.top, 10)
+                            ForEach(gruppo.voci) { voce in scheda(voce) }
+                        }
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 28)
+                }
+                .scrollIndicators(.never)
+                .sfumaBordi()
+            }
+        }
+        .padding(.top, 30)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private func scheda(_ voce: VoceDaConfermare) -> some View {
+        let riunione = riunioni.first { $0.id == voce.riunione }
+        let chi = riunione?.persone?[String(voce.proposta.numero)] ?? "Persona \(voce.proposta.numero)"
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Text((riunione?.titolo ?? "").loc).font(.system(size: 14.5, weight: .semibold)).lineLimit(1)
+                if let inizio = riunione?.inizio {
+                    Text(inizio.formatted(.dateTime.day().month(.wide).hour().minute()))
+                        .font(.system(size: 12)).foregroundStyle(Color.grigio).lineLimit(1)
+                }
+                Spacer()
+            }
+            if !voce.estratto.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(String(format: "%02d:%02d", Int(voce.tempo) / 60, Int(voce.tempo) % 60))
+                        .font(.system(size: 12.5, weight: .semibold)).monospacedDigit().foregroundStyle(Color.vermiglio)
+                    Text(verbatim: "«\(voce.estratto)»").font(.system(size: 14)).lineLimit(3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            HStack(spacing: 8) {
+                Text("%@ sembra %@".loc(chi.nomeMostrato, voce.proposta.nome)).font(.system(size: 12.5)).foregroundStyle(Color.grigio).lineLimit(1)
+                Button("Apri in questo punto") { apri(voce) }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(Color.vermiglio)
+                Spacer()
+                Button("Sì, è %@".loc(voce.proposta.nome)) { conferma([voce]) }
+                    .buttonStyle(PulsanteCapsula())
+                Button("Non è %@".loc(voce.proposta.nome)) { rifiuta(voce) }
+                    .buttonStyle(PulsanteCapsula(pieno: false))
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white))
+        .shadow(color: Color.inchiostro.opacity(0.06), radius: 8, y: 3)
     }
 }
