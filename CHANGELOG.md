@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.0
+- Fix a meeting's text inside Vocely: hover a line and click the pencil to rewrite what was said or change who said it. The audio and the minute stay where they are, and a new transcription never overwrites your fixes.
+- Shift and a tap of the dictation key types your last dictation again at the cursor, for when it landed in the wrong place.
+
 ## 0.15.0
 - AI assistants can read your meetings: Settings, Advanced, "AI assistants" gives you the command for Claude Code and the config for Claude, Cursor and others (MCP). Ask "what did we decide with Sara?" and the assistant searches and quotes the minute. Read-only, and only when you ask.
 - Today's numbers in Dictations stay on one line.

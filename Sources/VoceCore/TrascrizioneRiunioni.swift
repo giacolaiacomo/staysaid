@@ -262,6 +262,19 @@ public final class TrascrizioneRiunioni {
         suCambio?()
     }
 
+    /// Corregge una battuta nel file: il testo, chi parla, o tutti e due. Da li' il file conta come toccato a mano:
+    /// una nuova trascrizione ne scrive un altro e le correzioni restano. Falso se il file non si e' potuto scrivere.
+    @discardableResult
+    public func correggi(_ id: UUID, riga: Int, testo: String? = nil, chi: String? = nil) async -> Bool {
+        guard inCorso != id, let riunione = await cerca(id), riunione.trascrizione == .fatta, let percorso = riunione.testo else { return false }
+        let registro = await archivio.cartella(per: id).appendingPathComponent(Self.nomeRegistro)
+        let scritto = await Task.detached(priority: .userInitiated) {
+            TrascrizioneRiunioni.correggiTesto(percorso, riga: riga, testo: testo, chi: chi, registro: registro)
+        }.value
+        if scritto { suCambio?() } else { avviso("Correzione non salvata", errore: true) }
+        return scritto
+    }
+
     /// Legge e applica gli esiti lasciati in `cartella`, un file JSON per riunione, e li toglie.
     /// Un file che non si legge si toglie lo stesso: chi l'ha scritto lo riscrive intero, con file temporaneo e rename.
     public func leggiEsiti(in cartella: URL) async {
@@ -503,6 +516,31 @@ public final class TrascrizioneRiunioni {
         }
         if intatto { registra(nuovo, in: registro) }
         return nuovo
+    }
+
+    /// Riscrive il file con la battuta corretta, in modo atomico. Vero anche quando non c'era niente da cambiare.
+    private nonisolated static func correggiTesto(_ percorso: String, riga: Int, testo: String?, chi: String?, registro: URL) -> Bool {
+        let fm = FileManager.default
+        let file = URL(fileURLWithPath: percorso)
+        guard let attributi = try? fm.attributesOfItem(atPath: file.path),
+              (attributi[.type] as? FileAttributeType) == .typeRegular,
+              let dati = try? Data(contentsOf: file), let prima = String(data: dati, encoding: .utf8) else { return false }
+        guard let dopo = TestoRiunione.corretto(prima, riga: riga, testo: testo, chi: chi) else { return true }
+        let provvisorio = file.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString).voce-provvisorio")
+        guard fm.createFile(atPath: provvisorio.path, contents: nil, attributes: [.posixPermissions: 0o600]) else { return false }
+        defer { unlink(provvisorio.path) }
+        do {
+            let handle = try FileHandle(forWritingTo: provvisorio)
+            defer { try? handle.close() }
+            try handle.write(contentsOf: Data(dopo.utf8))
+            try handle.synchronize()
+        } catch {
+            return false
+        }
+        guard rename(provvisorio.path, file.path) == 0 else { return false }
+        // Senza il registro il file non e' piu' «quello scritto dalla trascrizione»: nessuno ci passa sopra.
+        try? fm.removeItem(at: registro)
+        return true
     }
 
     /// Primo nome libero tra `nome.md`, `nome 2.md`, `nome 3.md`…: `link` fallisce se il nome esiste, quindi non sovrascrive mai.

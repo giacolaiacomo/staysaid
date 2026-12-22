@@ -16,7 +16,7 @@ enum Anteprime {
         seminaRiunioni(testi: cartella)
         let ambiente = Ambiente()
         await semina(ambiente)
-        for sezione in ["dettature", "riunioni", "cerca", "dizionario", "parola", "impostazioni", "aiuto", "avanzate", "lettore"] {
+        for sezione in ["dettature", "riunioni", "cerca", "dizionario", "parola", "impostazioni", "aiuto", "avanzate", "lettore", "correggi"] {
             await scatta(FinestraVoce(ambiente: ambiente, apri: sezione), nome: "finestra-\(sezione)", in: cartella)
         }
         let preparazione = Preparazione(modelli: Ambiente.modelliRemoti)

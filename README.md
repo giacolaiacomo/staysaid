@@ -51,6 +51,7 @@ Both run on your Mac with [Cohere Transcribe 2](https://huggingface.co/handy-com
 | **Tap** the key | Starts listening. Tap again to stop and type the text. |
 | **Hold** the key | Dictates for as long as you hold it. |
 | **Double tap** to finish | Types the text without pressing Return. |
+| **Shift** and a tap | Types your last dictation again at the cursor. |
 | **Esc** | Cancels. |
 
 - The key is the right Command by default. You can pick right Option, right Control or Fn.
@@ -68,6 +69,7 @@ Both run on your Mac with [Cohere Transcribe 2](https://huggingface.co/handy-com
 - **Two tracks.** Your microphone and the other people's audio are recorded separately, so your voice is always "You".
 - **Muted means muted.** While you are muted in the call, your microphone is not recorded.
 - **Who said what.** The other speakers are told apart automatically. Give them a name once and it applies to the whole transcript.
+- **Fix it in place.** Hover a line and click the pencil to rewrite the text or change who said it. A new transcription never overwrites your fixes.
 - **Read and listen.** The waveform shows who talks when. Click any line to listen from there; the current word is highlighted. 1×, 1.5× and 2×.
 - **Search everything.** Type a word and see who said it and when, across all your meetings. Click to listen from there.
 - **Summaries, your way.** "Copy for ChatGPT or Claude" puts the transcript and a summary request on the clipboard. Vocely sends nothing.

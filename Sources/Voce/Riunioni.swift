@@ -10,10 +10,11 @@ struct VistaRiunioni: View {
     /// Solo per le anteprime.
     var apriPrima = false
     var cerca = ""
+    var correggi = false
 
     var body: some View {
         if let riunioni, let trascrizione {
-            ColonneRiunioni(riunioni: riunioni, trascrizione: trascrizione, apriPrima: apriPrima, cercaSubito: cerca)
+            ColonneRiunioni(riunioni: riunioni, trascrizione: trascrizione, apriPrima: apriPrima, cercaSubito: cerca, correggiSubito: correggi)
         } else {
             Vuoto(titolo: "Riunioni non disponibili", simbolo: "person.2",
                   descrizione: "Vocely non riesce a usare la cartella delle riunioni in Application Support.")
@@ -34,6 +35,7 @@ private struct ColonneRiunioni: View {
     let trascrizione: TrascrizioneRiunioni
     var apriPrima = false
     var cercaSubito = ""
+    var correggiSubito = false
     @State private var apertaPrima = false
     /// La riunione aperta nel dettaglio. Nil: si vede l'elenco.
     @State private var scelta: UUID?
@@ -352,7 +354,7 @@ private struct ColonneRiunioni: View {
         if let r = aperta {
             let fatta = r.trascrizione == .fatta && r.testo.map { FileManager.default.fileExists(atPath: $0) } == true
             if fatta, !attiva(r), trascrizione.inCorso != r.id {
-                LettoreRiunione(riunione: r, riunioni: riunioni, trascrizione: trascrizione, azioni: azioni(r), apriA: apriA) { scelta = nil }
+                LettoreRiunione(riunione: r, riunioni: riunioni, trascrizione: trascrizione, azioni: azioni(r), apriA: apriA, correggiSubito: correggiSubito) { scelta = nil }
             } else {
                 AttesaRiunione(riunione: r, attiva: attiva(r), lavora: trascrizione.inCorso == r.id, azioni: azioni(r)) { scelta = nil }
             }

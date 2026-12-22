@@ -144,6 +144,7 @@ final class Ambiente {
             case .tenuta: coordinatore.tenuta()
             case .disturbo: coordinatore.disturbo()
             case .annulla: coordinatore.annulla()
+            case .ripeti: coordinatore.ripeti()
             }
         }
         // Senza il permesso Accessibilita' l'ascolto non parte: si riprova finche' arriva.

@@ -292,7 +292,10 @@ EN = {
 "Non riesco a scrivere l'audio: controlla il disco": "Can't write the audio: check the disk",
 "Trascrizione pronta": "Transcript ready",
 "Trascritta senza distinguere le persone": "Transcribed without telling speakers apart",
-"Nome non salvato": "Name not saved", "Audio mancante": "Audio missing",
+"Nome non salvato": "Name not saved", "Correzione non salvata": "Correction not saved",
+"Correggi questa battuta": "Fix this line", "Invio salva, Esc annulla.": "Return saves, Esc cancels.",
+"Nuova persona": "New person", "Maiuscole e un tocco": "Shift and a tap",
+"Riscrive l'ultima dettatura dove hai il cursore.": "Types your last dictation again at the cursor.", "Chi parla": "Speaker", "Audio mancante": "Audio missing",
 "Non riesco a scrivere nella cartella dei testi": "Can't write to the transcripts folder",
 # primo avvio
 "Parla. Vocely scrive.": "You talk. Vocely types.",

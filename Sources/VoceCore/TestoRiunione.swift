@@ -45,6 +45,32 @@ public struct TestoRiunione: Equatable, Sendable {
         return TestoRiunione(righe: righe)
     }
 
+    /// Lo stesso Markdown con una battuta corretta: il testo, chi parla, o tutti e due. Il minuto resta com'e'.
+    /// `riga` e' l'`id` dato da `leggi`. Nil se la riga non c'e', non e' una battuta, o non cambia niente.
+    public static func corretto(_ markdown: String, riga: Int, testo nuovoTesto: String? = nil, chi nuovoChi: String? = nil) -> String? {
+        guard let attuale = leggi(markdown).righe.first(where: { $0.id == riga }), let chiPrima = attuale.chi else { return nil }
+        var linee = markdown.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        var numero = -1, inizio: Int?, fine = linee.count
+        for (n, linea) in linee.enumerated() where conTempo(linea.trimmingCharacters(in: .whitespaces)) != nil {
+            numero += 1
+            if numero == riga { inizio = n } else if numero > riga { fine = n; break }
+        }
+        guard let inizio else { return nil }
+        // Le righe vuote in fondo non sono della battuta: restano dove sono.
+        while fine > inizio + 1, linee[fine - 1].trimmingCharacters(in: .whitespaces).isEmpty { fine -= 1 }
+
+        // Una battuta sta su una riga sola: gli a capo diventano spazi, e il nome non puo' chiudere l'etichetta.
+        let testo = (nuovoTesto ?? attuale.testo).split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }.joined(separator: " ")
+        let nome = (nuovoChi ?? chiPrima).replacingOccurrences(of: "*", with: "").replacingOccurrences(of: ":", with: "")
+            .split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        guard !testo.isEmpty, !nome.isEmpty, testo != attuale.testo || nome != chiPrima else { return nil }
+        let prima = linee[inizio].trimmingCharacters(in: .whitespaces)
+        guard let chiude = prima.firstIndex(of: "]") else { return nil }
+        linee.replaceSubrange(inizio..<fine, with: ["\(prima[...chiude]) **\(nome):** \(testo)"])
+        return linee.joined(separator: "\n")
+    }
+
     /// `[mm:ss] resto`, con i minuti che possono superare 59.
     private static func conTempo(_ riga: String) -> (TimeInterval, String)? {
         guard riga.hasPrefix("["), let chiude = riga.firstIndex(of: "]") else { return nil }

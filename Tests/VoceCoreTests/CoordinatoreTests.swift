@@ -162,6 +162,39 @@ private func inErrore(_ s: StatoDettatura) -> Bool { if case .errore = s { true 
         #expect(b.coordinatore.ultime.first?.testo == "uso Cohere oggi")
     }
 
+    @Test func ripetiRimetteLUltimaDettaturaSenzaInvio() async throws {
+        let b = try Banco(risposte: [.testo("prima frase"), .testo("seconda frase")], invio: true)
+        defer { b.pulisci() }
+        // Senza dettature non c'e' niente da rimettere.
+        b.coordinatore.ripeti()
+        await b.coordinatore.attendiComandi()
+        #expect(await b.inseritore.testi.isEmpty)
+
+        for _ in 0..<2 {
+            b.coordinatore.tocco()
+            await b.coordinatore.attendiComandi()
+            b.coordinatore.tocco()
+            await b.coordinatore.attendi()
+            // Oltre la finestra del doppio tocco: il prossimo tocco comincia una dettatura nuova.
+            try await Task.sleep(for: .seconds(Coordinatore.doppioTocco + 0.1))
+        }
+        let invii = b.cursore.invii
+        b.coordinatore.ripeti()
+        await b.coordinatore.attendiComandi()
+        let inseriti = await b.inseritore.testi
+        #expect(inseriti == ["prima frase", "seconda frase", "seconda frase"])
+        #expect(b.cursore.invii == invii)
+
+        // Mentre si detta non si rimette niente.
+        b.coordinatore.tocco()
+        await b.coordinatore.attendiComandi()
+        b.coordinatore.ripeti()
+        await b.coordinatore.attendiComandi()
+        #expect(await b.inseritore.testi.count == 3)
+        b.coordinatore.annulla()
+        await b.coordinatore.attendiComandi()
+    }
+
     @Test func invioSeIlCursoreNonSiMuove() async throws {
         let b = try Banco(risposte: [.testo("uno"), .testo("due"), .testo("tre")], invio: true)
         defer { b.pulisci() }

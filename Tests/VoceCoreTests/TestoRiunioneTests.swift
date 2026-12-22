@@ -32,6 +32,37 @@ import Testing
         #expect(testo.righe[0].testo == "Prima riga.\nseconda riga scritta a mano")
     }
 
+    @Test func correggeIlTestoETieneIlResto() throws {
+        let prima = "# Riunione\n\nRiunione: 1a2b3c4d\n\n[00:03] **Tu:** Buongiorno a tuti.\n[00:09] **Sara:** Ciao.\n"
+        let dopo = try #require(TestoRiunione.corretto(prima, riga: 0, testo: "Buongiorno a tutti."))
+        #expect(dopo == "# Riunione\n\nRiunione: 1a2b3c4d\n\n[00:03] **Tu:** Buongiorno a tutti.\n[00:09] **Sara:** Ciao.\n")
+    }
+
+    @Test func cambiaChiParlaSoloInQuellaBattuta() throws {
+        let prima = "[00:03] **Persona 1:** Uno.\n[00:09] **Persona 1:** Due.\n[00:12] — Segno —\n[00:15] **Tu:** Tre."
+        let dopo = try #require(TestoRiunione.corretto(prima, riga: 1, chi: "Persona 2"))
+        #expect(dopo == "[00:03] **Persona 1:** Uno.\n[00:09] **Persona 2:** Due.\n[00:12] — Segno —\n[00:15] **Tu:** Tre.")
+        // Le righe si contano come in `leggi`: il segno e' la 2, l'ultima battuta la 3.
+        #expect(TestoRiunione.corretto(prima, riga: 3, testo: "Quattro.")?.hasSuffix("[00:15] **Tu:** Quattro.") == true)
+    }
+
+    @Test func laBattutaCorrettaStaSuUnaRigaSola() throws {
+        let prima = "[00:01] **Tu:** Prima riga.\nseconda riga a mano\n\n[00:05] **Altri:** Ok.\n"
+        let dopo = try #require(TestoRiunione.corretto(prima, riga: 0, testo: "Prima riga,\nseconda riga."))
+        #expect(dopo == "[00:01] **Tu:** Prima riga, seconda riga.\n\n[00:05] **Altri:** Ok.\n")
+        // Un nome non puo' rompere l'etichetta.
+        let nome = try #require(TestoRiunione.corretto(prima, riga: 1, chi: "Sara: **capo**"))
+        #expect(TestoRiunione.leggi(nome).righe[1].chi == "Sara capo")
+    }
+
+    @Test func nienteDaCorreggere() {
+        let prima = "[00:03] **Tu:** Uno.\n[00:12] — Segno —"
+        #expect(TestoRiunione.corretto(prima, riga: 0, testo: "Uno.") == nil)
+        #expect(TestoRiunione.corretto(prima, riga: 0, testo: "  ") == nil)
+        #expect(TestoRiunione.corretto(prima, riga: 1, testo: "Altro") == nil)
+        #expect(TestoRiunione.corretto(prima, riga: 7, testo: "Altro") == nil)
+    }
+
     @Test func senzaBattuteNonCiSonoRighe() {
         #expect(TestoRiunione.leggi("# Riunione\n\nNessuna parola riconosciuta.").righe.isEmpty)
     }

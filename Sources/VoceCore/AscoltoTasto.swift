@@ -4,10 +4,10 @@ import Foundation
 import os
 
 /// `altro`: un altro tasto della tastiera. `puntatore`: clic o rotella.
-public enum EventoTasto: Equatable, Sendable { case commandDestroGiu, commandDestroSu, altro, puntatore, esc }
+public enum EventoTasto: Equatable, Sendable { case commandDestroGiu, commandDestroGiuConMaiuscole, commandDestroSu, altro, puntatore, esc }
 /// `premuto`: il tasto e' sceso da solo. `tocco`: rilasciato subito. `tenuta`: rilasciato dopo averlo tenuto.
 /// `disturbo`: mentre era giu' e' arrivato un altro tasto, quindi era una scorciatoia e non una dettatura.
-public enum AzioneTasto: Equatable, Sendable { case premuto, tocco, tenuta, disturbo, annulla }
+public enum AzioneTasto: Equatable, Sendable { case premuto, tocco, tenuta, disturbo, annulla, ripeti }
 
 /// Il tasto della dettatura: un modificatore, riconosciuto dal codice e dal suo bit nei flag dell'evento.
 public enum TastoDettatura: String, CaseIterable, Sendable, Identifiable {
@@ -43,6 +43,8 @@ public struct MacchinaTasto: Sendable {
     private var premuto = false
     private var inizio: TimeInterval = 0
     private var disturbato = false
+    /// Il tasto e' sceso con Maiuscole gia' giu': un tocco cosi' rimette l'ultima dettatura, non ne comincia una.
+    private var conMaiuscole = false
 
     public init() {}
 
@@ -52,10 +54,18 @@ public struct MacchinaTasto: Sendable {
             premuto = true
             inizio = tempo
             disturbato = false
+            conMaiuscole = false
             return .premuto
+        case .commandDestroGiuConMaiuscole:
+            premuto = true
+            inizio = tempo
+            disturbato = false
+            conMaiuscole = true
+            return nil
         case .commandDestroSu:
-            defer { premuto = false; disturbato = false }
+            defer { premuto = false; disturbato = false; conMaiuscole = false }
             guard premuto, !disturbato else { return nil }
+            if conMaiuscole { return tempo - inizio <= Self.durataMassima ? .ripeti : nil }
             return tempo - inizio <= Self.durataMassima ? .tocco : .tenuta
         case .altro:
             guard premuto, !disturbato else { return nil }
@@ -77,6 +87,8 @@ public struct MacchinaTasto: Sendable {
 // MARK: - Tap di sistema
 
 private let codiceEsc: Int64 = 53
+/// I bit di dispositivo dei due tasti Maiuscole.
+private let bitMaiuscole: UInt64 = 0x06
 /// Tutti i bit di dispositivo dei modificatori (Control, Maiuscole, Command, Option, destri e sinistri) piu' Fn.
 private let bitModificatori: UInt64 = 0x207F | CGEventFlags.maskSecondaryFn.rawValue
 
@@ -197,7 +209,9 @@ private final class CanaleTap: @unchecked Sendable {
             let flag = evento.flags.rawValue
             guard flag & tasto.bit != 0 else { return .commandDestroSu }
             // Un altro modificatore gia' giu': e' una scorciatoia.
-            if flag & bitModificatori & ~tasto.bit != 0 { return .altro }
+            let altri = flag & bitModificatori & ~tasto.bit
+            // Solo Maiuscole (sinistro o destro): e' il gesto che rimette l'ultima dettatura.
+            if altri != 0 { return altri & ~bitMaiuscole == 0 ? .commandDestroGiuConMaiuscole : .altro }
             return .commandDestroGiu
         case .keyDown:
             return evento.getIntegerValueField(.keyboardEventKeycode) == codiceEsc ? .esc : .altro

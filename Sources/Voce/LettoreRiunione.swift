@@ -143,7 +143,15 @@ struct LettoreRiunione: View {
     var azioni: AzioniRiunione? = nil
     /// Aperto da una ricerca: il punto da mostrare, in secondi.
     var apriA: TimeInterval? = nil
+    /// Solo per le anteprime: apre subito la correzione di una battuta.
+    var correggiSubito = false
     let chiudi: () -> Void
+
+    /// La battuta che si sta correggendo, con il testo e il nome in bozza.
+    @State private var inModifica: Int?
+    @State private var bozza = ""
+    @State private var bozzaChi = ""
+    @FocusState private var scrive: Bool
 
     /// La riga a cui portare il testo appena caricato.
     @State private var salto: Int?
@@ -332,8 +340,9 @@ struct LettoreRiunione: View {
         .padding(.top, 30)
         .task(id: riunione.id) {
             riproduttore.ferma()
-            ricerca = ""; soloDi = nil; onda = nil; copiato = false
+            ricerca = ""; soloDi = nil; onda = nil; copiato = false; inModifica = nil
             leggiTesto()
+            if correggiSubito, let riga = testo.righe.filter({ $0.chi != nil }).dropFirst().first { correggi(riga) }
             if let riunioni {
                 allinea(await riunioni.tempi(per: riunione.id))
                 riproduttore.carica(await riunioni.audio(per: riunione.id))
@@ -373,7 +382,8 @@ struct LettoreRiunione: View {
                             .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
-                    .keyboardShortcut(.space, modifiers: [])
+                    // Mentre si corregge una battuta lo spazio e' una lettera, non un comando.
+                    .keyboardShortcut(inModifica == nil ? KeyboardShortcut(.space, modifiers: []) : nil)
                     .accessibilityLabel((riproduttore.suona ? "Pausa" : "Ascolta").loc)
                     (Text(verbatim: Self.orologio(riproduttore.tempo)).fontWeight(.bold)
                         + Text(verbatim: " / \(Self.orologio(riproduttore.durata))").foregroundStyle(Color.carta.opacity(0.65)))
@@ -553,7 +563,10 @@ struct LettoreRiunione: View {
 
     @ViewBuilder private func rigaTesto(_ riga: TestoRiunione.Riga) -> some View {
         let attiva = riga.id == corrente
-        if let chi = riga.chi {
+        if riga.chi != nil, inModifica == riga.id {
+            modifica(riga)
+        } else if let chi = riga.chi {
+            ConMatita(attiva: trascrizione != nil, azione: { correggi(riga) }) {
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 Button { riproduttore.ascolta(da: riga.tempo) } label: {
                     Text(Self.orologio(riga.tempo)).font(.system(size: 11.5, weight: .semibold)).monospacedDigit()
@@ -582,6 +595,7 @@ struct LettoreRiunione: View {
                         .shadow(color: Color.inchiostro.opacity(0.08), radius: 10, y: 4)
                 }
             }
+            }
         } else {
             HStack(spacing: 10) {
                 Rectangle().fill(Color.filo).frame(height: 1)
@@ -594,6 +608,94 @@ struct LettoreRiunione: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
+        }
+    }
+
+    // MARK: correzione
+
+    private func correggi(_ riga: TestoRiunione.Riga) {
+        guard let chi = riga.chi else { return }
+        bozza = riga.testo.split(whereSeparator: \.isNewline).joined(separator: " ")
+        bozzaChi = chi
+        inModifica = riga.id
+        scrive = true
+    }
+
+    /// La prossima «Persona N» libera: per una voce che il riconoscimento ha unito a un'altra.
+    private var personaNuova: String {
+        let usati = testo.persone.compactMap { $0.hasPrefix("Persona ") ? Int($0.dropFirst(8)) : nil } + (riunione.persone ?? [:]).keys.compactMap { Int($0) }
+        return "Persona \((usati.max() ?? 0) + 1)"
+    }
+
+    /// La battuta aperta: si riscrive il testo e si sceglie chi l'ha detta. Il minuto non cambia.
+    private func modifica(_ riga: TestoRiunione.Riga) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text(Self.orologio(riga.tempo)).font(.system(size: 11.5, weight: .semibold)).monospacedDigit()
+                .foregroundStyle(Color.vermiglio)
+                .frame(width: 50, alignment: .leading)
+            VStack(alignment: .leading, spacing: 8) {
+                Menu {
+                    ForEach(testo.persone, id: \.self) { chi in Button(chi.nomeMostrato) { bozzaChi = chi } }
+                    if !testo.persone.contains(bozzaChi) { Button(bozzaChi.nomeMostrato) {} }
+                    Divider()
+                    Button("Nuova persona") { bozzaChi = personaNuova }
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(verbatim: bozzaChi.nomeMostrato).font(.system(size: 12.5, weight: .bold))
+                        Image(systemName: "chevron.down").font(.system(size: 8.5, weight: .bold))
+                    }
+                    .foregroundStyle(colore(bozzaChi))
+                    .padding(.horizontal, 10)
+                    .frame(height: 24)
+                    .background(Capsule().fill(colore(bozzaChi).opacity(0.1)))
+                    .contentShape(Capsule())
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .accessibilityLabel("Chi parla".loc)
+                TextField("", text: $bozza, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 14))
+                    .lineSpacing(3)
+                    .focused($scrive)
+                    .onSubmit { salva(riga) }
+                HStack(spacing: 14) {
+                    Text("Invio salva, Esc annulla.").font(.system(size: 11.5)).foregroundStyle(Color.grigio)
+                    Spacer()
+                    Button("Annulla") { inModifica = nil }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(Color.grigio)
+                    Button("Salva") { salva(riga) }
+                        .buttonStyle(PulsantePieno(basso: true))
+                        .disabled(bozza.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 11)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white)
+            .shadow(color: Color.inchiostro.opacity(0.1), radius: 12, y: 5))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.vermiglio.opacity(0.55), lineWidth: 1.5))
+        .padding(.vertical, 4)
+        .onExitCommand { inModifica = nil }
+    }
+
+    private func salva(_ riga: TestoRiunione.Riga) {
+        let nuovo = bozza.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let trascrizione, let chi = riga.chi, !nuovo.isEmpty else { return }
+        inModifica = nil
+        guard nuovo != riga.testo || bozzaChi != chi else { return }
+        let nome = bozzaChi
+        if soloDi == chi, nome != chi { soloDi = nil }
+        Task {
+            await trascrizione.correggi(riunione.id, riga: riga.id, testo: nuovo, chi: nome)
+            leggiTesto()
+            // Le parole della battuta sono cambiate: i tempi salvati si rimettono in fila sul testo nuovo.
+            allinea(testo.righe.compactMap { tempi[$0.id] })
         }
     }
 
@@ -633,6 +735,39 @@ struct LettoreRiunione: View {
     private static func orologio(_ secondi: TimeInterval) -> String {
         let totale = max(0, Int(secondi.rounded(.down)))
         return String(format: "%02d:%02d", totale / 60, totale % 60)
+    }
+}
+
+/// Una battuta con la matita che compare passandoci sopra.
+private struct ConMatita<Contenuto: View>: View {
+    let attiva: Bool
+    let azione: () -> Void
+    @ViewBuilder let contenuto: Contenuto
+    @State private var sopra = false
+
+    var body: some View {
+        contenuto
+            .overlay(alignment: .topTrailing) {
+                if attiva, sopra {
+                    Button(action: azione) {
+                        Image(systemName: "pencil")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .foregroundStyle(Color.inchiostro)
+                            .frame(width: 22, height: 22)
+                            .background(Circle().fill(.white))
+                            .overlay(Circle().strokeBorder(Color.inchiostro.opacity(0.14)))
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Correggi questa battuta".loc)
+                    .accessibilityLabel("Correggi questa battuta".loc)
+                    .padding(.top, 5)
+                    .padding(.trailing, 8)
+                }
+            }
+            .contentShape(Rectangle())
+            .onHover { sopra = $0 }
+            .contextMenu { if attiva { Button("Correggi questa battuta", action: azione) } }
     }
 }
 

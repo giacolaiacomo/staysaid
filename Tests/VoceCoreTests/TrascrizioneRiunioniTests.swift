@@ -544,6 +544,31 @@ private func leggi(_ percorso: String?) throws -> String {
         #expect(try String(contentsOf: banco.testi.appendingPathComponent(file[0]), encoding: .utf8).contains("nota mia"))
     }
 
+    @Test func unaBattutaCorrettaRestaAncheDopoUnaNuovaTrascrizione() async throws {
+        let banco = try Banco()
+        defer { banco.pulisci() }
+        let r = try await banco.riunione(tracce: [.microfono, .sistema])
+        await banco.giro()
+        let file = banco.testi.appendingPathComponent(try #require(banco.fileDiTesto().first))
+        let prima = TestoRiunione.leggi(try String(contentsOf: file, encoding: .utf8))
+        let battuta = try #require(prima.righe.first { $0.chi != nil })
+
+        #expect(await banco.trascrizione.correggi(r.id, riga: battuta.id, testo: "Testo corretto da me.", chi: "Sara"))
+        let dopo = TestoRiunione.leggi(try String(contentsOf: file, encoding: .utf8))
+        #expect(dopo.righe.count == prima.righe.count)
+        #expect(dopo.righe[battuta.id].testo == "Testo corretto da me.")
+        #expect(dopo.righe[battuta.id].chi == "Sara")
+        #expect(dopo.righe[battuta.id].tempo == battuta.tempo)
+        let permessi = try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int
+        #expect(permessi == 0o600)
+
+        // Una nuova trascrizione scrive un altro file: la correzione resta.
+        banco.trascrizione.riprova(r.id)
+        await banco.trascrizione.attendi()
+        #expect(banco.fileDiTesto().count == 2)
+        #expect(try String(contentsOf: file, encoding: .utf8).contains("Testo corretto da me."))
+    }
+
     @Test func nomeVuotoTornaAllApp() async throws {
         let banco = try Banco()
         defer { banco.pulisci() }

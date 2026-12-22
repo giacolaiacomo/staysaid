@@ -34,6 +34,7 @@ struct FinestraVoce: View {
     @State private var sezione: Sezione
     /// Solo per le anteprime: la sezione Riunioni si apre sulla riunione piu' recente.
     private let apriRiunione: Bool
+    private let correggiBattuta: Bool
     private let apriAvanzate: Bool
     /// Solo per le anteprime: il testo gia' scritto nella ricerca delle riunioni.
     private let cercaRiunioni: String
@@ -44,14 +45,15 @@ struct FinestraVoce: View {
     init(ambiente: Ambiente, apri: String? = nil) {
         self.ambiente = ambiente
         let scelta: Sezione = switch apri {
-        case "riunioni", "lettore": .riunioni
+        case "riunioni", "lettore", "correggi": .riunioni
         case "dizionario", "parola": .dizionario
         case "cerca": .riunioni
         case "impostazioni", "aiuto", "avanzate": .impostazioni
         default: .dettature
         }
         _sezione = State(initialValue: scelta)
-        apriRiunione = apri == "lettore"
+        apriRiunione = apri == "lettore" || apri == "correggi"
+        correggiBattuta = apri == "correggi"
         cercaRiunioni = apri == "cerca" ? "schedule" : ""
         apriParola = apri == "parola" ? "Kubernetes" : nil
         _aiuto = State(initialValue: apri == "aiuto")
@@ -94,7 +96,7 @@ struct FinestraVoce: View {
             binario
             switch sezione {
             case .dettature: VistaDettature(coordinatore: ambiente.coordinatore)
-            case .riunioni: VistaRiunioni(riunioni: ambiente.riunioni, trascrizione: ambiente.trascrizione, apriPrima: apriRiunione, cerca: cercaRiunioni)
+            case .riunioni: VistaRiunioni(riunioni: ambiente.riunioni, trascrizione: ambiente.trascrizione, apriPrima: apriRiunione, cerca: cercaRiunioni, correggi: correggiBattuta)
             case .dizionario: VistaDizionario(archivio: ambiente.archivio, apriParola: apriParola)
             case .impostazioni: Impostazioni(preparazione: ambiente.preparazione, aiuto: $aiuto, avanzateSubito: apriAvanzate) { ambiente.applicaScelte() }
             }
@@ -298,6 +300,7 @@ private struct VistaDettature: View {
                             gesto("hand.tap", "Un tocco", "Inizia. Un altro tocco finisce e scrive.")
                             gesto("hand.point.down", "Tieni premuto", "Detti finché lo tieni giù.")
                             gesto("return", "Due tocchi alla fine", "Scrive senza premere Invio.")
+                            gesto("arrow.uturn.backward", "Maiuscole e un tocco", "Riscrive l'ultima dettatura dove hai il cursore.")
                             gesto("escape", "Esc", "Annulla la dettatura.")
                         }
                         .padding(.horizontal, 16)

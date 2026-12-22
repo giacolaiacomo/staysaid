@@ -24,7 +24,7 @@ public final class Coordinatore {
     @ObservationIgnored private let appunti: @MainActor (String) -> Void
     @ObservationIgnored private let invio: InvioDopoDettatura?
 
-    private enum Comando { case tocco(Date), annulla, silenzio, premuto(Date), avviaDaPressione(Date), tenuta, disturbo }
+    private enum Comando { case tocco(Date), annulla, silenzio, premuto(Date), avviaDaPressione(Date), tenuta, disturbo, ripeti }
     /// Il tasto e' giu' e non si sa ancora se sara' un tocco, una tenuta o una scorciatoia.
     @ObservationIgnored private var pressione: Date?
     /// La registrazione in corso e' partita dalla pressione ancora aperta: il rilascio decide che cosa farne.
@@ -67,6 +67,8 @@ public final class Coordinatore {
 
     public func tocco() { accoda(.tocco(Date())) }
     public func annulla() { accoda(.annulla) }
+    /// Rimette l'ultima dettatura riuscita dove sta il cursore: per quando e' finita nel posto sbagliato.
+    public func ripeti() { accoda(.ripeti) }
     /// Il tasto e' sceso: se resta giu' si registra finche' lo si tiene.
     public func premuto() { accoda(.premuto(Date())) }
     /// Rilasciato dopo averlo tenuto: la dettatura partita dalla pressione finisce qui.
@@ -173,6 +175,11 @@ public final class Coordinatore {
                 suAvviso?(.fermataPerSilenzio)
                 await fermaRegistrazione(tocco: nil)
             }
+        case .ripeti:
+            // Mai sopra una dettatura in corso, e senza Invio: si rimette solo il testo.
+            guard corrente == nil, let testo = ultime.first(where: { $0.testo?.isEmpty == false })?.testo else { return }
+            let esito = await inseritore.inserisci(testo)
+            suInserimento?(esito)
         case .annulla:
             avviataDaPressione = false
             if corrente != nil { await scartaRegistrazione(avvisa: true) }
