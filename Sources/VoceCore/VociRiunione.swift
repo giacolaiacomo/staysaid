@@ -16,10 +16,19 @@ public struct VociRiunione: Codable, Equatable, Sendable {
     }
 
     /// Nil se il file manca o non si legge.
-    public static func leggi(in cartella: URL) -> VociRiunione? { nil }
+    public static func leggi(in cartella: URL) -> VociRiunione? {
+        guard let dati = try? Data(contentsOf: cartella.appendingPathComponent(nomeFile)) else { return nil }
+        return try? JSONDecoder().decode(VociRiunione.self, from: dati)
+    }
     /// Scrittura atomica, leggibile solo dall'utente (0600).
-    public func scrivi(in cartella: URL) throws {}
-    public static func cancella(in cartella: URL) {}
+    public func scrivi(in cartella: URL) throws {
+        let file = cartella.appendingPathComponent(Self.nomeFile)
+        try JSONEncoder().encode(self).write(to: file, options: .atomic)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+    }
+    public static func cancella(in cartella: URL) {
+        try? FileManager.default.removeItem(at: cartella.appendingPathComponent(nomeFile))
+    }
 }
 
 /// Una voce a cui l'utente ha dato un nome in una riunione.
@@ -45,17 +54,105 @@ public enum ConfrontoVoci {
     public static let voceMinima: TimeInterval = 40
 
     /// Coseno tra due impronte; 0 se sono vuote o di lunghezza diversa.
-    public static func somiglianza(_ a: [Float], _ b: [Float]) -> Float { 0 }
+    public static func somiglianza(_ a: [Float], _ b: [Float]) -> Float {
+        guard !a.isEmpty, a.count == b.count else { return 0 }
+        var prodotto: Float = 0, normaA: Float = 0, normaB: Float = 0
+        for (x, y) in zip(a, b) {
+            prodotto += x * y; normaA += x * x; normaB += y * y
+        }
+        guard normaA > 0, normaB > 0 else { return 0 }
+        return prodotto / (normaA.squareRoot() * normaB.squareRoot())
+    }
 
     /// I tratti di ogni «Persona N» dalle battute appena composte. Vedi il brief del pezzo `confronto`.
-    public static func tratti(da battute: [Battuta]) -> [Int: [TrattoVoce]] { [:] }
+    public static func tratti(da battute: [Battuta]) -> [Int: [TrattoVoce]] {
+        puliti(battute.map { battuta -> Intervento in
+            if case .persona(let numero) = battuta.parlante { return (numero, battuta.inizio, battuta.fine) }
+            return (nil, battuta.inizio, battuta.fine)
+        })
+    }
 
     /// Lo stesso per una riunione gia' trascritta, dal suo Markdown e da `battute.json`. Nil se non combaciano.
-    public static func tratti(markdown: String, tempi: [TempiBattuta], persone: [String: String]) -> [Int: [TrattoVoce]]? { nil }
+    public static func tratti(markdown: String, tempi: [TempiBattuta], persone: [String: String]) -> [Int: [TrattoVoce]]? {
+        let righe = TestoRiunione.leggi(markdown).righe.filter { $0.chi != nil }
+        // Con un conteggio diverso i tempi finirebbero sulla voce di un altro.
+        guard righe.count == tempi.count else { return nil }
+        return puliti(zip(righe, tempi).map { riga, tempo -> Intervento in
+            var numero = riga.chi.flatMap(numeroGenerico)
+            if numero == nil {
+                // Un nome dato a due persone non dice di chi e' la voce.
+                let chiavi = persone.filter { $0.value == riga.chi }.map(\.key)
+                if chiavi.count == 1 { numero = Int(chiavi[0]) }
+            }
+            return (numero, tempo.inizio, tempo.fine)
+        })
+    }
 
     /// Le voci con un nome nelle altre riunioni.
-    public static func note(da riunioni: [(riunione: Riunione, voci: VociRiunione)], esclusa: UUID, modello: String) -> [VoceNota] { [] }
+    public static func note(da riunioni: [(riunione: Riunione, voci: VociRiunione)], esclusa: UUID, modello: String) -> [VoceNota] {
+        var trovate: [VoceNota] = []
+        for (riunione, voci) in riunioni where riunione.id != esclusa && voci.modello == modello {
+            for (numero, grezzo) in (riunione.persone ?? [:]).sorted(by: { $0.key < $1.key }) {
+                guard let nome = nomeVero(grezzo), let impronta = voci.impronte[numero], !impronta.isEmpty else { continue }
+                trovate.append(VoceNota(nome: nome, impronta: impronta))
+            }
+        }
+        return trovate
+    }
 
     /// Le proposte per le persone ancora senza nome di una riunione.
-    public static func proposte(riunione: Riunione, voci: VociRiunione, note: [VoceNota]) -> [PropostaVoce] { [] }
+    public static func proposte(riunione: Riunione, voci: VociRiunione, note: [VoceNota]) -> [PropostaVoce] {
+        let presi = Set((riunione.persone ?? [:]).values.compactMap { nomeVero($0)?.lowercased() })
+        let nomi = Set(note.map(\.nome)).sorted()
+        // Per nome: la stessa voce nota non si propone a due persone.
+        var migliori: [String: PropostaVoce] = [:]
+        for numero in voci.impronte.keys.compactMap({ Int($0) }).sorted() {
+            let chiave = String(numero)
+            guard nomeVero(riunione.persone?[chiave]) == nil, let impronta = voci.impronte[chiave] else { continue }
+            let rifiutati = voci.rifiutate[chiave] ?? []
+            var scelta: PropostaVoce?
+            for nome in nomi where !rifiutati.contains(nome) && !presi.contains(nome.lowercased()) {
+                let punti = note.filter { $0.nome == nome }.map { somiglianza(impronta, $0.impronta) }.max() ?? 0
+                if punti >= soglia, punti > (scelta?.somiglianza ?? 0) {
+                    scelta = PropostaVoce(numero: numero, nome: nome, somiglianza: punti)
+                }
+            }
+            if let scelta, scelta.somiglianza > (migliori[scelta.nome]?.somiglianza ?? 0) { migliori[scelta.nome] = scelta }
+        }
+        return migliori.values.sorted { $0.numero < $1.numero }
+    }
+
+    /// Chi parla in un intervallo; `persona` nil per chi non ha impronta ma copre comunque la voce degli altri.
+    private typealias Intervento = (persona: Int?, inizio: TimeInterval, fine: TimeInterval)
+
+    /// Toglie le sovrapposizioni con gli altri, gli spezzoni sotto 1 s e le persone con troppo poca voce.
+    private static func puliti(_ interventi: [Intervento]) -> [Int: [TrattoVoce]] {
+        var tratti: [Int: [TrattoVoce]] = [:]
+        for intervento in interventi {
+            guard let persona = intervento.persona else { continue }
+            var pezzi = [TrattoVoce(inizio: intervento.inizio, fine: intervento.fine)]
+            for altro in interventi where altro.persona != persona {
+                pezzi = pezzi.flatMap { pezzo -> [TrattoVoce] in
+                    guard altro.inizio < pezzo.fine, altro.fine > pezzo.inizio else { return [pezzo] }
+                    return [TrattoVoce(inizio: pezzo.inizio, fine: altro.inizio), TrattoVoce(inizio: altro.fine, fine: pezzo.fine)]
+                        .filter { $0.fine > $0.inizio }
+                }
+            }
+            tratti[persona, default: []] += pezzi.filter { $0.fine - $0.inizio >= 1 }
+        }
+        return tratti.filter { $0.value.reduce(into: TimeInterval(0)) { $0 += $1.fine - $1.inizio } >= voceMinima }
+    }
+
+    /// N di «Persona N» o «Person N»: un'etichetta, non un nome.
+    private static func numeroGenerico(_ nome: String) -> Int? {
+        let pezzi = nome.split(separator: " ")
+        guard pezzi.count == 2, pezzi[0] == "Persona" || pezzi[0] == "Person" else { return nil }
+        return Int(pezzi[1])
+    }
+
+    private static func nomeVero(_ nome: String?) -> String? {
+        guard let pulito = nome?.trimmingCharacters(in: .whitespacesAndNewlines), !pulito.isEmpty,
+              numeroGenerico(pulito) == nil else { return nil }
+        return pulito
+    }
 }
