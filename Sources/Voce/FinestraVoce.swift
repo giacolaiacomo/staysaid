@@ -34,17 +34,20 @@ struct FinestraVoce: View {
     @State private var sezione: Sezione
     /// Solo per le anteprime: la sezione Riunioni si apre sulla riunione piu' recente.
     private let apriRiunione: Bool
+    /// Le Impostazioni si aprono sulla scheda Aiuto.
+    @State private var aiuto: Bool
     /// `apri` serve alle anteprime: il nome della sezione da mostrare.
     init(ambiente: Ambiente, apri: String? = nil) {
         self.ambiente = ambiente
         let scelta: Sezione = switch apri {
         case "riunioni", "lettore": .riunioni
         case "dizionario": .dizionario
-        case "impostazioni": .impostazioni
+        case "impostazioni", "aiuto": .impostazioni
         default: .dettature
         }
         _sezione = State(initialValue: scelta)
         apriRiunione = apri == "lettore"
+        _aiuto = State(initialValue: apri == "aiuto")
     }
 
     var body: some View {
@@ -61,7 +64,9 @@ struct FinestraVoce: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea(edges: .top)
         .onReceive(NotificationCenter.default.publisher(for: .apriSezione)) { nota in
-            if let nome = nota.object as? String, let s = Sezione.allCases.first(where: { "\($0)" == nome }) { sezione = s }
+            guard let nome = nota.object as? String else { return }
+            aiuto = nome == "aiuto"
+            if let s = aiuto ? .impostazioni : Sezione.allCases.first(where: { "\($0)" == nome }) { sezione = s }
         }
         .background {
             Group {
@@ -83,7 +88,7 @@ struct FinestraVoce: View {
             case .dettature: VistaDettature(coordinatore: ambiente.coordinatore)
             case .riunioni: VistaRiunioni(riunioni: ambiente.riunioni, trascrizione: ambiente.trascrizione, apriPrima: apriRiunione)
             case .dizionario: VistaDizionario(archivio: ambiente.archivio)
-            case .impostazioni: Impostazioni(preparazione: ambiente.preparazione) { ambiente.applicaScelte() }
+            case .impostazioni: Impostazioni(preparazione: ambiente.preparazione, aiuto: $aiuto) { ambiente.applicaScelte() }
             }
         }
         .background(Color.carta)
@@ -621,94 +626,6 @@ struct BarraLavoro: View {
 
 // MARK: dizionario
 
-private struct VistaDizionario: View {
-    let archivio: Archivio
-    @State private var voci: [VoceDizionario] = []
-    @State private var caricato = false
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Dizionario").font(Caratteri.titolo(24, peso: 750)).tracking(-0.4)
-                        Text("Dopo ogni trascrizione le parole a sinistra si scrivono come a destra. Mettici i nomi e le parole che Vocely sbaglia.")
-                            .font(.system(size: 13)).foregroundStyle(Color.grigio).fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 12)
-                    Button {
-                        voci.append(VoceDizionario(sentito: "", scritto: ""))
-                    } label: {
-                        HStack(spacing: 6) { Image(systemName: "plus").font(.system(size: 11, weight: .bold)); Text("Aggiungi parola") }
-                    }
-                    .buttonStyle(PulsanteCapsula())
-                }
-                .padding(.horizontal, 4)
-                .padding(.bottom, 4)
-                if caricato && voci.isEmpty {
-                    Vuoto(titolo: "Dizionario vuoto", simbolo: "character.book.closed",
-                          descrizione: "Aggiungi i nomi e le parole che la trascrizione sbaglia.")
-                        .scheda()
-                } else if !voci.isEmpty {
-                    VStack(spacing: 0) {
-                        ForEach($voci) { $voce in
-                            HStack(spacing: 8) {
-                                CampoParola(invito: "Sentito", testo: $voce.sentito)
-                                Image(systemName: "arrow.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(.tertiary)
-                                CampoParola(invito: "Scritto", testo: $voce.scritto)
-                                Azione(simbolo: "trash", nome: "Elimina") {
-                                    let id = voce.id
-                                    voci.removeAll { $0.id == id }
-                                }
-                            }
-                            .padding(.vertical, 6)
-                            if voce.id != voci.last?.id { Divider().opacity(0.5) }
-                        }
-                    }
-                    .scheda(margine: 12)
-                }
-            }
-            .padding(.horizontal, 28)
-            .padding(.top, 30)
-            .padding(.bottom, 28)
-            .frame(maxWidth: 760, alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .scrollIndicators(.never)
-        .task {
-            voci = await archivio.dizionario().voci
-            caricato = true
-        }
-        .task(id: voci) {
-            guard caricato else { return }
-            do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
-            await salva()
-        }
-        .onDisappear { Task { await salva() } }
-    }
-
-    private func salva() async {
-        guard caricato else { return }
-        let valide = voci.filter { !$0.sentito.trimmingCharacters(in: .whitespaces).isEmpty }
-        try? await archivio.salva(Dizionario(voci: valide))
-    }
-}
-
-/// Campo di testo leggero dentro una scheda.
-private struct CampoParola: View {
-    let invito: String
-    @Binding var testo: String
-
-    var body: some View {
-        TextField(invito.loc, text: $testo)
-            .textFieldStyle(.plain)
-            .font(.system(size: 13.5))
-            .padding(.horizontal, 10)
-            .frame(height: 30)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.carta.opacity(0.7)))
-    }
-}
-
 // MARK: impostazioni
 
 /// Gruppo di impostazioni: titolo in grassetto e righe in una scheda bianca.
@@ -760,6 +677,8 @@ private struct Nota: View {
 
 private struct Impostazioni: View {
     let preparazione: Preparazione
+    /// Chiesta da fuori la scheda Aiuto: si apre e la richiesta si spegne.
+    @Binding var aiuto: Bool
     /// Da chiamare dopo ogni cambio di una scelta sulla dettatura.
     let applica: () -> Void
     @State private var linguaDettatura = Scelte.codiceLingua
@@ -788,7 +707,7 @@ private struct Impostazioni: View {
     private static let chiaveAudio = "audioChiamateFunziona"
 
     private enum Scheda: String, CaseIterable, Identifiable {
-        case dettatura = "Dettatura", riunioni = "Riunioni", generale = "Generale", avanzate = "Avanzate"
+        case dettatura = "Dettatura", riunioni = "Riunioni", generale = "Generale", avanzate = "Avanzate", aiuto = "Aiuto"
         var id: Self { self }
         var icona: String {
             switch self {
@@ -796,6 +715,7 @@ private struct Impostazioni: View {
             case .riunioni: "person.2"
             case .generale: "slider.horizontal.3"
             case .avanzate: "wrench.and.screwdriver"
+            case .aiuto: "ladybug"
             }
         }
         var cosa: String {
@@ -804,6 +724,7 @@ private struct Impostazioni: View {
             case .riunioni: "Registrazione e file"
             case .generale: "Permessi, avvio, lingua"
             case .avanzate: "Modello e primo avvio"
+            case .aiuto: "Segnala un problema o un'idea"
             }
         }
     }
@@ -1084,6 +1005,9 @@ private struct Impostazioni: View {
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 8)
+
+                case .aiuto:
+                    SchedaAiuto()
                 }
             }
             .frame(maxWidth: .infinity)
@@ -1094,6 +1018,7 @@ private struct Impostazioni: View {
         .scrollIndicators(.never)
         .sfumaBordi()
         }
+        .onChange(of: aiuto, initial: true) { if aiuto { scheda = .aiuto; aiuto = false } }
         .confirmationDialog("Vocely si riavvia per cambiare lingua.", isPresented: Binding(get: { linguaNuova != nil }, set: { if !$0 { linguaNuova = nil } }), titleVisibility: .visible) {
             Button("Riavvia") {
                 linguaNuova?.salva()

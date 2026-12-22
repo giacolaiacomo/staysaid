@@ -1,0 +1,18 @@
+# Changelog
+
+## 0.12.0
+- New Help tab in Settings: report a problem or suggest an idea. Vocely prepares the text with your version and Mac model, shows you all of it, and you decide where to send it.
+- The Dictionary section is new: one card per word with all the ways it gets misheard, how often you say it, and a box to try a sentence.
+- The update window now shows what's new instead of a GitHub page.
+
+## 0.11.2
+- Meetings: if the call shows you as muted but Vocely hears you talking while the others are quiet, it now tells you and lets you record your voice anyway. Nothing is recorded until you choose.
+- Rounder buttons in the first run and in the menu bar panel.
+- Building from source works without an Apple developer certificate.
+
+## 0.11.1
+- The disk image now opens on a proper install window.
+- First run: a hint for when Accessibility looks enabled but Vocely still asks for it.
+
+## 0.11.0
+- First public release: dictation anywhere on your Mac, meeting recording and transcripts with speakers, all on your Mac.

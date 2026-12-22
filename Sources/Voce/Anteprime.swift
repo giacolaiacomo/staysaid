@@ -16,7 +16,7 @@ enum Anteprime {
         seminaRiunioni(testi: cartella)
         let ambiente = Ambiente()
         await semina(ambiente)
-        for sezione in ["dettature", "riunioni", "dizionario", "impostazioni", "lettore"] {
+        for sezione in ["dettature", "riunioni", "dizionario", "impostazioni", "aiuto", "lettore"] {
             await scatta(FinestraVoce(ambiente: ambiente, apri: sezione), nome: "finestra-\(sezione)", in: cartella)
         }
         let preparazione = Preparazione(modelli: Ambiente.modelliRemoti)
@@ -92,8 +92,10 @@ enum Anteprime {
             let d = Dettatura(data: Date().addingTimeInterval(-Double(n) * 5_400 - 600), durata: Double(6 + n * 7), testo: testo)
             try? await ambiente.archivio.salva(d)
         }
-        try? await ambiente.archivio.salva(Dizionario(voci: [VoceDizionario(sentito: "cohere", scritto: "Cohere"),
-                                                          VoceDizionario(sentito: "vocili", scritto: "Vocely")]))
+        try? await ambiente.archivio.salva(Dizionario(voci: [
+            ("vocili", "Vocely"), ("vocally", "Vocely"), ("sarah", "Sara"), ("cooper netis", "Kubernetes"), ("cuber netes", "Kubernetes"),
+            ("cohere ai", "Cohere"), ("bianki studio", "Bianchi Studio"), ("edging", "hedging"),
+        ].map { VoceDizionario(sentito: $0.0, scritto: $0.1) }))
         await ambiente.coordinatore.ricarica()
     }
 

@@ -14,6 +14,11 @@ APP=prodotti/Vocely.app
 VERSIONE="$(defaults read "$PWD/$APP/Contents/Info" CFBundleShortVersionString)"
 DMG="prodotti/Vocely.dmg"
 
+# Le novita' di questa versione, da CHANGELOG.md: vanno nella finestra di aggiornamento e nel rilascio su GitHub.
+awk -v v="## $VERSIONE" '$0 == v { dentro = 1; next } /^## / { dentro = 0 } dentro && NF' CHANGELOG.md > prodotti/novita.md
+[ -s prodotti/novita.md ] || { echo "rilascio: manca la sezione «## $VERSIONE» in CHANGELOG.md" >&2; exit 1; }
+NOVITA="<ul>$(sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's|^- \(.*\)$|<li>\1</li>|' prodotti/novita.md)</ul>"
+
 if ! xcrun notarytool history --keychain-profile "$PROFILO" >/dev/null 2>&1; then
     echo "rilascio: mancano le credenziali «${PROFILO}» per la notarizzazione (vedi in testa a questo script)." >&2
     exit 2
@@ -55,7 +60,7 @@ cat > prodotti/appcast.xml <<XML
       <sparkle:version>$(scripts/numero-build.sh "$VERSIONE")</sparkle:version>
       <sparkle:shortVersionString>$VERSIONE</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-      <sparkle:releaseNotesLink>$REPO/releases/tag/v$VERSIONE</sparkle:releaseNotesLink>
+      <description><![CDATA[$NOVITA]]></description>
       <enclosure url="$REPO/releases/download/v$VERSIONE/Vocely.dmg" $FIRMA_EDDSA type="application/octet-stream"/>
     </item>
   </channel>

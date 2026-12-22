@@ -72,11 +72,17 @@ Both run on your Mac with [Cohere Transcribe 2](https://huggingface.co/handy-com
 - **Import audio.** Drop a recording made elsewhere and it is transcribed the same way.
 - **Plain files.** Every transcript is a Markdown file in `~/Vocely`, ready for your notes or your own tools.
 
+## Dictionary
+
+<img src="docs/dictionary.png" alt="The Dictionary section: add a word, try a sentence, and one card per word with the ways it gets misheard">
+
+Names and jargon the model gets wrong, fixed for good. Each word keeps all the ways it gets misheard, and you can try a sentence before you trust it.
+
 ## Settings
 
 <img src="docs/settings.png" alt="The Settings section, with the state of permissions and model at a glance">
 
-Everything is in four tabs, with the state of permissions and model always visible. English and Italian.
+Everything is in five tabs, with the state of permissions and model always visible. English and Italian.
 
 ## Install
 
@@ -117,6 +123,10 @@ Vocely is young. Today:
 - Reading the mute state does not work with every call app yet. If Vocely shows you as muted while you are talking, tell me which app you were using.
 - Without headphones, the other people's voices come back into your microphone. The transcript and the playback filter it out, but while people talk over each other some of your words can be lost.
 - Apple Silicon only.
+
+## Feedback
+
+Settings, **Help** tab: write what went wrong or what you'd like, check the technical details it adds, then open it on GitHub or copy the text. Vocely never sends anything by itself. You can also [open an issue](https://github.com/giacolaiacomo/vocely/issues/new) directly.
 
 ## Thanks
 

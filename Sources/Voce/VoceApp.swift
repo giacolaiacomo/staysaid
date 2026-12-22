@@ -245,6 +245,7 @@ final class MenuDestro: NSObject {
         menu.addItem(voce("Apri Vocely".loc, #selector(apri)))
         menu.addItem(voce("Impostazioni…".loc, #selector(impostazioni), tasto: ","))
         if Aggiornamenti.disponibili { menu.addItem(voce("Cerca aggiornamenti…".loc, #selector(aggiorna))) }
+        menu.addItem(voce("Segnala un problema…".loc, #selector(segnala)))
         menu.addItem(.separator())
         menu.addItem(voce("Esci da Vocely".loc, #selector(esci), tasto: "q"))
         return menu
@@ -271,6 +272,7 @@ final class MenuDestro: NSObject {
 
     @objc private func apri() { finestra.mostra() }
     @objc private func impostazioni() { finestra.mostra(sezione: "impostazioni") }
+    @objc private func segnala() { finestra.mostra(sezione: "aiuto") }
     @objc private func aggiorna() { Aggiornamenti.controlla() }
     @objc private func esci() { NSApp.terminate(nil) }
 }
