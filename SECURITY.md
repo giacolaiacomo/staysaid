@@ -5,7 +5,7 @@ It is built so that none of that leaves your Mac.
 
 ## Network
 
-Vocely has no account, no telemetry and no crash reporting. It makes two kinds of request:
+Vocely has no account, no telemetry and no crash reporting. It makes three kinds of request:
 
 - **Model download**, on first launch: the two model files from Hugging Face
   (`handy-computer/cohere-transcribe-2.0-gguf` and `handy-computer/Nemotron-3-Diarization-gguf`).
@@ -13,6 +13,10 @@ Vocely has no account, no telemetry and no crash reporting. It makes two kinds o
 - **Update check** ([Sparkle](https://sparkle-project.org)): `appcast.xml` from the latest GitHub release,
   about once a day. No system profile is sent. An update is installed only if its EdDSA signature matches
   the public key built into Vocely.
+- **Reports**, only when you press Send in Settings, Help: your text, the email if you typed one, Vocely's and macOS's
+  version, the Mac model, the languages, and which permissions and models are present. You can read it all before sending.
+  It goes to `vocely.gianlucola.it` ([its code](servizio/segnala.js)), which files it in a private repository and keeps
+  no copy and no IP address.
 
 Transcription runs in a separate local process (`voce-motore`). Audio and text are never sent anywhere.
 

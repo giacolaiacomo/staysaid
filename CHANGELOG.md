@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.0
+- Help: write what went wrong or what you'd like and press Send. No GitHub account needed.
+- Dictionary: one compact list in alphabetical order with search, made for hundreds of words. Click a word to change it.
+
 ## 0.12.0
 - New Help tab in Settings: report a problem or suggest an idea. Vocely prepares the text with your version and Mac model, shows you all of it, and you decide where to send it.
 - The Dictionary section is new: one card per word with all the ways it gets misheard, how often you say it, and a box to try a sentence.

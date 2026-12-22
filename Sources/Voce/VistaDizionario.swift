@@ -1,12 +1,16 @@
 import SwiftUI
 import VoceCore
 
-/// Il dizionario: in alto si aggiunge una parola e si prova una frase, sotto una scheda per ogni parola giusta.
+/// Il dizionario: nella colonna si aggiunge una parola e si prova una frase, a destra l'elenco in ordine alfabetico.
+/// Una riga per parola, che resta leggibile anche quando sono cento; un clic la apre per cambiarla.
 struct VistaDizionario: View {
     let archivio: Archivio
+    /// Solo per le anteprime: il nome della parola da mostrare aperta.
+    var apriParola: String?
     @State private var parole: [ParolaDizionario] = []
     @State private var caricato = false
-    @State private var testi: [String] = []
+    @State private var ricerca = ""
+    @State private var aperta: UUID?
     @State private var sentito = ""
     @State private var scritto = ""
     @State private var frase = ""
@@ -14,52 +18,24 @@ struct VistaDizionario: View {
     private enum Campo { case sentito, scritto }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Dizionario").font(Caratteri.titolo(24, peso: 750)).tracking(-0.4)
-                Text("I nomi e le parole che Vocely sbaglia: da qui in poi le scrive come vuoi tu.")
-                    .font(.system(size: 13)).foregroundStyle(Color.grigio).padding(.top, 4)
-
-                HStack(alignment: .top, spacing: 14) { nuova; prova }
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 18)
-
-                HStack(alignment: .firstTextBaseline) {
-                    Text("Le tue parole").font(.system(size: 14, weight: .bold))
+        HStack(spacing: 0) {
+            colonna
+            VStack(spacing: 10) {
+                HStack {
+                    Text(parole.count == 1 ? "1 parola".loc : "%d parole".loc(parole.count))
+                        .font(.system(size: 13)).foregroundStyle(Color.grigio)
                     Spacer()
-                    if !parole.isEmpty {
-                        Text(verbatim: "\(parole.count)").font(.system(size: 12.5)).monospacedDigit().foregroundStyle(Color.grigio)
-                    }
+                    CampoRicerca(testo: $ricerca, invito: "Cerca una parola").frame(width: 244)
                 }
-                .padding(.horizontal, 4).padding(.top, 26).padding(.bottom, 10)
-
-                if caricato && parole.isEmpty {
-                    Vuoto(titolo: "Dizionario vuoto", simbolo: "character.book.closed",
-                          descrizione: "Aggiungi qui sopra la prima parola che la trascrizione sbaglia.")
-                        .scheda()
-                } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 14, alignment: .top)], alignment: .leading, spacing: 14) {
-                        ForEach($parole) { $parola in
-                            SchedaParola(parola: $parola, volte: parola.conta(in: testi)) { modo in
-                                parole.aggiungi(sentito: modo, scritto: parola.scritto)
-                            } elimina: {
-                                let id = parola.id
-                                parole.removeAll { $0.id == id }
-                            }
-                        }
-                    }
-                }
+                .padding(.horizontal, 24)
+                .padding(.top, 30)
+                elenco
             }
-            .padding(.horizontal, 28)
-            .padding(.top, 30)
-            .padding(.bottom, 28)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .scrollIndicators(.never)
         .task {
             parole = [ParolaDizionario](await archivio.dizionario())
-            testi = await archivio.dettature().compactMap(\.testo)
             caricato = true
+            if let apriParola { aperta = parole.first { $0.scritto == apriParola }?.id }
         }
         .task(id: parole) {
             guard caricato else { return }
@@ -69,47 +45,93 @@ struct VistaDizionario: View {
         .onDisappear { Task { await salva() } }
     }
 
-    private var nuova: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Nuova parola").font(.system(size: 14, weight: .bold))
-            HStack(spacing: 8) {
+    private var colonna: some View {
+        Colonna(titolo: "Dizionario") {
+            Text("I nomi e le parole che Vocely sbaglia: da qui in poi le scrive come vuoi tu.")
+                .font(.system(size: 12.5)).lineSpacing(2).foregroundStyle(Color.grigio)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 16)
+
+            TitolettoColonna(testo: "Nuova parola")
+            VStack(alignment: .leading, spacing: 8) {
                 CampoParola(invito: "Vocely scrive…", testo: $sentito)
                     .focused($campo, equals: .sentito)
                     .onSubmit { campo = .scritto }
-                Image(systemName: "arrow.right").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.vermiglio)
                 CampoParola(invito: "Deve scrivere…", testo: $scritto)
                     .focused($campo, equals: .scritto)
                     .onSubmit(aggiungi)
+                Button(action: aggiungi) {
+                    HStack(spacing: 6) { Image(systemName: "plus").font(.system(size: 11, weight: .bold)); Text("Aggiungi parola") }
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(PulsanteCapsula())
+                .disabled(!pronta).opacity(pronta ? 1 : 0.5)
             }
-            Button(action: aggiungi) {
-                HStack(spacing: 6) { Image(systemName: "plus").font(.system(size: 11, weight: .bold)); Text("Aggiungi parola") }
+            .padding(.horizontal, 16)
+
+            TitolettoColonna(testo: "Prova una frase")
+            VStack(alignment: .leading, spacing: 8) {
+                CampoParola(invito: "Scrivila con l'errore", testo: $frase)
+                let corretta = parole.dizionario.applica(a: frase)
+                Group {
+                    if frase.isEmpty {
+                        Text("Qui vedi come la scriverebbe Vocely.").foregroundStyle(Color.grigio)
+                    } else if corretta == frase {
+                        Text("Nessuna parola del dizionario: resta così.").foregroundStyle(Color.grigio)
+                    } else {
+                        Text(verbatim: corretta).fontWeight(.semibold).textSelection(.enabled)
+                    }
+                }
+                .font(.system(size: 12.5)).lineLimit(5).fixedSize(horizontal: false, vertical: true)
             }
-            .buttonStyle(PulsanteCapsula())
-            .disabled(!pronta).opacity(pronta ? 1 : 0.5)
+            .padding(.horizontal, 16)
+            Spacer(minLength: 0)
         }
-        .frame(maxHeight: .infinity, alignment: .top)
-        .scheda(margine: 16)
     }
 
-    private var prova: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Prova una frase").font(.system(size: 14, weight: .bold))
-            CampoParola(invito: "Scrivila con l'errore", testo: $frase)
-            let corretta = parole.dizionario.applica(a: frase)
-            Group {
-                if frase.isEmpty {
-                    Text("Qui vedi come la scriverebbe Vocely.").foregroundStyle(Color.grigio)
-                } else if corretta == frase {
-                    Text("Nessuna parola del dizionario: resta così.").foregroundStyle(Color.grigio)
+    @ViewBuilder private var elenco: some View {
+        let cerca = ricerca.trimmingCharacters(in: .whitespaces)
+        let visibili = parole.inOrdine(cercando: cerca)
+        if caricato && visibili.isEmpty {
+            VStack {
+                Spacer()
+                if parole.isEmpty {
+                    Vuoto(titolo: "Dizionario vuoto", simbolo: "character.book.closed",
+                          descrizione: "Aggiungi a sinistra la prima parola che la trascrizione sbaglia.")
                 } else {
-                    Text(verbatim: corretta).fontWeight(.semibold).textSelection(.enabled)
+                    Vuoto(titolo: "Nessun risultato", simbolo: "magnifyingglass", descrizione: "Nessuna parola contiene «%@».".loc(ricerca))
                 }
+                Spacer()
             }
-            .font(.system(size: 13.5)).lineLimit(3)
-            .padding(.leading, 10).padding(.top, 6)
+            .frame(maxWidth: .infinity)
+        } else {
+            ScrollViewReader { scorri in
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(visibili) { parola in
+                            RigaParola(parola: parola, aperta: aperta == parola.id, prima: parola.id == visibili.first?.id) {
+                                aperta = aperta == parola.id ? nil : parola.id
+                            } cambia: { nuova in
+                                if let n = parole.firstIndex(where: { $0.id == nuova.id }) { parole[n] = nuova }
+                            } aggiungi: { modo in
+                                parole.aggiungi(sentito: modo, scritto: parola.scritto)
+                            } elimina: {
+                                parole.removeAll { $0.id == parola.id }
+                            }
+                            .id(parola.id)
+                        }
+                    }
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white))
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .shadow(color: .black.opacity(0.06), radius: 10, y: 3)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 6)
+                    .padding(.bottom, 28)
+                }
+                .scrollIndicators(.never)
+                .onChange(of: aperta) { if let aperta { withAnimation { scorri.scrollTo(aperta) } } }
+            }
         }
-        .frame(maxHeight: .infinity, alignment: .top)
-        .scheda(margine: 16)
     }
 
     private var pronta: Bool {
@@ -118,6 +140,10 @@ struct VistaDizionario: View {
 
     private func aggiungi() {
         guard parole.aggiungi(sentito: sentito, scritto: scritto) else { return }
+        // La parola appena aggiunta si vede subito, dovunque cada nell'ordine alfabetico.
+        ricerca = ""
+        let forma = scritto.trimmingCharacters(in: .whitespacesAndNewlines)
+        aperta = parole.first { $0.scritto == forma }?.id
         sentito = ""; scritto = ""
         campo = .sentito
     }
@@ -128,10 +154,13 @@ struct VistaDizionario: View {
     }
 }
 
-/// Una parola giusta, quante volte e' uscita nelle dettature e i modi in cui viene sentita.
-private struct SchedaParola: View {
-    @Binding var parola: ParolaDizionario
-    let volte: Int
+/// Chiusa: la parola giusta e gli errori su una riga. Aperta: si cambiano nome ed errori.
+private struct RigaParola: View {
+    let parola: ParolaDizionario
+    let aperta: Bool
+    let prima: Bool
+    let tocca: () -> Void
+    let cambia: (ParolaDizionario) -> Void
     let aggiungi: (String) -> Void
     let elimina: () -> Void
     @State private var nome = ""
@@ -142,63 +171,103 @@ private struct SchedaParola: View {
     @FocusState private var nelModo: Bool
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !prima { Rectangle().fill(Color.inchiostro.opacity(0.07)).frame(height: 1).padding(.leading, 16) }
+            Button(action: tocca) {
+                HStack(spacing: 12) {
+                    Text(verbatim: parola.scritto).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                        .frame(width: 170, alignment: .leading)
+                    Text(verbatim: aperta ? "" : parola.sentiti.joined(separator: ", "))
+                        .font(.system(size: 13)).foregroundStyle(Color.grigio).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(Color.grigio.opacity(sopra || aperta ? 1 : 0.4))
+                        .rotationEffect(.degrees(aperta ? 90 : 0))
+                }
+                .padding(.horizontal, 16)
+                .frame(height: 38)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(parola.scritto): \(parola.sentiti.joined(separator: ", "))")
+            if aperta { modifica }
+        }
+        .background(aperta ? Color.carta.opacity(0.45) : sopra ? Color.carta.opacity(0.3) : .clear)
+        .onHover { sopra = $0 }
+        .onChange(of: parola.scritto, initial: true) { nome = parola.scritto }
+    }
+
+    private var modifica: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            HStack(spacing: 10) {
+                Text("Si scrive").font(.system(size: 12.5)).foregroundStyle(Color.grigio).frame(width: 78, alignment: .leading)
                 TextField("", text: $nome)
-                    .textFieldStyle(.plain)
-                    .font(Caratteri.titolo(18, peso: 700))
+                    .textFieldStyle(.plain).font(.system(size: 13.5, weight: .semibold))
+                    .padding(.horizontal, 10).frame(width: 240, height: 30)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white))
                     .focused($nelNome)
                     .onSubmit { nelNome = false }
                     .onChange(of: nelNome) { _, dentro in if !dentro { rinomina() } }
-                    .accessibilityLabel("Come si scrive")
-                Azione(simbolo: "trash", nome: "Elimina", azione: elimina).opacity(sopra ? 1 : 0.35)
+                    .accessibilityLabel("Si scrive")
+                Spacer(minLength: 0)
+                Azione(simbolo: "trash", nome: "Elimina", azione: elimina)
             }
-            Text(volte == 0 ? "Non ancora dettata".loc : volte == 1 ? "1 volta nelle dettature".loc : "%d volte nelle dettature".loc(volte))
-                .font(.system(size: 12)).foregroundStyle(Color.grigio).padding(.top, -6)
-
-            ACapo(spazio: 6) {
-                ForEach(parola.sentiti, id: \.self) { s in
-                    HStack(spacing: 5) {
-                        Text(verbatim: s).lineLimit(1)
-                        // L'ultimo modo non si toglie: senza, la parola non servirebbe. Per quello c'e' il cestino.
-                        if parola.sentiti.count > 1 {
-                            Button { parola.sentiti.removeAll { $0 == s } } label: {
-                                Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(Color.grigio)
-                                    .frame(width: 14, height: 14).contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Togli %@".loc(s))
-                        }
-                    }
-                    .capsulaParola(piena: true)
-                }
-                if aggiunge {
-                    TextField("sentita così".loc, text: $modo)
-                        .textFieldStyle(.plain).frame(width: 90)
-                        .focused($nelModo)
-                        .onSubmit(conferma)
-                        .onExitCommand { modo = ""; aggiunge = false }
-                        .onChange(of: nelModo) { _, dentro in if !dentro { conferma() } }
-                        .capsulaParola(piena: true)
-                } else {
-                    Button { aggiunge = true; nelModo = true } label: {
-                        HStack(spacing: 4) { Image(systemName: "plus").font(.system(size: 9, weight: .bold)); Text("Altro errore") }
-                            .foregroundStyle(Color.vermiglio)
-                            .capsulaParola(piena: false)
-                    }
-                    .buttonStyle(.plain)
-                }
+            HStack(alignment: .top, spacing: 10) {
+                Text("Al posto di").font(.system(size: 12.5)).foregroundStyle(Color.grigio).frame(width: 78, height: 26, alignment: .leading)
+                errori
             }
         }
-        .frame(maxHeight: .infinity, alignment: .top)
-        .scheda(margine: 16)
-        .onHover { sopra = $0 }
-        .onAppear { nome = parola.scritto }
+        .padding(.leading, 16).padding(.trailing, 12).padding(.top, 2).padding(.bottom, 14)
+        .onDisappear(perform: rinomina)
+    }
+
+    private var errori: some View {
+        ACapo(spazio: 6) {
+            ForEach(parola.sentiti, id: \.self) { s in
+                HStack(spacing: 5) {
+                    Text(verbatim: s).lineLimit(1)
+                    // L'ultimo errore non si toglie: senza, la parola non servirebbe. Per quello c'e' il cestino.
+                    if parola.sentiti.count > 1 {
+                        Button {
+                            var nuova = parola
+                            nuova.sentiti.removeAll { $0 == s }
+                            cambia(nuova)
+                        } label: {
+                            Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(Color.grigio)
+                                .frame(width: 14, height: 14).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Togli %@".loc(s))
+                    }
+                }
+                .capsulaParola(piena: true)
+            }
+            if aggiunge {
+                TextField("sentita così".loc, text: $modo)
+                    .textFieldStyle(.plain).frame(width: 100)
+                    .focused($nelModo)
+                    .onSubmit(conferma)
+                    .onExitCommand { modo = ""; aggiunge = false }
+                    .onChange(of: nelModo) { _, dentro in if !dentro { conferma() } }
+                    .capsulaParola(piena: true)
+            } else {
+                Button { aggiunge = true; nelModo = true } label: {
+                    HStack(spacing: 4) { Image(systemName: "plus").font(.system(size: 9, weight: .bold)); Text("Altro errore") }
+                        .foregroundStyle(Color.vermiglio)
+                        .capsulaParola(piena: false)
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 
     private func rinomina() {
         let pulito = nome.trimmingCharacters(in: .whitespacesAndNewlines)
-        if pulito.isEmpty { nome = parola.scritto } else if pulito != parola.scritto { parola.scritto = pulito }
+        guard !pulito.isEmpty else { nome = parola.scritto; return }
+        guard pulito != parola.scritto else { return }
+        var nuova = parola
+        nuova.scritto = pulito
+        cambia(nuova)
     }
 
     private func conferma() {
@@ -213,7 +282,7 @@ private extension View {
         font(.system(size: 12.5, weight: .medium))
             .padding(.horizontal, 10)
             .frame(height: 26)
-            .background(Capsule().fill(piena ? Color.carta : .clear))
+            .background(Capsule().fill(piena ? Color.white : .clear))
             .overlay(Capsule().strokeBorder(Color.vermiglio.opacity(piena ? 0 : 0.35)))
     }
 }
@@ -258,6 +327,6 @@ private struct CampoParola: View {
             .font(.system(size: 13.5))
             .padding(.horizontal, 10)
             .frame(height: 32)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.carta.opacity(0.7)))
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white))
     }
 }

@@ -16,7 +16,7 @@ enum Anteprime {
         seminaRiunioni(testi: cartella)
         let ambiente = Ambiente()
         await semina(ambiente)
-        for sezione in ["dettature", "riunioni", "dizionario", "impostazioni", "aiuto", "lettore"] {
+        for sezione in ["dettature", "riunioni", "dizionario", "parola", "impostazioni", "aiuto", "lettore"] {
             await scatta(FinestraVoce(ambiente: ambiente, apri: sezione), nome: "finestra-\(sezione)", in: cartella)
         }
         let preparazione = Preparazione(modelli: Ambiente.modelliRemoti)
@@ -93,8 +93,35 @@ enum Anteprime {
             try? await ambiente.archivio.salva(d)
         }
         try? await ambiente.archivio.salva(Dizionario(voci: [
-            ("vocili", "Vocely"), ("vocally", "Vocely"), ("sarah", "Sara"), ("cooper netis", "Kubernetes"), ("cuber netes", "Kubernetes"),
-            ("cohere ai", "Cohere"), ("bianki studio", "Bianchi Studio"), ("edging", "hedging"),
+            ("vocili", "Vocely"),
+            ("vocally", "Vocely"),
+            ("sarah", "Sara"),
+            ("cooper netis", "Kubernetes"),
+            ("cuber netes", "Kubernetes"),
+            ("coo burnettes", "Kubernetes"),
+            ("cohere ai", "Cohere"),
+            ("bianki studio", "Bianchi Studio"),
+            ("edging", "hedging"),
+            ("in co terms", "Incoterms"),
+            ("post gress", "Postgres"),
+            ("post grey", "Postgres"),
+            ("figma jam", "FigJam"),
+            ("okay are", "OKR"),
+            ("okay ours", "OKRs"),
+            ("type script", "TypeScript"),
+            ("grafana loci", "Grafana Loki"),
+            ("next js", "Next.js"),
+            ("not ion", "Notion"),
+            ("sir sha", "Saoirse"),
+            ("sersha", "Saoirse"),
+            ("tail scale", "Tailscale"),
+            ("arrr", "ARR"),
+            ("dee dupe", "dedupe"),
+            ("jason schema", "JSON Schema"),
+            ("ebita", "EBITDA"),
+            ("a bit da", "EBITDA"),
+            ("get hub", "GitHub"),
+            ("x code", "Xcode"),
         ].map { VoceDizionario(sentito: $0.0, scritto: $0.1) }))
         await ambiente.coordinatore.ricarica()
     }

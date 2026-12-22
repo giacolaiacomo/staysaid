@@ -36,9 +36,12 @@ import Testing
         #expect(coppie(parole.dizionario) == ["coere>Cohere"])
     }
 
-    @Test func contaSoloLeParoleIntere() {
-        let p = ParolaDizionario(scritto: "C++", sentiti: ["ci più più"])
-        #expect(p.conta(in: ["Il C++ e il C++.", "c++ no, C++20 no"]) == 2)
-        #expect(ParolaDizionario(scritto: "Sara", sentiti: []).conta(in: ["Sara, Sarah e Sara"]) == 2)
+    @Test func inOrdineAlfabeticoECercandoAncheNegliErrori() {
+        let parole = [ParolaDizionario(scritto: "Zoom", sentiti: ["zum"]), ParolaDizionario(scritto: "hedging", sentiti: ["edging"]),
+                      ParolaDizionario(scritto: "Élite", sentiti: ["elit"]), ParolaDizionario(scritto: "ACME", sentiti: ["acne"])]
+        #expect(parole.inOrdine().map(\.scritto) == ["ACME", "Élite", "hedging", "Zoom"])
+        #expect(parole.inOrdine(cercando: "ZUM").map(\.scritto) == ["Zoom"])
+        #expect(parole.inOrdine(cercando: "elite").map(\.scritto) == ["Élite"])
+        #expect(parole.inOrdine(cercando: "xyz").isEmpty)
     }
 }

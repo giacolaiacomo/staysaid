@@ -7,14 +7,6 @@ public struct ParolaDizionario: Identifiable, Equatable, Sendable {
     public var scritto: String
     public var sentiti: [String]
     public init(id: UUID = UUID(), scritto: String, sentiti: [String]) { self.id = id; self.scritto = scritto; self.sentiti = sentiti }
-
-    /// Quante volte la forma giusta compare, a parole intere e con le stesse maiuscole.
-    public func conta(in testi: [String]) -> Int {
-        guard !scritto.isEmpty,
-              let regex = try? NSRegularExpression(pattern: #"(?<![\p{L}\p{N}_])"# + NSRegularExpression.escapedPattern(for: scritto) + #"(?![\p{L}\p{N}_])"#)
-        else { return 0 }
-        return testi.reduce(0) { $0 + regex.numberOfMatches(in: $1, range: NSRange(location: 0, length: ($1 as NSString).length)) }
-    }
 }
 
 extension Array where Element == ParolaDizionario {
@@ -25,6 +17,12 @@ extension Array where Element == ParolaDizionario {
             if let n = firstIndex(where: { $0.scritto == voce.scritto }) { self[n].sentiti.append(voce.sentito) }
             else { append(ParolaDizionario(scritto: voce.scritto, sentiti: [voce.sentito])) }
         }
+    }
+
+    /// In ordine alfabetico, senza badare a maiuscole e accenti. Si cerca nella forma giusta e negli errori.
+    public func inOrdine(cercando testo: String = "") -> [ParolaDizionario] {
+        filter { p in testo.isEmpty || ([p.scritto] + p.sentiti).contains { $0.localizedStandardContains(testo) } }
+            .sorted { $0.scritto.localizedStandardCompare($1.scritto) == .orderedAscending }
     }
 
     public var dizionario: Dizionario {

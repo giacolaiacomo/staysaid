@@ -1,0 +1,15 @@
+{
+  // Pubblicazione: scripts/pubblica-servizio.command (APP, INSTALLAZIONE e CHIAVE sono segreti di Cloudflare).
+  "name": "vocely-segnala",
+  "main": "segnala.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "vocely.gianlucola.it", "custom_domain": true }],
+  // Solo gli errori scritti da segnala.js: niente richieste, che porterebbero l'indirizzo di chi manda.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  "ratelimits": [
+    { "name": "PER_INDIRIZZO", "namespace_id": "4101", "simple": { "limit": 4, "period": 60 } },
+    { "name": "IN_TUTTO", "namespace_id": "4102", "simple": { "limit": 30, "period": 60 } }
+  ]
+}

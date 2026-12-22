@@ -74,9 +74,9 @@ Both run on your Mac with [Cohere Transcribe 2](https://huggingface.co/handy-com
 
 ## Dictionary
 
-<img src="docs/dictionary.png" alt="The Dictionary section: add a word, try a sentence, and one card per word with the ways it gets misheard">
+<img src="docs/dictionary.png" alt="The Dictionary section: add a word, try a sentence, and a searchable list of words with the ways they get misheard">
 
-Names and jargon the model gets wrong, fixed for good. Each word keeps all the ways it gets misheard, and you can try a sentence before you trust it.
+Names and jargon the model gets wrong, fixed for good. One searchable list, each word with all the ways it gets misheard, and a box to try a sentence before you trust it.
 
 ## Settings
 
@@ -97,7 +97,7 @@ Requirements: macOS 15 or later, a Mac with Apple Silicon, about 3 GB of free di
 ## Privacy
 
 - Audio and text never leave your Mac. Transcription runs in a local process.
-- Two network requests in all: the one-time model download from Hugging Face, verified with a checksum, and a daily check for a new version on GitHub.
+- By itself Vocely makes two kinds of request: the one-time model download from Hugging Face, verified with a checksum, and a daily check for a new version on GitHub. A report from the Help tab leaves only when you press Send.
 - No account, no telemetry, no crash reporting.
 
 Details in [SECURITY.md](SECURITY.md).
@@ -126,7 +126,7 @@ Vocely is young. Today:
 
 ## Feedback
 
-Settings, **Help** tab: write what went wrong or what you'd like, check the technical details it adds, then open it on GitHub or copy the text. Vocely never sends anything by itself. You can also [open an issue](https://github.com/giacolaiacomo/vocely/issues/new) directly.
+Settings, **Help** tab: write what went wrong or what you'd like and press Send. No account needed. It goes with Vocely's version, your Mac model and the state of permissions, which you can read before sending; never your dictations or meetings. If you prefer GitHub, [open an issue](https://github.com/giacolaiacomo/vocely/issues/new).
 
 ## Thanks
 
