@@ -10,14 +10,14 @@ cd "$(dirname "$0")/.."
 
 PROFILO=voce-notary
 FIRMA="Developer ID Application" scripts/pacchetto.sh
-APP=prodotti/Staysaid.app
+APP=${PRODOTTI:-prodotti}/Staysaid.app
 VERSIONE="$(defaults read "$PWD/$APP/Contents/Info" CFBundleShortVersionString)"
-DMG="prodotti/Staysaid.dmg"
+DMG="${PRODOTTI:-prodotti}/Staysaid.dmg"
 
 # Le novita' di questa versione, da CHANGELOG.md: vanno nella finestra di aggiornamento e nel rilascio su GitHub.
-awk -v v="## $VERSIONE" '$0 == v { dentro = 1; next } /^## / { dentro = 0 } dentro && NF' CHANGELOG.md > prodotti/novita.md
-[ -s prodotti/novita.md ] || { echo "rilascio: manca la sezione «## $VERSIONE» in CHANGELOG.md" >&2; exit 1; }
-NOVITA="<ul>$(sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's|^- \(.*\)$|<li>\1</li>|' prodotti/novita.md)</ul>"
+awk -v v="## $VERSIONE" '$0 == v { dentro = 1; next } /^## / { dentro = 0 } dentro && NF' CHANGELOG.md > ${PRODOTTI:-prodotti}/novita.md
+[ -s ${PRODOTTI:-prodotti}/novita.md ] || { echo "rilascio: manca la sezione «## $VERSIONE» in CHANGELOG.md" >&2; exit 1; }
+NOVITA="<ul>$(sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's|^- \(.*\)$|<li>\1</li>|' ${PRODOTTI:-prodotti}/novita.md)</ul>"
 
 if ! xcrun notarytool history --keychain-profile "$PROFILO" >/dev/null 2>&1; then
     echo "rilascio: mancano le credenziali «${PROFILO}» per la notarizzazione (vedi in testa a questo script)." >&2
@@ -48,7 +48,7 @@ spctl -a -t open --context context:primary-signature -v "$DMG"
 REPO="https://github.com/giacolaiacomo/staysaid"
 FIRMA_EDDSA="$(.build/artifacts/sparkle/Sparkle/bin/sign_update --account vocely "$DMG")"
 [[ "$FIRMA_EDDSA" =~ sparkle:edSignature=\"[^\"]+\"\ length=\"[0-9]+\" ]] || { echo "rilascio: firma dell'aggiornamento inattesa" >&2; exit 1; }
-cat > prodotti/appcast.xml <<XML
+cat > ${PRODOTTI:-prodotti}/appcast.xml <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
@@ -66,5 +66,5 @@ cat > prodotti/appcast.xml <<XML
   </channel>
 </rss>
 XML
-xmllint --noout prodotti/appcast.xml
-echo "rilascio: $DMG e prodotti/appcast.xml pronti (versione $VERSIONE)"
+xmllint --noout ${PRODOTTI:-prodotti}/appcast.xml
+echo "rilascio: $DMG e ${PRODOTTI:-prodotti}/appcast.xml pronti (versione $VERSIONE)"

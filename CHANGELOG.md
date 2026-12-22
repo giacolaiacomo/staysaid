@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.20.0
+- Voices to confirm, all in one place. When Staysaid recognises a voice you have already named, Meetings shows "To confirm" with the number waiting: each one comes with a line that person said, and you answer yes or no without opening the meeting.
+- A play button on each line lets you hear that voice before you decide.
+- "Yes, in all" confirms the same person across every meeting with one click.
+
 ## 0.19.0
 - Staysaid can recognise a voice it has already heard. Turn on "Recognise voices across meetings" in Settings, Meetings: once you give someone a name, the next meetings suggest it ("Person 1 sounds like Sara") and you confirm with a click. It never writes a name by itself.
 - The feature is off until you turn it on, and downloads a small voice model (about 8 MB) the first time. Voice prints stay on your Mac.

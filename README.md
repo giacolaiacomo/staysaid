@@ -70,7 +70,7 @@ Both run on your Mac with [Cohere Transcribe 2](https://huggingface.co/handy-com
 - **Two tracks.** Your microphone and the other people's audio are recorded separately, so your voice is always "You".
 - **Muted means muted.** While you are muted in the call, your microphone is not recorded.
 - **Who said what.** The other speakers are told apart automatically. Give them a name once and it applies to the whole transcript.
-- **Recognises a voice it has heard.** Optional, off by default: once you name someone, Staysaid suggests that name when the same voice shows up in another meeting. It only suggests; you confirm. Voice prints stay on your Mac and you can delete them.
+- **Recognises a voice it has heard.** Optional, off by default: once you name someone, Staysaid suggests that name when the same voice shows up in another meeting. It only suggests; you confirm, from one list with a line of that voice you can play. Voice prints stay on your Mac and you can delete them.
 - **Quote with proof.** Copy any line as a quote with who said it, the minute and the meeting, and save the audio of just that line to send along.
 - **Fix it in place.** Hover a line and click the pencil to rewrite the text or change who said it. A new transcription never overwrites your fixes.
 - **Read and listen.** The waveform shows who talks when. Click any line to listen from there; the current word is highlighted. 1×, 1.5× and 2×.
