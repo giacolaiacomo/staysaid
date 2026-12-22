@@ -44,7 +44,7 @@ struct SchedaAiuto: View {
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.carta))
                 .overlay(alignment: .topLeading) {
                     if parole.isEmpty {
-                        Text((tipo == .problema ? "Cosa stavi facendo e cosa è successo?" : "Cosa vorresti che Vocely facesse?").loc)
+                        Text((tipo == .problema ? "Cosa stavi facendo e cosa è successo?" : "Cosa vorresti che Staysaid facesse?").loc)
                             .font(.system(size: 14)).foregroundStyle(Color.grigio.opacity(0.8))
                             .padding(.horizontal, 12).padding(.vertical, 9)
                             .allowsHitTesting(false)
@@ -68,7 +68,7 @@ struct SchedaAiuto: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("Insieme al testo partono la versione di Vocely, il modello di Mac e i permessi attivi. Niente dettature, niente riunioni.")
+                Text("Insieme al testo partono la versione di Staysaid, il modello di Mac e i permessi attivi. Niente dettature, niente riunioni.")
                     .fixedSize(horizontal: false, vertical: true)
                 Button((mostraDati ? "Nascondi" : "Vedi cosa parte").loc) { mostraDati.toggle() }
                     .buttonStyle(.plain).fontWeight(.semibold).foregroundStyle(Color.vermiglio)
@@ -105,7 +105,7 @@ struct SchedaAiuto: View {
         func c(_ si: Bool) -> String { si ? "yes" : "no" }
         func presente(_ url: URL) -> String { c(FileManager.default.fileExists(atPath: url.path)) }
         return [
-            "Vocely: \(info?["CFBundleShortVersionString"] as? String ?? "dev")",
+            "Staysaid: \(info?["CFBundleShortVersionString"] as? String ?? "dev")",
             "macOS: \(v.majorVersion).\(v.minorVersion).\(v.patchVersion)",
             "Mac: \(sistema("hw.model")), \(sistema("machdep.cpu.brand_string")), \(ProcessInfo.processInfo.physicalMemory / 1_073_741_824) GB",
             "Language: app \(Bundle.main.preferredLocalizations.first ?? "?"), dictation \(Scelte.codiceLingua)",

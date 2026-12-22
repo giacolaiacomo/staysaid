@@ -1,6 +1,6 @@
 import Foundation
 
-/// Dove Vocely tiene i suoi dati. `VOCELY_DATI` li porta altrove: serve alle anteprime e alle prove.
+/// Dove Staysaid tiene i suoi dati. `VOCELY_DATI` li porta altrove: serve alle anteprime e alle prove.
 public enum CartellaDati {
     public static let url = ProcessInfo.processInfo.environment["VOCELY_DATI"].map { URL(fileURLWithPath: $0, isDirectory: true) }
         ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -8,8 +8,8 @@ public enum CartellaDati {
     public static var riunioni: URL { url.appendingPathComponent("riunioni", isDirectory: true) }
 }
 
-/// Le riunioni lette dal disco senza toccare niente: per i programmi che girano accanto a Vocely.
-/// `ArchivioRiunioni` invece ripara e riscrive, e aperto mentre Vocely registra rovinerebbe la riunione in corso.
+/// Le riunioni lette dal disco senza toccare niente: per i programmi che girano accanto a Staysaid.
+/// `ArchivioRiunioni` invece ripara e riscrive, e aperto mentre Staysaid registra rovinerebbe la riunione in corso.
 public enum RiunioniInLettura {
     public static func tutte(in cartella: URL) -> [Riunione] {
         let fm = FileManager.default
@@ -22,7 +22,7 @@ public enum RiunioniInLettura {
     }
 }
 
-/// Il server MCP di Vocely: fa leggere e cercare le riunioni a un assistente (Claude, ChatGPT, Cursor…) sullo stesso Mac.
+/// Il server MCP di Staysaid: fa leggere e cercare le riunioni a un assistente (Claude, ChatGPT, Cursor…) sullo stesso Mac.
 /// Parla JSON-RPC, una riga per messaggio. Legge soltanto, e solo le riunioni gia' trascritte.
 public struct ServerAssistenti: Sendable {
     let cartella: URL
@@ -46,7 +46,7 @@ public struct ServerAssistenti: Sendable {
                 "protocolVersion": parametri["protocolVersion"] as? String ?? "2025-06-18",
                 "capabilities": ["tools": [String: Any]()],
                 "serverInfo": ["name": "vocely", "version": versione],
-                "instructions": "Meeting transcripts recorded by Vocely on this Mac, read-only. Each line has a timestamp and a speaker. Quote the timestamp when you cite something.",
+                "instructions": "Meeting transcripts recorded by Staysaid on this Mac, read-only. Each line has a timestamp and a speaker. Quote the timestamp when you cite something.",
             ] as [String: Any]
         case "ping":
             risposta["result"] = [String: Any]()
@@ -71,7 +71,7 @@ public struct ServerAssistenti: Sendable {
     // MARK: strumenti
 
     private static var strumenti: [[String: Any]] { [
-        strumento("list_meetings", "List the meetings transcribed by Vocely, newest first: code, date, title, duration and people.", [
+        strumento("list_meetings", "List the meetings transcribed by Staysaid, newest first: code, date, title, duration and people.", [
             "query": ["type": "string", "description": "Only meetings whose title or people contain this text."],
             "since": ["type": "string", "description": "Only meetings on or after this day, YYYY-MM-DD."],
             "limit": ["type": "integer", "description": "How many, 30 by default."],

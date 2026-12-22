@@ -115,7 +115,7 @@ private struct VistaIndicatore: View {
         switch modello.modo {
         case .registra(let inizio):
             HStack(spacing: 10) {
-                LogoVoce().fill(Color.vermiglio).frame(width: 17, height: 10)
+                LogoVoce().fill(Color.vermiglio).frame(width: 11, height: 15)
                 BarreLivello(livello: modello.livello)
                 Text(inizio, style: .timer).monospacedDigit()
             }

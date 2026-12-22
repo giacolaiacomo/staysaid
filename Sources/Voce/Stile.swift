@@ -81,8 +81,8 @@ struct Tasto: View {
     }
 }
 
-/// Le tre righe del marchio: prima onde di voce larghe quanto la finestra, poi la V.
-/// `forma` 0 = onde, 1 = V. `traccia` 0…1 disegna le righe da sinistra. Il centro e la larghezza della V si animano.
+/// Le tre righe del marchio: prima onde di voce larghe quanto la finestra, poi la S.
+/// `forma` 0 = onde, 1 = S. `traccia` 0…1 disegna le righe da sinistra. Il centro e la misura della S si animano.
 struct SegnoVivo: Shape {
     var forma: CGFloat
     var traccia: CGFloat
@@ -103,21 +103,20 @@ struct SegnoVivo: Shape {
         }
     }
 
-    // Le stesse misure di `SegnoVoce`.
-    private static let apertura: CGFloat = 33 * .pi / 180
-    private static let cima: CGFloat = -82
-    private static let spessore: CGFloat = 17
-    private static let larghezzaSegno: CGFloat = 267
     private static let punti = 72
+    private static let righe: [[CGPoint]] = SegnoVoce.righe(punti: punti)
+    /// La S è più alta che larga: `larghezza` resta la misura di riferimento della vecchia V, l'altezza ne è una parte.
+    private static let altezzaSuLarghezza: CGFloat = 0.62
 
     func path(in rect: CGRect) -> Path {
-        let scala = larghezza / Self.larghezzaSegno
-        // Il segno va da -82 a +67,5: il suo centro verticale sta a -7,25.
-        let origine = CGPoint(x: centro.x, y: centro.y + 7.25 * scala)
+        let riquadro = SegnoVoce.riquadro
+        let scala = larghezza * Self.altezzaSuLarghezza / riquadro.height
+        let origine = CGPoint(x: centro.x - riquadro.midX * scala, y: centro.y - riquadro.midY * scala)
         let f = forma * forma * (3 - 2 * forma)
         var disegno = Path()
+        guard traccia > 0 else { return disegno }
         for riga in 0..<3 {
-            let v = Self.rigaV(riga)
+            let v = Self.righe[riga]
             var linea = Path()
             let ultimi = max(2, Int((CGFloat(Self.punti) * traccia).rounded()))
             for n in 0..<min(ultimi, Self.punti) {
@@ -127,14 +126,10 @@ struct SegnoVivo: Shape {
                 let p = CGPoint(x: onda.x + (segno.x - onda.x) * f, y: onda.y + (segno.y - onda.y) * f)
                 if n == 0 { linea.move(to: p) } else { linea.addLine(to: p) }
             }
-            let largo = 5 * max(ampiezza, 0.44) + (Self.spessore * scala - 5 * max(ampiezza, 0.44)) * f
+            let largo = 5 * max(ampiezza, 0.44) + (SegnoVoce.spessore * scala - 5 * max(ampiezza, 0.44)) * f
             disegno.addPath(linea.strokedPath(StrokeStyle(lineWidth: largo, lineCap: f > 0.5 ? .butt : .round, lineJoin: .round)))
         }
-        guard traccia > 0 else { return Path() }
-        // Le cime si tagliano in orizzontale, come nel marchio; finche' sono onde il taglio sta fuori dalla finestra.
-        let taglio = rect.minY - 40 + (origine.y + Self.cima * scala - rect.minY + 40) * f
-        let sotto = Path(CGRect(x: rect.minX - 80, y: taglio, width: rect.width + 160, height: rect.height + 400))
-        return Path(disegno.cgPath.intersection(sotto.cgPath, using: .winding))
+        return disegno
     }
 
     private func puntoOnda(riga: Int, u: CGFloat, in rect: CGRect) -> CGPoint {
@@ -145,31 +140,6 @@ struct SegnoVivo: Shape {
             + 24 * ampiezza * involucro * sin(u * 17 + CGFloat(battito) * 3.4 + CGFloat(riga) * 1.3)
             + 9 * ampiezza * involucro * sin(u * 41 - CGFloat(battito) * 5.1 + CGFloat(riga) * 0.7)
         return CGPoint(x: x, y: y)
-    }
-
-    /// I punti di una riga della V, a passo costante, da in alto a sinistra a in alto a destra.
-    private static func rigaV(_ riga: Int) -> [CGPoint] { righe[riga] }
-
-    private static let righe: [[CGPoint]] = (0..<3).map { riga in
-        let r = 15 + CGFloat(riga) * 22
-        let a = apertura
-        // Il braccio sale oltre la cima: il taglio orizzontale lo pareggia.
-        let braccio = (-cima + r * sin(a)) / cos(a) + 26
-        let arco = r * (.pi - 2 * a)
-        let totale = braccio * 2 + arco
-        return (0..<punti).map { n in
-            let s = totale * CGFloat(n) / CGFloat(punti - 1)
-            if s < braccio {
-                let d = braccio - s
-                return CGPoint(x: -r * cos(a) - d * sin(a), y: r * sin(a) - d * cos(a))
-            }
-            if s < braccio + arco {
-                let angolo = (.pi - a) - (s - braccio) / r
-                return CGPoint(x: r * cos(angolo), y: r * sin(angolo))
-            }
-            let d = s - braccio - arco
-            return CGPoint(x: r * cos(a) + d * sin(a), y: r * sin(a) - d * cos(a))
-        }
     }
 }
 

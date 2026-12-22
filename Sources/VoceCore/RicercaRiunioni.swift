@@ -69,7 +69,7 @@ public actor RicercaRiunioni {
 
 extension TestoRiunione {
     /// Il testo da incollare in un assistente (ChatGPT, Claude…): la richiesta di riassunto e sotto le battute.
-    /// Vocely non manda niente: lo copia e basta.
+    /// Staysaid non manda niente: lo copia e basta.
     public func perAssistente(titolo: String, richiesta: String) -> String {
         let battute = righe.compactMap { riga -> String? in
             guard let chi = riga.chi else { return nil }

@@ -1,16 +1,17 @@
 <div align="center">
 
-<img src="docs/icon.png" width="128" height="128" alt="Vocely icon">
+<img src="docs/icon.png" width="128" height="128" alt="Staysaid icon">
 
-# Vocely
+# Staysaid
 
 **Talk instead of typing. Keep every meeting, word for word.**<br>
 Dictation anywhere on your Mac and meeting transcripts with who said what, all on your Mac.
 
-<a href="https://github.com/giacolaiacomo/vocely/releases/latest/download/Vocely.dmg"><img src="docs/download.svg" width="280" height="60" alt="Download for macOS"></a>
+<a href="https://github.com/giacolaiacomo/vocely/releases/latest/download/Staysaid.dmg"><img src="docs/download.svg" width="280" height="60" alt="Download for macOS"></a>
 
+<sub>Staysaid was called Vocely until version 0.17. Same app, same data.</sub><br>
 <sub>macOS 15+ · Apple Silicon · signed &amp; notarized · updates itself · free</sub><br>
-<sub>or with Homebrew: <code>brew install --cask giacolaiacomo/tap/vocely</code></sub>
+<sub>or with Homebrew: <code>brew install --cask giacolaiacomo/tap/staysaid</code></sub>
 
 <br>
 
@@ -26,20 +27,20 @@ Dictation anywhere on your Mac and meeting transcripts with who said what, all o
 <br>
 
 <p align="center">
-  <img src="docs/hero.png" alt="A meeting open in Vocely: the transcript with speakers, the waveform coloured by who is talking, the word being played highlighted">
+  <img src="docs/hero.png" alt="A meeting open in Staysaid: the transcript with speakers, the waveform coloured by who is talking, the word being played highlighted">
 </p>
 <p align="center"><sub>Images use made-up demo data.</sub></p>
 
-Vocely lives in the menu bar and does two things.
+Staysaid lives in the menu bar and does two things.
 
 **Dictation.** Tap a key, talk, tap again: the text lands where your cursor is, in any app, without the "ehm".
 
-**Meetings.** When a call starts, Vocely asks whether to record it. Afterwards you get the transcript with one line per speaker, and you can listen back with the text following the audio word by word.
+**Meetings.** When a call starts, Staysaid asks whether to record it. Afterwards you get the transcript with one line per speaker, and you can listen back with the text following the audio word by word.
 
 Both run on your Mac with [Cohere Transcribe 2](https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf). There is no account and no subscription, and nothing you say is uploaded.
 
 <p align="center">
-  <img src="docs/opening.gif" width="720" alt="Vocely's opening animation: three voice lines become the V mark">
+  <img src="docs/opening.gif" width="720" alt="Staysaid's opening animation: three voice lines become the V mark">
 </p>
 
 ## Dictation
@@ -56,16 +57,16 @@ Both run on your Mac with [Cohere Transcribe 2](https://huggingface.co/handy-com
 
 - The key is the right Command by default. You can pick right Option, right Control or Fn.
 - Clean style removes filler words; word-for-word keeps everything.
-- Pick the language you dictate in, or let Vocely detect it.
+- Pick the language you dictate in, or let Staysaid detect it.
 - A **dictionary** fixes the names and words the model gets wrong, every time.
-- For the apps you choose, Vocely presses Return after typing: handy in chats and terminals.
+- For the apps you choose, Staysaid presses Return after typing: handy in chats and terminals.
 - Follows the system microphone, or one you pick. Plug in AirPods mid-sentence and it carries on.
 
 ## Meetings
 
 <img src="docs/meetings.png" alt="The Meetings section: filters, today's calendar, people, and the list of meetings with their waveforms">
 
-- **Asks, never assumes.** Vocely notices when an app starts a call (Meet in the browser, Zoom, Teams, WhatsApp, FaceTime…) and asks whether to record.
+- **Asks, never assumes.** Staysaid notices when an app starts a call (Meet in the browser, Zoom, Teams, WhatsApp, FaceTime…) and asks whether to record.
 - **Two tracks.** Your microphone and the other people's audio are recorded separately, so your voice is always "You".
 - **Muted means muted.** While you are muted in the call, your microphone is not recorded.
 - **Who said what.** The other speakers are told apart automatically. Give them a name once and it applies to the whole transcript.
@@ -73,10 +74,10 @@ Both run on your Mac with [Cohere Transcribe 2](https://huggingface.co/handy-com
 - **Fix it in place.** Hover a line and click the pencil to rewrite the text or change who said it. A new transcription never overwrites your fixes.
 - **Read and listen.** The waveform shows who talks when. Click any line to listen from there; the current word is highlighted. 1×, 1.5× and 2×.
 - **Search everything.** Type a word and see who said it and when, across all your meetings. Click to listen from there.
-- **Summaries, your way.** "Copy for ChatGPT or Claude" puts the transcript and a summary request on the clipboard. Vocely sends nothing.
+- **Summaries, your way.** "Copy for ChatGPT or Claude" puts the transcript and a summary request on the clipboard. Staysaid sends nothing.
 - **Ask your assistant.** A built-in MCP server lets Claude, Cursor and others search and read your meetings: "what did we decide with Sara?". Read-only, set up from Settings, Advanced.
 - **Import audio.** Drop a recording made elsewhere and it is transcribed the same way.
-- **Plain files.** Every transcript is a Markdown file in `~/Vocely`, ready for your notes or your own tools.
+- **Plain files.** Every transcript is a Markdown file in `~/Staysaid`, ready for your notes or your own tools.
 
 ## Dictionary
 
@@ -92,18 +93,18 @@ Everything is in five tabs, with the state of permissions and model always visib
 
 ## Install
 
-1. Download **[Vocely.dmg](https://github.com/giacolaiacomo/vocely/releases/latest/download/Vocely.dmg)** and drag Vocely to Applications.
+1. Download **[Staysaid.dmg](https://github.com/giacolaiacomo/vocely/releases/latest/download/Staysaid.dmg)** and drag Staysaid to Applications.
 2. Open it. The first launch walks you through the permissions and downloads the models (about 2.5 GB, once).
 3. Tap the right Command key and talk.
 
-Vocely checks for new versions by itself and asks before installing one. You can also check from Settings or from the menu bar icon.
+Staysaid checks for new versions by itself and asks before installing one. You can also check from Settings or from the menu bar icon.
 
 Requirements: macOS 15 or later, a Mac with Apple Silicon, about 3 GB of free disk space.
 
 ## Privacy
 
 - Audio and text never leave your Mac. Transcription runs in a local process.
-- By itself Vocely makes two kinds of request: the one-time model download from Hugging Face, verified with a checksum, and a daily check for a new version on GitHub. A report from the Help tab leaves only when you press Send.
+- By itself Staysaid makes two kinds of request: the one-time model download from Hugging Face, verified with a checksum, and a daily check for a new version on GitHub. A report from the Help tab leaves only when you press Send.
 - No account, no telemetry, no crash reporting.
 
 Details in [SECURITY.md](SECURITY.md).
@@ -117,22 +118,22 @@ git clone https://github.com/giacolaiacomo/vocely.git
 cd vocely
 scripts/prepara-motore.sh   # fetches and builds transcribe.cpp at the pinned commit
 scripts/verifica.sh         # builds and runs the tests
-scripts/pacchetto.sh        # makes prodotti/Vocely.app
+scripts/pacchetto.sh        # makes prodotti/Staysaid.app
 ```
 
 The code and its comments are written in Italian.
 
 ## Known limits
 
-Vocely is young. Today:
+Staysaid is young. Today:
 
-- Reading the mute state does not work with every call app yet. If Vocely shows you as muted while you are talking, tell me which app you were using.
+- Reading the mute state does not work with every call app yet. If Staysaid shows you as muted while you are talking, tell me which app you were using.
 - Without headphones, the other people's voices come back into your microphone. The transcript and the playback filter it out, but while people talk over each other some of your words can be lost.
 - Apple Silicon only.
 
 ## Feedback
 
-Settings, **Help** tab: write what went wrong or what you'd like and press Send. No account needed. It goes with Vocely's version, your Mac model and the state of permissions, which you can read before sending; never your dictations or meetings. If you prefer GitHub, [open an issue](https://github.com/giacolaiacomo/vocely/issues/new).
+Settings, **Help** tab: write what went wrong or what you'd like and press Send. No account needed. It goes with Staysaid's version, your Mac model and the state of permissions, which you can read before sending; never your dictations or meetings. If you prefer GitHub, [open an issue](https://github.com/giacolaiacomo/vocely/issues/new).
 
 ## Thanks
 

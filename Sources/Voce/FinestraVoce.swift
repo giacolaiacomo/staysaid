@@ -107,7 +107,7 @@ struct FinestraVoce: View {
     /// Binario scuro a sinistra: il segno, le sezioni come icone, in fondo le impostazioni.
     private var binario: some View {
         VStack(spacing: 8) {
-            LogoVoce().fill(Color.brace).frame(width: 30, height: 18).padding(.bottom, 14)
+            LogoVoce().fill(Color.brace).frame(width: 20, height: 27).padding(.bottom, 14)
             ForEach(Array([Sezione.dettature, .riunioni, .dizionario].enumerated()), id: \.offset) { n, s in voce(s, numero: n + 1) }
             Spacer()
             voce(.impostazioni, numero: nil)
@@ -793,7 +793,7 @@ private struct Impostazioni: View {
                 RigaColonna(nome: "Modello".loc, valore: (modelloPresente ? "Installato" : "Manca").loc, pallino: modelloPresente) { scheda = .avanzate }
                 Spacer()
                 HStack(spacing: 6) {
-                    Text(verbatim: "Vocely \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
+                    Text(verbatim: "Staysaid \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
                         .foregroundStyle(Color.grigio)
                     if Aggiornamenti.disponibili {
                         Spacer(minLength: 4)
@@ -831,7 +831,7 @@ private struct Impostazioni: View {
                             .labelsHidden().fixedSize()
                             .onChange(of: linguaDettatura) { Scelte.codiceLingua = linguaDettatura; applica() }
                         }
-                        Nota(testo: "Con «Automatica» Vocely riconosce la lingua da sola. Sulle frasi molto corte può sbagliare: se detti sempre nella stessa lingua, sceglila.")
+                        Nota(testo: "Con «Automatica» Staysaid riconosce la lingua da sola. Sulle frasi molto corte può sbagliare: se detti sempre nella stessa lingua, sceglila.")
                         Divider().opacity(0.5)
                         Riga(nome: "Stile") {
                             Picker("Stile", selection: $stile) {
@@ -889,7 +889,7 @@ private struct Impostazioni: View {
                     }
 
                     Gruppo(titolo: "Invio dopo la dettatura") {
-                        Nota(testo: "In questi programmi Vocely incolla il testo e preme Invio, se il cursore è rimasto dov'era quando hai iniziato. Per incollare senza Invio, finisci la dettatura con due tocchi veloci del tasto.")
+                        Nota(testo: "In questi programmi Staysaid incolla il testo e preme Invio, se il cursore è rimasto dov'era quando hai iniziato. Per incollare senza Invio, finisci la dettatura con due tocchi veloci del tasto.")
                         ForEach(programmiInvio, id: \.self) { programma in
                             Divider().opacity(0.5)
                             Riga(nome: ProgrammiInvio.nome(programma)) {
@@ -971,7 +971,7 @@ private struct Impostazioni: View {
                     Gruppo(titolo: "Avvio") {
                         // Chiusura e non `set: cambiaLogin`: il riferimento al metodo manda in crash il compilatore (Swift 6.2.4).
                         Toggle(isOn: Binding(get: { login == .enabled }, set: { attivo in cambiaLogin(attivo) })) {
-                            Text("Apri Vocely all'accesso").frame(maxWidth: .infinity, alignment: .leading)
+                            Text("Apri Staysaid all'accesso").frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .toggleStyle(.switch)
                         .tint(.vermiglio)
@@ -985,8 +985,8 @@ private struct Impostazioni: View {
                     }
 
                     Gruppo(titolo: "Lingua") {
-                        Riga(nome: "Lingua di Vocely") {
-                            Picker("Lingua di Vocely", selection: Binding(get: { lingua }, set: { nuova in
+                        Riga(nome: "Lingua di Staysaid") {
+                            Picker("Lingua di Staysaid", selection: Binding(get: { lingua }, set: { nuova in
                                 if nuova != lingua { linguaNuova = nuova }
                             })) {
                                 ForEach(LinguaApp.allCases) { Text($0.nome).tag($0) }
@@ -994,7 +994,7 @@ private struct Impostazioni: View {
                             .labelsHidden()
                             .fixedSize()
                         }
-                        Nota(testo: "Per cambiare lingua Vocely si chiude e si riapre.")
+                        Nota(testo: "Per cambiare lingua Staysaid si chiude e si riapre.")
                     }
 
                 case .avanzate:
@@ -1003,7 +1003,7 @@ private struct Impostazioni: View {
                             Stato(attivo: modelloPresente, testo: modelloPresente ? "Presente" : "Mancante")
                         }
                         if !modelloPresente {
-                            Nota(testo: "Chiudi e riapri Vocely: lo scarica al primo avvio.")
+                            Nota(testo: "Chiudi e riapri Staysaid: lo scarica al primo avvio.")
                         }
                         Divider().opacity(0.5)
                         Riga(nome: "Nemotron 3 Diarization · parlanti") {
@@ -1011,19 +1011,19 @@ private struct Impostazioni: View {
                         }
                         if !parlantiPresente {
                             // Il motore delle riunioni lo cerca solo all'avvio.
-                            Nota(testo: "Senza questo modello le riunioni non distinguono le persone. Chiudi e riapri Vocely: lo scarica al primo avvio.")
+                            Nota(testo: "Senza questo modello le riunioni non distinguono le persone. Chiudi e riapri Staysaid: lo scarica al primo avvio.")
                         }
                     }
 
                     Gruppo(titolo: "Assistenti AI") {
                         Riga(nome: "Claude Code") {
-                            Button((copiatoPer == "code" ? "Copiato" : "Copia il comando").loc) { copia("claude mcp add vocely -- \"\(Self.serverAssistenti)\"", per: "code") }
+                            Button((copiatoPer == "code" ? "Copiato" : "Copia il comando").loc) { copia("claude mcp add staysaid -- \"\(Self.serverAssistenti)\"", per: "code") }
                         }
                         Nota(testo: "Incollalo nel Terminale: da quel momento Claude Code può cercare e leggere le tue riunioni.")
                         Divider().opacity(0.5)
                         Riga(nome: "Claude, Cursor e gli altri") {
                             Button((copiatoPer == "json" ? "Copiata" : "Copia la configurazione").loc) {
-                                copia("{\n  \"mcpServers\": {\n    \"vocely\": { \"command\": \"\(Self.serverAssistenti)\" }\n  }\n}", per: "json")
+                                copia("{\n  \"mcpServers\": {\n    \"staysaid\": { \"command\": \"\(Self.serverAssistenti)\" }\n  }\n}", per: "json")
                             }
                         }
                         Nota(testo: "Va nel file di configurazione MCP dell'assistente. L'assistente legge solo le riunioni già trascritte, sul tuo Mac, e solo quando glielo chiedi: quello che legge lo manda poi al suo servizio, come ogni testo che gli dai.")
@@ -1038,7 +1038,7 @@ private struct Impostazioni: View {
                         Riga(nome: "Ricomincia da zero") {
                             Button("Azzera i permessi…") { chiedeAzzera = true }
                         }
-                        Nota(testo: "Toglie a Vocely tutti i permessi di macOS e la riapre dal primo passo, come su un Mac nuovo. Dettature, riunioni e modelli restano.")
+                        Nota(testo: "Toglie a Staysaid tutti i permessi di macOS e la riapre dal primo passo, come su un Mac nuovo. Dettature, riunioni e modelli restano.")
                     }
 
                     Text("Cohere Transcribe 2.0 (Apache 2.0), Nemotron 3 Diarization di NVIDIA (OpenMDW 1.1), transcribe.cpp (MIT).")
@@ -1060,14 +1060,14 @@ private struct Impostazioni: View {
         .sfumaBordi()
         }
         .onChange(of: aiuto, initial: true) { if aiuto { scheda = .aiuto; aiuto = false } else if avanzateSubito, scheda == .dettatura { scheda = .avanzate } }
-        .confirmationDialog("Vocely si riavvia per cambiare lingua.", isPresented: Binding(get: { linguaNuova != nil }, set: { if !$0 { linguaNuova = nil } }), titleVisibility: .visible) {
+        .confirmationDialog("Staysaid si riavvia per cambiare lingua.", isPresented: Binding(get: { linguaNuova != nil }, set: { if !$0 { linguaNuova = nil } }), titleVisibility: .visible) {
             Button("Riavvia") {
                 linguaNuova?.salva()
                 Ambiente.riavvia()
             }
             Button("Annulla", role: .cancel) {}
         }
-        .confirmationDialog("Tolgo a Vocely tutti i permessi e ricomincio dal primo passo?", isPresented: $chiedeAzzera, titleVisibility: .visible) {
+        .confirmationDialog("Tolgo a Staysaid tutti i permessi e ricomincio dal primo passo?", isPresented: $chiedeAzzera, titleVisibility: .visible) {
             Button("Azzera e riavvia", role: .destructive) {
                 Ambiente.azzeraPermessi()
                 preparazione.ricomincia()

@@ -17,7 +17,7 @@ struct VistaRiunioni: View {
             ColonneRiunioni(riunioni: riunioni, trascrizione: trascrizione, apriPrima: apriPrima, cercaSubito: cerca, correggiSubito: correggi)
         } else {
             Vuoto(titolo: "Riunioni non disponibili", simbolo: "person.2",
-                  descrizione: "Vocely non riesce a usare la cartella delle riunioni in Application Support.")
+                  descrizione: "Staysaid non riesce a usare la cartella delle riunioni in Application Support.")
         }
     }
 }
@@ -255,7 +255,7 @@ private struct ColonneRiunioni: View {
             .padding(.horizontal, 24)
             if riunioni.riunioni.isEmpty {
                 Vuoto(titolo: "Nessuna riunione", simbolo: "person.2",
-                      descrizione: "Quando inizia una chiamata, Vocely ti chiede se registrarla. Oppure trascina qui un file audio.")
+                      descrizione: "Quando inizia una chiamata, Staysaid ti chiede se registrarla. Oppure trascina qui un file audio.")
             } else if giorni.isEmpty {
                 Vuoto(titolo: "Nessun risultato", simbolo: "magnifyingglass",
                       descrizione: ricerca.isEmpty ? "Nessuna riunione in questo elenco." : "Nessuna riunione contiene «%@».".loc(ricerca))
@@ -622,14 +622,14 @@ private struct AttesaRiunione: View {
     let chiudi: () -> Void
 
     private var spiegazione: String {
-        if attiva { return "La registrazione è in corso. Quando la fermi, Vocely la trascrive da solo." }
+        if attiva { return "La registrazione è in corso. Quando la fermi, Staysaid la trascrive da solo." }
         if lavora { return "Sto trascrivendo. Per un'ora di riunione servono pochi minuti." }
         let stato = riunione.trascrizione ?? .daFare
         switch stato {
         case .fallita: return riunione.erroreTrascrizione ?? "Trascrizione non riuscita"
         case .fatta: return "Il file del testo non è più dov'era. Puoi trascriverla di nuovo."
         case .daFare, .inCorso:
-            return riunione.durata < 3 ? "È troppo breve per essere trascritta da sola." : "Aspetta il suo turno: Vocely trascrive una riunione alla volta."
+            return riunione.durata < 3 ? "È troppo breve per essere trascritta da sola." : "Aspetta il suo turno: Staysaid trascrive una riunione alla volta."
         }
     }
 

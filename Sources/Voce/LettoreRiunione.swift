@@ -182,7 +182,7 @@ struct LettoreRiunione: View {
 
     private var file: URL? { riunione.testo.map { URL(fileURLWithPath: $0) } }
 
-    /// Un colore per persona, nell'ordine in cui parlano. «Tu» e' sempre il rosso di Vocely.
+    /// Un colore per persona, nell'ordine in cui parlano. «Tu» e' sempre il rosso di Staysaid.
     private func colore(_ chi: String, suScuro: Bool = false) -> Color {
         if chi == "Tu" { return suScuro ? .brace : .vermiglio }
         let altri = testo.persone.filter { $0 != "Tu" }
@@ -299,7 +299,7 @@ struct LettoreRiunione: View {
             if caricato, passi.isEmpty, riproduttore.disponibile, !testo.righe.isEmpty, let riprova = azioni?.riprova {
                 HStack(spacing: 8) {
                     Image(systemName: "text.word.spacing").foregroundStyle(Color.grigio)
-                    Text("Questa riunione è stata trascritta prima che Vocely seguisse l'audio parola per parola.")
+                    Text("Questa riunione è stata trascritta prima che Staysaid seguisse l'audio parola per parola.")
                         .foregroundStyle(Color.grigio)
                     Spacer()
                     Button("Trascrivi di nuovo", action: riprova)
@@ -368,7 +368,7 @@ struct LettoreRiunione: View {
         .alert("Audio non salvato".loc, isPresented: $audioNonSalvato) {
             Button("OK") {}
         } message: {
-            Text("Vocely non è riuscito a scrivere il file. Riprova, o scegli un'altra cartella.")
+            Text("Staysaid non è riuscito a scrivere il file. Riprova, o scegli un'altra cartella.")
         }
     }
 

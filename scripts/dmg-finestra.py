@@ -1,4 +1,4 @@
-# Finestra della DMG di Vocely (dmgbuild, usato da scripts/rilascio.sh): -D app=<Vocely.app> -D background=<background.png>
+# Finestra della DMG di Staysaid (dmgbuild, usato da scripts/rilascio.sh): -D app=<Staysaid.app> -D background=<background.png>
 import os.path
 
 app = defines["app"]

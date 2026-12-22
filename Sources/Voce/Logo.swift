@@ -18,7 +18,7 @@ struct IconaVoce: View {
     var body: some View {
         RoundedRectangle(cornerRadius: lato * 0.24, style: .continuous)
             .fill(Color.vermiglio)
-            .overlay(LogoVoce().fill(Color.carta).padding(lato * 0.2))
+            .overlay(LogoVoce().fill(Color.carta).padding(lato * 0.17))
             .frame(width: lato, height: lato)
             .accessibilityHidden(true)
     }
@@ -35,7 +35,7 @@ enum GlifoBarra {
         let img = NSImage(size: NSSize(width: 24, height: 16), flipped: true) { _ in
             guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
             ctx.setFillColor(NSColor.black.withAlphaComponent(attenuato ? 0.4 : 1).cgColor)
-            ctx.addPath(SegnoVoce.percorso(in: CGRect(x: 0.5, y: 2.5, width: 18, height: 11)))
+            ctx.addPath(SegnoVoce.percorso(in: CGRect(x: 3, y: 0.5, width: 12, height: 15)))
             ctx.fillPath()
             if registra {
                 ctx.fillEllipse(in: CGRect(x: 19, y: 1.5, width: 4.5, height: 4.5))
@@ -43,7 +43,7 @@ enum GlifoBarra {
             return true
         }
         img.isTemplate = true
-        img.accessibilityDescription = "Vocely"
+        img.accessibilityDescription = "Staysaid"
         return img
     }
 }

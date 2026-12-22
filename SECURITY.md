@@ -1,20 +1,20 @@
 # Security & privacy
 
-Vocely hears what you say and, during a meeting you choose to record, what the other people say.
+Staysaid hears what you say and, during a meeting you choose to record, what the other people say.
 It is built so that none of that leaves your Mac.
 
 ## Network
 
-Vocely has no account, no telemetry and no crash reporting. It makes three kinds of request:
+Staysaid has no account, no telemetry and no crash reporting. It makes three kinds of request:
 
 - **Model download**, on first launch: the two model files from Hugging Face
   (`handy-computer/cohere-transcribe-2.0-gguf` and `handy-computer/Nemotron-3-Diarization-gguf`).
   Each file is checked against a SHA-256 built into the app before it is used.
 - **Update check** ([Sparkle](https://sparkle-project.org)): `appcast.xml` from the latest GitHub release,
   about once a day. No system profile is sent. An update is installed only if its EdDSA signature matches
-  the public key built into Vocely.
-- **AI assistants**: Vocely ships a read-only MCP server (`vocely-mcp`) that an assistant on your Mac can start, if you configure it, to list, read and search transcribed meetings. Vocely itself sends nothing; what the assistant reads goes to that assistant's service.
-- **Reports**, only when you press Send in Settings, Help: your text, the email if you typed one, Vocely's and macOS's
+  the public key built into Staysaid.
+- **AI assistants**: Staysaid ships a read-only MCP server (`vocely-mcp`) that an assistant on your Mac can start, if you configure it, to list, read and search transcribed meetings. Staysaid itself sends nothing; what the assistant reads goes to that assistant's service.
+- **Reports**, only when you press Send in Settings, Help: your text, the email if you typed one, Staysaid's and macOS's
   version, the Mac model, the languages, and which permissions and models are present. You can read it all before sending.
   It goes to `vocely.gianlucola.it` ([its code](servizio/segnala.js)), which files it in a private repository and keeps
   no copy and no IP address.
@@ -33,7 +33,7 @@ Transcription runs in a separate local process (`voce-motore`). Audio and text a
 ## Where things are kept
 
 - Recordings, settings and the dictation history: `~/Library/Application Support/Vocely`, readable only by your user.
-- Meeting transcripts: Markdown files in `~/Vocely` (you can change the folder).
+- Meeting transcripts: Markdown files in `~/Staysaid`, or `~/Vocely` if you installed the app when it had that name (you can change the folder).
 - Dictation audio is deleted after the number of days you choose. Meeting audio stays until you delete the meeting.
 
 ## Reporting a problem

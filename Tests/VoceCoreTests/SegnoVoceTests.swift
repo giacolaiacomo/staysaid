@@ -12,11 +12,11 @@ struct SegnoVoceTests {
         #expect(b.minY >= riquadro.minY - 0.01 && b.maxY <= riquadro.maxY + 0.01)
         #expect(abs(b.midX - riquadro.midX) < 0.01 && abs(b.midY - riquadro.midY) < 0.01)
         #expect(abs(b.width / b.height - SegnoVoce.proporzione) < 0.001)
-        #expect(abs(b.width - 200) < 0.01)
+        #expect(abs(b.height - 200) < 0.01)
     }
 
-    @Test("è più largo che alto")
+    @Test("è più alto che largo")
     func proporzione() {
-        #expect(SegnoVoce.proporzione > 1.1 && SegnoVoce.proporzione < 2)
+        #expect(SegnoVoce.proporzione > 0.6 && SegnoVoce.proporzione < 0.9)
     }
 }

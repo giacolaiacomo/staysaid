@@ -141,7 +141,7 @@ final class FinestraPrincipale: NSObject, NSWindowDelegate {
         ospite.sizingOptions = []
         let f = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 660), styleMask: [.titled], backing: .buffered, defer: false)
         f.contentView = ospite
-        f.title = "Vocely"
+        f.title = "Staysaid"
         f.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         // Barra del titolo trasparente: i tre pallini stanno sopra la barra laterale.
         f.titlebarAppearsTransparent = true
@@ -242,12 +242,12 @@ final class MenuDestro: NSObject {
             }
         }
         menu.addItem(.separator())
-        menu.addItem(voce("Apri Vocely".loc, #selector(apri)))
+        menu.addItem(voce("Apri Staysaid".loc, #selector(apri)))
         menu.addItem(voce("Impostazioni…".loc, #selector(impostazioni), tasto: ","))
         if Aggiornamenti.disponibili { menu.addItem(voce("Cerca aggiornamenti…".loc, #selector(aggiorna))) }
         menu.addItem(voce("Segnala un problema…".loc, #selector(segnala)))
         menu.addItem(.separator())
-        menu.addItem(voce("Esci da Vocely".loc, #selector(esci), tasto: "q"))
+        menu.addItem(voce("Esci da Staysaid".loc, #selector(esci), tasto: "q"))
         return menu
     }
 

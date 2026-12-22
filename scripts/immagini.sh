@@ -1,6 +1,6 @@
 #!/bin/bash
 # Rifa' le immagini del README in docs/ dalle schermate inglesi con dati finti: scripts/immagini.sh <cartella di --anteprima>
-# Serve Google Chrome. Le schermate: VOCELY_DATI=<cartella di prova> Vocely --anteprima <cartella> -AppleLanguages "(en)"
+# Serve Google Chrome. Le schermate: VOCELY_DATI=<cartella di prova> Staysaid --anteprima <cartella> -AppleLanguages "(en)"
 set -euo pipefail
 A="$(cd "${1:?uso: immagini.sh <cartella delle anteprime>}" && pwd)"
 cd "$(dirname "$0")/.."

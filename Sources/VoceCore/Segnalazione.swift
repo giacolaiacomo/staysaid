@@ -1,6 +1,6 @@
 import Foundation
 
-/// Una segnalazione scritta da chi usa Vocely: le sue parole piu' i dati tecnici che si possono leggere sullo schermo.
+/// Una segnalazione scritta da chi usa Staysaid: le sue parole piu' i dati tecnici che si possono leggere sullo schermo.
 /// Parte solo quando si preme «Invia», e solo questo: arriva a servizio/segnala.js, che la mette in un repo privato.
 public struct Segnalazione: Codable, Equatable, Sendable {
     public enum Tipo: String, Codable, CaseIterable, Sendable { case problema, idea }

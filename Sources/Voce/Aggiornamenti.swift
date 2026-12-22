@@ -1,7 +1,7 @@
 import AppKit
 import Sparkle
 
-/// Gli aggiornamenti di Vocely: Sparkle legge l'elenco delle versioni dall'ultimo rilascio su GitHub,
+/// Gli aggiornamenti di Staysaid: Sparkle legge l'elenco delle versioni dall'ultimo rilascio su GitHub,
 /// scarica quella nuova, ne controlla la firma e la installa. Fuori dal pacchetto (in sviluppo) non fa niente.
 @MainActor
 enum Aggiornamenti {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.0
+- Vocely is now called Staysaid: what you say stays said. New name, new mark (an S drawn with the same three lines), same app.
+- Nothing to do on your side: your dictations, meetings, settings and permissions stay where they are. If you installed with Homebrew, the cask is now `staysaid`.
+
 ## 0.17.0
 - Quote with proof: hover a line in a meeting and copy it as a quote, with who said it, the minute and the meeting. The button next to it saves the audio of just that line as a small file, so whoever gets the quote can hear it.
 

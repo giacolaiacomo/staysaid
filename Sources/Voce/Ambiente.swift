@@ -51,7 +51,7 @@ final class Ambiente {
             try FileManager.default.createDirectory(at: Self.cartellaDati, withIntermediateDirectories: true)
             archivio = try Archivio(cartella: Self.cartellaDati)
         } catch {
-            Self.esciConErrore("Vocely non riesce a usare la cartella dei dati in Application Support.")
+            Self.esciConErrore("Staysaid non riesce a usare la cartella dei dati in Application Support.")
         }
         self.archivio = archivio
         let supervisore = SupervisoreMotore(eseguibile: Self.motore, argomenti: [Self.modello.path])
@@ -303,7 +303,7 @@ final class Ambiente {
         try? d.write(to: silenzio, options: .atomic)
     }
 
-    /// Chiude Vocely e la riapre appena il processo e' uscito davvero (la copia nuova esce se trova la vecchia).
+    /// Chiude Staysaid e la riapre appena il processo e' uscito davvero (la copia nuova esce se trova la vecchia).
     static func riavvia() {
         let aiuto = Process()
         aiuto.executableURL = URL(fileURLWithPath: "/bin/sh")
@@ -315,7 +315,7 @@ final class Ambiente {
         NSApp.terminate(nil)
     }
 
-    /// Toglie a Vocely tutti i permessi di macOS, come su un Mac che non l'ha mai vista.
+    /// Toglie a Staysaid tutti i permessi di macOS, come su un Mac che non l'ha mai vista.
     static func azzeraPermessi() {
         guard let id = Bundle.main.bundleIdentifier else { return }
         let comando = Process()
@@ -328,7 +328,7 @@ final class Ambiente {
 
     static func esciConErrore(_ testo: String) -> Never {
         let avviso = NSAlert()
-        avviso.messageText = "Vocely non può partire".loc
+        avviso.messageText = "Staysaid non può partire".loc
         avviso.informativeText = testo.loc
         avviso.runModal()
         exit(1)
@@ -338,7 +338,13 @@ final class Ambiente {
 /// Dove si scrivono i testi delle riunioni; la sceglie l'utente nelle Impostazioni.
 enum CartellaTesti {
     private static let chiave = "cartellaTesti"
-    static let predefinita = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Vocely", isDirectory: true)
+    /// Chi usava l'app quando si chiamava Vocely tiene la sua cartella; chi arriva ora ne ha una con il nome nuovo.
+    static let predefinita: URL = {
+        let casa = FileManager.default.homeDirectoryForCurrentUser
+        let vecchia = casa.appendingPathComponent("Vocely", isDirectory: true)
+        if FileManager.default.fileExists(atPath: vecchia.path) { return vecchia }
+        return casa.appendingPathComponent("Staysaid", isDirectory: true)
+    }()
 
     static var url: URL {
         get {
@@ -435,7 +441,7 @@ private final class Rimando {
 
 /// Se Voce e' gia' aperta, questa seconda copia esce.
 @MainActor
-/// Vocely si chiamava Voce: al primo avvio porta con se' dati e impostazioni di prima.
+/// Staysaid si chiamava Voce: al primo avvio porta con se' dati e impostazioni di prima.
 enum Trasloco {
     private static let vecchioId = "it.gianlucola.voce"
     private static var fatto = false
@@ -450,11 +456,11 @@ enum Trasloco {
         let daPortare = fm.fileExists(atPath: vecchia.path) && !fm.fileExists(atPath: Ambiente.cartellaDati.path)
         // La Voce di prima ancora aperta: due app sullo stesso tasto e sugli stessi file.
         if !NSRunningApplication.runningApplications(withBundleIdentifier: vecchioId).isEmpty {
-            Ambiente.esciConErrore("Voce è ancora aperta. Esci da Voce (dalla sua icona nella barra dei menu), poi riapri Vocely.")
+            Ambiente.esciConErrore("Voce è ancora aperta. Esci da Voce (dalla sua icona nella barra dei menu), poi riapri Staysaid.")
         }
         if daPortare {
             do { try fm.moveItem(at: vecchia, to: Ambiente.cartellaDati) } catch {
-                Ambiente.esciConErrore("Vocely non riesce a prendere i dati di Voce da Application Support.")
+                Ambiente.esciConErrore("Staysaid non riesce a prendere i dati di Voce da Application Support.")
             }
         }
         let preferenze = UserDefaults.standard

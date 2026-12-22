@@ -32,7 +32,7 @@ func disegna(lato: Int) throws -> CGImage {
     ctx.addPath(CGPath(roundedRect: corpo, cornerWidth: 185 * s, cornerHeight: 185 * s, transform: nil))
     ctx.setFillColor(vermiglio)
     ctx.fillPath()
-    let segno = corpo.insetBy(dx: 120 * s, dy: 120 * s)
+    let segno = corpo.insetBy(dx: 130 * s, dy: 130 * s)
     ctx.addPath(SegnoVoce.percorso(in: segno))
     ctx.setFillColor(carta)
     ctx.fillPath()

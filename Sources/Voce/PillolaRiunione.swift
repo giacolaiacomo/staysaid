@@ -339,7 +339,7 @@ private struct VistaPillola: View {
     /// «Come la chiamo?»: Invio salva, Esc o la croce lasciano il nome com'e'.
     private func campoNome(_ domanda: DomandaNome) -> some View {
         HStack(spacing: 8) {
-            LogoVoce().fill(Color.vermiglio).frame(width: 17, height: 10)
+            LogoVoce().fill(Color.vermiglio).frame(width: 11, height: 15)
             Text((domanda.trascritta ? "Trascritta" : "Salvata").loc).foregroundStyle(.white.opacity(0.6))
             TextField("", text: $modello.testoNome, prompt: Text("Come la chiamo?").foregroundStyle(.white.opacity(0.45)))
                 .textFieldStyle(.plain)
@@ -386,7 +386,7 @@ private struct VistaPillola: View {
                 if riunioni.inPausa {
                     Image(systemName: "pause.circle.fill").foregroundStyle(.orange)
                 } else {
-                    LogoVoce().fill(Color.vermiglio).frame(width: 17, height: 10)
+                    LogoVoce().fill(Color.vermiglio).frame(width: 11, height: 15)
                 }
                 BarreLivello(livello: max(riunioni.controllo.livello(.microfono), riunioni.controllo.livello(.sistema)))
                 if modello.segnato {
@@ -397,7 +397,7 @@ private struct VistaPillola: View {
                 if riunioni.sospettoMuto {
                     Button("Ti sento: registra la mia voce") { riunioni.registraComunque() }
                         .foregroundStyle(Color.brace)
-                        .help("Vocely ti legge in muto nella chiamata, ma sente la tua voce. Premi se non sei in muto.")
+                        .help("Staysaid ti legge in muto nella chiamata, ma sente la tua voce. Premi se non sei in muto.")
                 } else if riunioni.inMuto == true {
                     Image(systemName: "mic.slash.fill").foregroundStyle(.white.opacity(0.7))
                         .help("Sei in muto: la tua voce non si registra")

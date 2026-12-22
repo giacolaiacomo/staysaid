@@ -10,7 +10,7 @@ extension String {
     func loc(_ pezzi: any CVarArg...) -> String { String(format: loc, arguments: pezzi) }
 }
 
-/// La lingua di Vocely: quella del Mac, oppure una scelta nelle Impostazioni. Cambia al riavvio dell'app.
+/// La lingua di Staysaid: quella del Mac, oppure una scelta nelle Impostazioni. Cambia al riavvio dell'app.
 enum LinguaApp: String, CaseIterable, Identifiable {
     case sistema, en, it
     var id: Self { self }

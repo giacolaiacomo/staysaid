@@ -1,21 +1,21 @@
 #!/bin/bash
-# Costruisce e firma prodotti/Vocely.app. Non installa e non apre niente.
+# Costruisce e firma prodotti/Staysaid.app. Non installa e non apre niente.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSIONE=0.17.0
+VERSIONE=0.18.0
 # Aggiornamenti (Sparkle): la meta' pubblica della chiave EdDSA; la privata sta nel portachiavi (account «vocely»).
 CHIAVE_AGGIORNAMENTI="q/Cvfgnv/AR+gu79C12gfLaBV4tUqqvJasLSgfCMVKE="
 ELENCO_AGGIORNAMENTI="https://github.com/giacolaiacomo/vocely/releases/latest/download/appcast.xml"
 
 swift build -c release
 BIN="$(swift build -c release --show-bin-path)"
-APP=prodotti/Vocely.app
+APP=prodotti/Staysaid.app
 CONTENTS="$APP/Contents"
 
 rm -rf "$APP"
 mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Frameworks"
-cp "$BIN/Voce" "$CONTENTS/MacOS/Vocely"
+cp "$BIN/Voce" "$CONTENTS/MacOS/Staysaid"
 cp "$BIN/voce-motore" "$CONTENTS/MacOS/"
 cp "$BIN/vocely-mcp" "$CONTENTS/MacOS/"
 ditto --norsrc --noextattr "$BIN/CTranscribe.framework" "$CONTENTS/Frameworks/CTranscribe.framework"
@@ -26,7 +26,7 @@ rm -rf "$CONTENTS/Frameworks/CTranscribe.framework/Versions/A/Headers" \
 # Il motore cerca il framework accanto a se' in sviluppo, in Contents/Frameworks nel pacchetto.
 install_name_tool -add_rpath "@executable_path/../Frameworks" "$CONTENTS/MacOS/voce-motore"
 
-# Sparkle, senza i servizi XPC: Vocely non e' in sandbox.
+# Sparkle, senza i servizi XPC: Staysaid non e' in sandbox.
 SPARKLE="$CONTENTS/Frameworks/Sparkle.framework"
 ditto --norsrc --noextattr .build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework "$SPARKLE"
 rm -rf "$SPARKLE/Versions/B/XPCServices" "$SPARKLE/XPCServices"
@@ -35,7 +35,7 @@ rm -rf "$SPARKLE/Versions/B/XPCServices" "$SPARKLE/XPCServices"
 mkdir -p "$CONTENTS/Resources"
 ICONE="$(mktemp -d)"
 "$BIN/voce-icona" "$ICONE" >/dev/null
-iconutil -c icns "$ICONE/Voce.iconset" -o "$CONTENTS/Resources/Vocely.icns"
+iconutil -c icns "$ICONE/Voce.iconset" -o "$CONTENTS/Resources/Staysaid.icns"
 rm -rf "$ICONE"
 
 # Lingue: inglese di base, italiano per chi ha il Mac in italiano.
@@ -50,10 +50,10 @@ cat > "$CONTENTS/Info.plist" <<'PLIST'
 <plist version="1.0">
 <dict>
 	<key>CFBundleIdentifier</key><string>it.gianlucola.vocely</string>
-	<key>CFBundleName</key><string>Vocely</string>
-	<key>CFBundleDisplayName</key><string>Vocely</string>
-	<key>CFBundleExecutable</key><string>Vocely</string>
-	<key>CFBundleIconFile</key><string>Vocely</string>
+	<key>CFBundleName</key><string>Staysaid</string>
+	<key>CFBundleDisplayName</key><string>Staysaid</string>
+	<key>CFBundleExecutable</key><string>Staysaid</string>
+	<key>CFBundleIconFile</key><string>Staysaid</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 	<key>CFBundleShortVersionString</key><string>__VERSIONE__</string>
@@ -63,9 +63,9 @@ cat > "$CONTENTS/Info.plist" <<'PLIST'
 	<key>LSMinimumSystemVersion</key><string>15.0</string>
 	<key>LSUIElement</key><true/>
 	<key>NSHighResolutionCapable</key><true/>
-	<key>NSMicrophoneUsageDescription</key><string>Vocely uses the microphone to transcribe what you dictate.</string>
-	<key>NSCalendarsFullAccessUsageDescription</key><string>Vocely reads the title of the current event to name the meeting you record.</string>
-	<key>NSAudioCaptureUsageDescription</key><string>Vocely records call audio to transcribe your meetings.</string>
+	<key>NSMicrophoneUsageDescription</key><string>Staysaid uses the microphone to transcribe what you dictate.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key><string>Staysaid reads the title of the current event to name the meeting you record.</string>
+	<key>NSAudioCaptureUsageDescription</key><string>Staysaid records call audio to transcribe your meetings.</string>
 </dict>
 </plist>
 PLIST

@@ -132,7 +132,7 @@ private struct VistaDomanda: View {
                             .font(.headline)
                             .lineLimit(2)
                             .minimumScaleFactor(0.85)
-                        Text("Vocely")
+                        Text("Staysaid")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

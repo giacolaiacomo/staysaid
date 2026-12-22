@@ -20,9 +20,9 @@ struct PannelloMenu: View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 7) {
                 IconaVoce(lato: 20)
-                Text(verbatim: "Vocely").font(Caratteri.titolo(15.5, peso: 750))
+                Text(verbatim: "Staysaid").font(Caratteri.titolo(15.5, peso: 750))
                 Spacer()
-                iconaInAlto("macwindow", "Apri Vocely") { chiudi(); apri(nil) }
+                iconaInAlto("macwindow", "Apri Staysaid") { chiudi(); apri(nil) }
                 iconaInAlto("gearshape", "Impostazioni") { chiudi(); apri("impostazioni") }
             }
 
@@ -172,7 +172,7 @@ struct PannelloMenu: View {
     private func inCorso(_ riunione: Riunione, _ riunioni: CoordinatoreRiunioni) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                LogoVoce().fill(Color.vermiglio).frame(width: 17, height: 10)
+                LogoVoce().fill(Color.vermiglio).frame(width: 11, height: 15)
                 Text("Registro la riunione").font(.system(size: 14, weight: .semibold))
                 Spacer()
                 Text(riunione.inizio, style: .timer).monospacedDigit().font(.system(size: 13)).foregroundStyle(.secondary)

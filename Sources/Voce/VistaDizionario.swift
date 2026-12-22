@@ -47,14 +47,14 @@ struct VistaDizionario: View {
 
     private var colonna: some View {
         Colonna(titolo: "Dizionario") {
-            Text("I nomi e le parole che Vocely sbaglia: da qui in poi le scrive come vuoi tu.")
+            Text("I nomi e le parole che Staysaid sbaglia: da qui in poi le scrive come vuoi tu.")
                 .font(.system(size: 12.5)).lineSpacing(2).foregroundStyle(Color.grigio)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 16)
 
             TitolettoColonna(testo: "Nuova parola")
             VStack(alignment: .leading, spacing: 8) {
-                CampoParola(invito: "Vocely scrive…", testo: $sentito)
+                CampoParola(invito: "Staysaid scrive…", testo: $sentito)
                     .focused($campo, equals: .sentito)
                     .onSubmit { campo = .scritto }
                 CampoParola(invito: "Deve scrivere…", testo: $scritto)
@@ -75,7 +75,7 @@ struct VistaDizionario: View {
                 let corretta = parole.dizionario.applica(a: frase)
                 Group {
                     if frase.isEmpty {
-                        Text("Qui vedi come la scriverebbe Vocely.").foregroundStyle(Color.grigio)
+                        Text("Qui vedi come la scriverebbe Staysaid.").foregroundStyle(Color.grigio)
                     } else if corretta == frase {
                         Text("Nessuna parola del dizionario: resta così.").foregroundStyle(Color.grigio)
                     } else {

@@ -93,8 +93,8 @@ enum Anteprime {
             try? await ambiente.archivio.salva(d)
         }
         try? await ambiente.archivio.salva(Dizionario(voci: [
-            ("vocili", "Vocely"),
-            ("vocally", "Vocely"),
+            ("stei sed", "Staysaid"),
+            ("stay said", "Staysaid"),
             ("sarah", "Sara"),
             ("cooper netis", "Kubernetes"),
             ("cuber netes", "Kubernetes"),

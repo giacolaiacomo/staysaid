@@ -25,7 +25,7 @@ final class Preparazione {
         totale = modelli.reduce(0) { $0 + $1.byte }
         let mancano = modelli.contains { !$0.presente }
         stato = mancano ? .daFare : .fatto
-        // Il percorso torna anche dopo, se manca qualcosa senza cui Vocely non detta.
+        // Il percorso torna anche dopo, se manca qualcosa senza cui Staysaid non detta.
         aperta = Anteprime.richieste == nil && (mancano || !UserDefaults.standard.bool(forKey: Self.chiaveFatto)
             || AVCaptureDevice.authorizationStatus(for: .audio) != .authorized || !AXIsProcessTrusted())
         scaricati = modelli.reduce(0) { $0 + ($1.presente ? $1.byte : ScaricaModelli.dimensione($1.parziale)) }
@@ -221,11 +221,11 @@ struct Benvenuto: View {
             }
             .padding(.top, 16)
             Spacer(minLength: 16)
-            Text(verbatim: "Vocely")
+            Text(verbatim: "Staysaid")
                 .font(Caratteri.titolo(68, peso: 800))
                 .tracking(-2)
                 .comparsa(fase >= 4)
-            Text("Parla. Vocely scrive.")
+            Text("Parla. Staysaid scrive.")
                 .font(Caratteri.titolo(22, peso: 500))
                 .foregroundStyle(Color.grigio)
                 .padding(.top, -4)
@@ -290,7 +290,7 @@ struct Benvenuto: View {
     /// La colonna vermiglia durante i passi: nome, elenco dei passi, lo scaricamento sempre a vista.
     private var pannello: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: "Vocely")
+            Text(verbatim: "Staysaid")
                 .font(Caratteri.titolo(22, peso: 800))
                 .foregroundStyle(Color.carta)
                 .padding(.leading, 62)
@@ -390,11 +390,11 @@ struct Benvenuto: View {
     private var testo: LocalizedStringKey {
         switch passo {
         case .intro, .modelli:
-            "Vocely capisce la voce con due modelli che girano su questo Mac. Li scarica una volta sola: \(Self.giga(preparazione.totale))."
+            "Staysaid capisce la voce con due modelli che girano su questo Mac. Li scarica una volta sola: \(Self.giga(preparazione.totale))."
         case .microfono:
-            "Senza microfono Vocely non può sentirti."
+            "Senza microfono Staysaid non può sentirti."
         case .accessibilita:
-            "È il permesso che lascia a Vocely il tasto e la scrittura. Nelle Impostazioni di macOS accendi Vocely nella lista."
+            "È il permesso che lascia a Staysaid il tasto e la scrittura. Nelle Impostazioni di macOS accendi Staysaid nella lista."
         case .riunioni:
             "Due permessi in più, solo se vuoi trascrivere le chiamate. Se non ti servono, vai avanti."
         case .guida:
@@ -434,7 +434,7 @@ struct Benvenuto: View {
         case .intro, .modelli:
             VStack(alignment: .leading, spacing: 10) {
                 motivi([("waveform", "Uno trasforma la voce in testo, l'altro distingue chi parla nelle riunioni."),
-                        ("wifi.slash", "Dopo lo scaricamento Vocely lavora senza internet.")])
+                        ("wifi.slash", "Dopo lo scaricamento Staysaid lavora senza internet.")])
                 scaricamento.scheda(margine: 16)
             }
         case .microfono:
@@ -456,7 +456,7 @@ struct Benvenuto: View {
         case .accessibilita:
             motivi([("command", "Serve per sentire il tasto \(Scelte.tasto.nome) da qualunque programma."),
                     ("text.cursor", "Serve per scrivere il testo dettato dove hai il cursore."),
-                    ("xmark", "Vocely non legge quello che scrivi e non guarda lo schermo.")])
+                    ("xmark", "Staysaid non legge quello che scrivi e non guarda lo schermo.")])
             if accessibilita {
                 esito("Accessibilità consentita")
             } else {
@@ -465,13 +465,13 @@ struct Benvenuto: View {
                     apri("Privacy_Accessibility")
                 }
                 .buttonStyle(PulsantePieno())
-                Text("Vocely è già accesa nella lista ma qui non cambia? Selezionala, toglila con il tasto «−» e accendila di nuovo.")
+                Text("Staysaid è già accesa nella lista ma qui non cambia? Selezionala, toglila con il tasto «−» e accendila di nuovo.")
                     .font(.system(size: 12.5)).foregroundStyle(Color.grigio).fixedSize(horizontal: false, vertical: true)
             }
         case .riunioni:
             VStack(spacing: 0) {
                 riga("Audio delle chiamate",
-                     nota: "Per registrare anche le voci degli altri. Sentirai un suono breve di prova. Vocely registra solo quando glielo dici tu.") {
+                     nota: "Per registrare anche le voci degli altri. Sentirai un suono breve di prova. Staysaid registra solo quando glielo dici tu.") {
                     switch audio {
                     case .funziona: spunta
                     case .inCorso: ProgressView().controlSize(.small)
@@ -481,7 +481,7 @@ struct Benvenuto: View {
                 }
                 Divider().opacity(0.5).padding(.vertical, 10)
                 riga("Calendario",
-                     nota: "Per dare alla riunione il nome dell'evento in corso. Vocely legge solo il titolo e non cambia niente.") {
+                     nota: "Per dare alla riunione il nome dell'evento in corso. Staysaid legge solo il titolo e non cambia niente.") {
                     if calendario == .fullAccess {
                         spunta
                     } else if calendario == .notDetermined {
@@ -500,7 +500,7 @@ struct Benvenuto: View {
                 gesto([Scelte.tasto.nome], "Oppure tienilo premuto mentre parli: scrive quando lo lasci.")
                 gesto([Scelte.tasto.nome, "×2"], "Due tocchi veloci per finire: nel terminale incolla senza premere Invio.")
                 gesto(["esc"], "Annulla la dettatura in corso.")
-                gesto(["Riunioni"], "Quando inizia una chiamata Vocely ti chiede se registrarla. A fine chiamata trovi il testo nella sezione Riunioni.", ultimo: true)
+                gesto(["Riunioni"], "Quando inizia una chiamata Staysaid ti chiede se registrarla. A fine chiamata trovi il testo nella sezione Riunioni.", ultimo: true)
             }
             .scheda(margine: 0)
         case .pronto:
@@ -518,7 +518,7 @@ struct Benvenuto: View {
                     .scheda(margine: 14)
                 }
                 VStack(spacing: 0) {
-                    riga("Apri Vocely all'accesso", nota: "Così il tasto è pronto appena accendi il Mac.") {
+                    riga("Apri Staysaid all'accesso", nota: "Così il tasto è pronto appena accendi il Mac.") {
                         Toggle("", isOn: Binding(get: { login == .enabled }, set: { attivo in
                             if attivo { try? SMAppService.mainApp.register() } else { try? SMAppService.mainApp.unregister() }
                             login = SMAppService.mainApp.status
@@ -539,7 +539,7 @@ struct Benvenuto: View {
         }
     }
 
-    /// A cosa serve un permesso, e cosa Vocely non ne fa.
+    /// A cosa serve un permesso, e cosa Staysaid non ne fa.
     private func motivi(_ righe: [(String, LocalizedStringKey)]) -> some View {
         VStack(alignment: .leading, spacing: 9) {
             ForEach(Array(righe.enumerated()), id: \.offset) { _, r in

@@ -535,7 +535,7 @@ private enum CoreAudioSistema {
                   asbd.mSampleRate > 0, asbd.mChannelsPerFrame > 0, asbd.mBytesPerFrame > 0 else { throw ErroreSistema.nonDisponibile }
             guard let formato = AVAudioFormat(streamDescription: &asbd) else { throw ErroreSistema.nonDisponibile }
             let descrizioneAggregato: [String: Any] = [
-                kAudioAggregateDeviceNameKey: "Vocely",
+                kAudioAggregateDeviceNameKey: "Staysaid",
                 kAudioAggregateDeviceUIDKey: "voce.sistema." + UUID().uuidString,
                 kAudioAggregateDeviceIsPrivateKey: true,
                 kAudioAggregateDeviceTapAutoStartKey: true,
