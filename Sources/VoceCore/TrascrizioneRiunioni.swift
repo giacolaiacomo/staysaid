@@ -193,6 +193,26 @@ public final class TrascrizioneRiunioni {
         await comprimiTracce(id)
     }
 
+    // MARK: voci tra riunioni
+
+    /// Chi calcola le impronte, chiesto a ogni riunione: nil se la funzione e' spenta o il modello manca.
+    @ObservationIgnored public var calcolatoreImpronte: (@MainActor () -> (any CalcolatoreImpronte)?)?
+
+    /// Le proposte «Persona N sembra Sara» per una riunione trascritta. Vuoto se non ha impronte.
+    public func proposteVoci(per id: UUID) async -> [PropostaVoce] { [] }
+
+    /// L'utente ha detto si': tutte le battute di quella persona prendono il nome.
+    public func confermaVoce(_ id: UUID, numero: Int, nome: String) async {}
+
+    /// L'utente ha detto no: quella proposta non torna piu' per quella persona in quella riunione.
+    public func rifiutaVoce(_ id: UUID, numero: Int, nome: String) async {}
+
+    /// Toglie le impronte di tutte le riunioni. I nomi gia' scritti restano.
+    public func cancellaVoci() async {}
+
+    /// Calcola in sottofondo le impronte delle riunioni gia' trascritte che non le hanno, una alla volta, dopo le trascrizioni in fila.
+    public func recuperaVoci() {}
+
     // MARK: nome
 
     /// Da' un nome alla riunione; vuoto lo toglie. Se il testo c'e' gia', il file prende il nome nuovo e il titolo dentro cambia.

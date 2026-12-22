@@ -23,6 +23,21 @@ final class Ambiente {
                       destinazione: modelloParlanti, byte: 108_664_384,
                       sha256: "8bb6dbb3de10c94f2b413e83e0219f6a7c4a86e3a9be3074e2b46e17b9770028"),
     ]
+    /// Il modello delle voci tra riunioni: facoltativo, si scarica solo accendendo la funzione nelle Impostazioni.
+    /// E' una cartella Core ML: un file remoto per ogni file che contiene.
+    static let modelloVoci = cartellaDati.appendingPathComponent("modelli/\(ImpronteCoreML.nomeModello).mlmodelc", isDirectory: true)
+    static let modelliVoci: [ModelloRemoto] = [
+        ("coremldata.bin", 359, "6feb2472a71fa9d8a84020c85206138a4f6261c565c9884bf518d59dd5838da7"),
+        ("metadata.json", 2_738, "ddc4858b4051254098015cd0b97080149839d697faf7b036f933190e70b26758"),
+        ("model.mil", 706_900, "2850f775d6ba659f01f616fed77ce6a45a25de3eb7e4bf3a4b07b658be4e13dd"),
+        ("analytics/coremldata.bin", 243, "d2b1fcde6121aea3ff0e14c1dc50d09dacb0314a2e89156353c31804230a422f"),
+        ("weights/weight.bin", 7_243_904, "34004f6798d35cad7071e2fdc67e63faaa782f53697e1cb49bcb452cf81ae151"),
+    ].map { file, byte, sha in
+        ModelloRemoto(nome: "WeSpeaker",
+                      indirizzo: URL(string: "https://huggingface.co/FluidInference/speaker-diarization-coreml/resolve/main/\(ImpronteCoreML.nomeModello).mlmodelc/\(file)")!,
+                      destinazione: modelloVoci.appendingPathComponent(file), byte: Int64(byte), sha256: sha)
+    }
+    static var modelloVociPresente: Bool { modelliVoci.allSatisfy(\.presente) }
     /// Qui un altro programma (il guardiano di Capo) lascia titolo e nomi delle persone, un file per riunione.
     static let esiti = cartellaDati.appendingPathComponent("esiti", isDirectory: true)
     static let silenzio = cartellaDati.appendingPathComponent("silenzio.wav")
@@ -30,6 +45,8 @@ final class Ambiente {
     let archivio: Archivio
     let coordinatore: Coordinatore
     let preparazione = Preparazione(modelli: Ambiente.modelliRemoti)
+    /// Lo scaricamento del modello delle voci, avviato dall'interruttore nelle Impostazioni.
+    let preparazioneVoci = Preparazione(modelli: Ambiente.modelliVoci)
     let indicatore: Indicatore
     /// Nil se l'archivio delle riunioni non si apre: la dettatura funziona lo stesso.
     let riunioni: CoordinatoreRiunioni?
@@ -93,6 +110,8 @@ final class Ambiente {
             let trascrizione = TrascrizioneRiunioni(archivio: archivioRiunioni, motore: motoreRiunioni, separatore: SeparatoreEco(),
                                                 dizionario: { [archivio] in await archivio.dizionario() },
                                                 cartellaTesti: { CartellaTesti.url })
+            let impronte = ImpronteCoreML(modello: Self.modelloVoci)
+            trascrizione.calcolatoreImpronte = { Scelte.riconosciVoci && Ambiente.modelloVociPresente ? impronte : nil }
             self.trascrizione = trascrizione
             pillola = PillolaRiunione(riunioni: riunioni) { [trascrizione] id, nome in
                 Task { await trascrizione.rinomina(id, nome: nome) }
@@ -412,6 +431,12 @@ enum Scelte {
     static var suoni: Bool {
         get { d.bool(forKey: "suoniDettatura") }
         set { d.set(newValue, forKey: "suoniDettatura") }
+    }
+
+    /// Riconoscere la stessa voce tra riunioni diverse: spento finche' l'utente non lo accende.
+    static var riconosciVoci: Bool {
+        get { d.bool(forKey: "riconosciVoci") }
+        set { d.set(newValue, forKey: "riconosciVoci") }
     }
 }
 

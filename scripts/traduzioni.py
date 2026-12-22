@@ -4,6 +4,19 @@ Le chiavi sono le frasi italiane del codice; l'inglese e' la lingua di base dell
 import os, sys
 
 EN = {
+# voci tra riunioni
+"Riconosci le voci tra le riunioni": "Recognise voices across meetings",
+"Quando dai un nome a una persona, Staysaid ricorda la sua voce e te la propone nelle riunioni dopo. Le impronte delle voci restano su questo Mac.": "When you name a person, Staysaid remembers their voice and suggests it in later meetings. Voice prints stay on this Mac.",
+"Scarico il modello delle voci…": "Downloading the voice model…",
+"Non riesco a scaricare il modello delle voci. Controlla la rete e riaccendi l'interruttore.": "Couldn't download the voice model. Check your connection and turn the switch on again.",
+"Cancella le impronte delle voci": "Delete voice prints",
+"Cancello tutte le impronte delle voci?": "Delete all voice prints?",
+"I nomi già scritti nelle riunioni restano. Staysaid non riconoscerà più le voci finché non dai di nuovo un nome.": "Names already written in your meetings stay. Staysaid won't recognise voices until you name someone again.",
+"Cancella le impronte": "Delete voice prints",
+"%@ sembra %@": "%@ sounds like %@",
+"Sì, è %@": "Yes, it's %@",
+"Non è %@": "Not %@",
+"Modello delle voci: WeSpeaker, pyannote e Fluid Inference, licenza CC-BY-4.0, convertito in Core ML.": "Voice model: WeSpeaker, pyannote and Fluid Inference, CC-BY-4.0 licence, converted to Core ML.",
 # barra laterale e finestra
 "Assistenti AI": "AI assistants",
 "Copia il comando": "Copy the command",

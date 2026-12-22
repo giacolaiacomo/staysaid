@@ -69,3 +69,16 @@ public struct TempiBattuta: Codable, Equatable, Sendable {
 }
 
 public enum ErroreAudio: Error, Equatable, Sendable { case illeggibile, conversioneNonRiuscita }
+
+/// Un tratto di audio in cui parla una sola persona, in secondi dall'inizio della riunione.
+public struct TrattoVoce: Codable, Equatable, Sendable {
+    public var inizio: TimeInterval
+    public var fine: TimeInterval
+    public init(inizio: TimeInterval, fine: TimeInterval) { self.inizio = inizio; self.fine = fine }
+}
+
+/// Calcola l'impronta della voce di ogni persona di una riunione. La chiave e' il numero di «Persona N».
+public protocol CalcolatoreImpronte: Sendable {
+    /// `wav`: 16 kHz mono. Una persona di cui non si riesce a calcolare l'impronta non compare nel risultato.
+    func impronte(wav: URL, tratti: [Int: [TrattoVoce]]) async throws -> [Int: [Float]]
+}
