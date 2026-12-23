@@ -15,10 +15,10 @@ Staysaid has no account, no telemetry and no crash reporting. It makes three kin
 - **Update check** ([Sparkle](https://sparkle-project.org)): `appcast.xml` from the latest GitHub release,
   about once a day. No system profile is sent. An update is installed only if its EdDSA signature matches
   the public key built into Staysaid.
-- **AI assistants**: Staysaid ships a read-only MCP server (`vocely-mcp`) that an assistant on your Mac can start, if you configure it, to list, read and search transcribed meetings. Staysaid itself sends nothing; what the assistant reads goes to that assistant's service.
+- **AI assistants**: Staysaid ships a read-only MCP server (`staysaid-mcp`) that an assistant on your Mac can start, if you configure it, to list, read and search transcribed meetings. Staysaid itself sends nothing; what the assistant reads goes to that assistant's service.
 - **Reports**, only when you press Send in Settings, Help: your text, the email if you typed one, Staysaid's and macOS's
   version, the Mac model, the languages, and which permissions and models are present. You can read it all before sending.
-  It goes to `vocely.gianlucola.it` ([its code](servizio/segnala.js)), which files it in a private repository and keeps
+  It goes to `staysaid.gianlucola.it` ([its code](servizio/segnala.js)), which files it in a private repository and keeps
   no copy and no IP address.
 
 Transcription runs in a separate local process (`voce-motore`). Audio and text are never sent anywhere.
@@ -34,8 +34,8 @@ Transcription runs in a separate local process (`voce-motore`). Audio and text a
 
 ## Where things are kept
 
-- Recordings, settings and the dictation history: `~/Library/Application Support/Vocely`, readable only by your user.
-- Meeting transcripts: Markdown files in `~/Staysaid`, or `~/Vocely` if you installed the app when it had that name (you can change the folder).
+- Recordings, settings and the dictation history: `~/Library/Application Support/Staysaid`, readable only by your user.
+- Meeting transcripts: Markdown files in `~/Staysaid` (you can change the folder).
 - Voice prints, only if you turn on "Recognise voices across meetings": a `voci.json` file inside each meeting's folder,
   readable only by your user. They are biometric data: they never go into reports, to the MCP server or onto the network.
   Deleting a meeting deletes its voice prints; Settings, Meetings has a button that deletes all of them.

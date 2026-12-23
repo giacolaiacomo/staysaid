@@ -155,7 +155,7 @@ final class FinestraPrincipale: NSObject, NSWindowDelegate {
         f.contentMinSize = NSSize(width: 860, height: 540)
         f.center()
         // New name: position and size saved by earlier windows no longer apply.
-        f.setFrameAutosaveName("Vocely.colonne")
+        f.setFrameAutosaveName("Staysaid.colonne")
         f.delegate = self
         return f
     }
@@ -204,7 +204,7 @@ private struct IconaStato: View {
 
 extension Notification.Name {
     /// Asks the window to switch to a section; the object is its name.
-    static let apriSezione = Notification.Name("vocely.apriSezione")
+    static let apriSezione = Notification.Name("staysaid.apriSezione")
 }
 
 /// The menu that opens on right click on the menu bar icon.

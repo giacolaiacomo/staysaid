@@ -3,7 +3,7 @@ import SwiftUI
 import VoceCore
 
 /// Renders the screens to PNG files, to look at them without opening the real app.
-/// Usage: `Voce --anteprima <folder>` with `VOCELY_DATI=<test folder>`; it doesn't touch the real data.
+/// Usage: `Voce --anteprima <folder>` with `STAYSAID_DATI=<test folder>`; it doesn't touch the real data.
 @MainActor
 enum Anteprime {
     static var richieste: URL? {
@@ -35,7 +35,7 @@ enum Anteprime {
 
     /// Made-up meetings in the test store: text, word timings and waveform, no audio.
     private static func seminaRiunioni(testi: URL) {
-        guard let dati = ProcessInfo.processInfo.environment["VOCELY_DATI"] else { return }
+        guard let dati = ProcessInfo.processInfo.environment["STAYSAID_DATI"] else { return }
         let archivio = URL(fileURLWithPath: dati).appendingPathComponent("riunioni")
         try? FileManager.default.removeItem(at: archivio)
         let battute: [(Int, String, String)] = [

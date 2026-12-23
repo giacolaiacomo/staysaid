@@ -2,16 +2,16 @@ import Foundation
 import Testing
 @testable import VoceCore
 
-/// Manual only, with VOCELY_PROVA_MISCELA=<meeting folder>: prints numbers, never content.
+/// Manual only, with STAYSAID_PROVA_MISCELA=<meeting folder>: prints numbers, never content.
 @Suite struct MiscelaVeraTests {
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["VOCELY_PROVA_MISCELA"] != nil))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["STAYSAID_PROVA_MISCELA"] != nil))
     func numeri() throws {
-        let dir = URL(fileURLWithPath: ProcessInfo.processInfo.environment["VOCELY_PROVA_MISCELA"]!)
+        let dir = URL(fileURLWithPath: ProcessInfo.processInfo.environment["STAYSAID_PROVA_MISCELA"]!)
         let inizio = Date()
         let m = try MiscelaRiunione.volumi(di: dir.appendingPathComponent("microfono.m4a"))
         let s = try MiscelaRiunione.volumi(di: dir.appendingPathComponent("sistema.m4a"))
         let e = MiscelaRiunione.calcola(microfono: m, sistema: s)
-        if ProcessInfo.processInfo.environment["VOCELY_PROVA_FATTORE"] == nil {
+        if ProcessInfo.processInfo.environment["STAYSAID_PROVA_FATTORE"] == nil {
         let uscita = FileManager.default.temporaryDirectory.appendingPathComponent("prova-miscela-\(UUID().uuidString).wav")
         let t = Date()
         try MiscelaRiunione.mescola(microfono: dir.appendingPathComponent("microfono.m4a"), sistema: dir.appendingPathComponent("sistema.m4a"), esito: e, in: uscita)
@@ -20,7 +20,7 @@ import Testing
         print("MISCELA mescola in \(Date().timeIntervalSince(t)) s, finestre \(v.count), picco \(v.max() ?? 0)")
         }
         // Starts of the «Tu» lines (times only, from the file passed separately): how many fall with the microphone open.
-        if let tempi = ProcessInfo.processInfo.environment["VOCELY_PROVA_TEMPI"] {
+        if let tempi = ProcessInfo.processInfo.environment["STAYSAID_PROVA_TEMPI"] {
             let inizi = tempi.split(separator: ",").compactMap { Double($0) }
             let dentro = inizi.filter { t in
                 let da = Int(t / MiscelaRiunione.passo), a = min(e.microfonoAperto.count, da + 40)

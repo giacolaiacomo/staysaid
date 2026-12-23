@@ -37,7 +37,7 @@ import Testing
 
     @Test func siPresentaEdElencaTreStrumentiInSolaLettura() throws {
         let i = try #require(server.rispondi(a: #"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}"#))
-        #expect(i.contains(#""protocolVersion":"2025-03-26""#) && i.contains(#""name":"vocely""#))
+        #expect(i.contains(#""protocolVersion":"2025-03-26""#) && i.contains(#""name":"staysaid""#))
         #expect(server.rispondi(a: #"{"jsonrpc":"2.0","method":"notifications/initialized"}"#) == nil)
         let t = try #require(server.rispondi(a: #"{"jsonrpc":"2.0","id":"a","method":"tools/list"}"#))
         for nome in ["list_meetings", "read_meeting", "search_meetings"] { #expect(t.contains(nome)) }

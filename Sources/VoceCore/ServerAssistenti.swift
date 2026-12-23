@@ -1,10 +1,10 @@
 import Foundation
 
-/// Where Staysaid keeps its data. `VOCELY_DATI` moves it elsewhere: used by previews and tests.
+/// Where Staysaid keeps its data. `STAYSAID_DATI` moves it elsewhere: used by previews and tests.
 public enum CartellaDati {
-    public static let url = ProcessInfo.processInfo.environment["VOCELY_DATI"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+    public static let url = ProcessInfo.processInfo.environment["STAYSAID_DATI"].map { URL(fileURLWithPath: $0, isDirectory: true) }
         ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Vocely", isDirectory: true)
+            .appendingPathComponent("Staysaid", isDirectory: true)
     public static var riunioni: URL { url.appendingPathComponent("riunioni", isDirectory: true) }
 }
 
@@ -45,7 +45,7 @@ public struct ServerAssistenti: Sendable {
             risposta["result"] = [
                 "protocolVersion": parametri["protocolVersion"] as? String ?? "2025-06-18",
                 "capabilities": ["tools": [String: Any]()],
-                "serverInfo": ["name": "vocely", "version": versione],
+                "serverInfo": ["name": "staysaid", "version": versione],
                 "instructions": "Meeting transcripts recorded by Staysaid on this Mac, read-only. Each line has a timestamp and a speaker. Quote the timestamp when you cite something.",
             ] as [String: Any]
         case "ping":

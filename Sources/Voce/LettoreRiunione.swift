@@ -35,7 +35,7 @@ final class Riproduttore {
         // so the others aren't heard twice (from the speakers they leak back into the mic). Meanwhile the tracks play as they are.
         guard let mic = file.first(where: { $0.lastPathComponent.hasPrefix(Traccia.microfono.rawValue) }),
               let sis = file.first(where: { $0.lastPathComponent.hasPrefix(Traccia.sistema.rawValue) }), lettori.count == 2 else { return }
-        let uscita = FileManager.default.temporaryDirectory.appendingPathComponent("vocely-ascolto-\(UUID().uuidString).wav")
+        let uscita = FileManager.default.temporaryDirectory.appendingPathComponent("staysaid-ascolto-\(UUID().uuidString).wav")
         mescolato = uscita
         misura = Task { [weak self] in
             let pronto = await Task.detached(priority: .userInitiated) { () -> Bool in

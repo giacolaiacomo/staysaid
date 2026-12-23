@@ -4,10 +4,10 @@ import Testing
 
 @Suite struct SegnalazioneTests {
     @Test func laRichiestaPortaSoloQuelloCheSiVede() throws {
-        let s = Segnalazione(tipo: .problema, parole: "  Non incolla\nmai ", contatto: " a@b.it ", dati: ["Vocely: 0.13.0"])
+        let s = Segnalazione(tipo: .problema, parole: "  Non incolla\nmai ", contatto: " a@b.it ", dati: ["Staysaid: 0.13.0"])
         let corpo = try #require(s.richiesta.httpBody)
         let json = try #require(try JSONSerialization.jsonObject(with: corpo) as? [String: AnyHashable])
-        #expect(json == ["tipo": "problema", "parole": "Non incolla\nmai", "contatto": "a@b.it", "dati": ["Vocely: 0.13.0"]])
+        #expect(json == ["tipo": "problema", "parole": "Non incolla\nmai", "contatto": "a@b.it", "dati": ["Staysaid: 0.13.0"]])
         #expect(s.richiesta.httpMethod == "POST")
         #expect(s.richiesta.url?.scheme == "https")
     }

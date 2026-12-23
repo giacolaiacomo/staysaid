@@ -18,7 +18,7 @@ public struct Segnalazione: Codable, Equatable, Sendable {
 
     public enum Errore: Error, Equatable { case troppe, nonConsegnata }
 
-    public static let servizio = URL(string: "https://vocely.gianlucola.it/segnala")!
+    public static let servizio = URL(string: "https://staysaid.gianlucola.it/segnala")!
     /// The service rejects larger bodies.
     static let caratteriMassimi = 15_000
 

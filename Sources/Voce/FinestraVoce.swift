@@ -726,7 +726,7 @@ private struct Impostazioni: View {
     @State private var copiatoPer: String?
     /// The MCP server sits next to the executable, inside the app.
     private static let serverAssistenti = (Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0]))
-        .deletingLastPathComponent().appendingPathComponent("vocely-mcp").path
+        .deletingLastPathComponent().appendingPathComponent("staysaid-mcp").path
     private func copia(_ testo: String, per chi: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(testo, forType: .string)

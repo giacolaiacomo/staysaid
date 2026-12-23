@@ -5,7 +5,8 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "vocely.gianlucola.it", "custom_domain": true }],
+  // The second address is the one versions before 0.21 send to.
+  "routes": [{ "pattern": "staysaid.gianlucola.it", "custom_domain": true }, { "pattern": "vocely.gianlucola.it", "custom_domain": true }],
   // Only errors written by segnala.js: no requests, which would carry the sender's address.
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
   "ratelimits": [

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.21.0
+- One name everywhere. Staysaid's data folder is now `Application Support/Staysaid`; on first launch the app moves your existing data there and nothing is lost. The program assistants start is `staysaid-mcp`; a setup made before keeps working.
+- Older dictations can be retried again: their audio was there, but the app was looking for it in the wrong place.
+- Staysaid is now licensed under the GPL v3.
+
 ## 0.20.0
 - Voices to confirm, all in one place. When Staysaid recognises a voice you have already named, Meetings shows "To confirm" with the number waiting: each one comes with a line that person said, and you answer yes or no without opening the meeting.
 - A play button on each line lets you hear that voice before you decide.

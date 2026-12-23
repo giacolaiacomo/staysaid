@@ -7,6 +7,7 @@ EN = {
 # voices across meetings
 "Voci": "Voices",
 "Voci riconosciute": "Recognised voices",
+"Staysaid non riesce a spostare i suoi dati nella cartella nuova in Application Support. Chiudi le altre app che li stanno usando e riapri Staysaid.": "Staysaid cannot move its data to the new folder in Application Support. Quit the other apps that are using it and open Staysaid again.",
 "Da confermare": "To confirm",
 "Voci da confermare": "Voices to confirm",
 "Niente da confermare": "Nothing to confirm",

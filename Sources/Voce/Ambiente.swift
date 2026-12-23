@@ -6,7 +6,7 @@ import VoceCore
 /// All the parts of the app, assembled once at launch.
 @MainActor
 final class Ambiente {
-    /// `VOCELY_DATI` moves the data elsewhere: for previews, which must not touch the real data.
+    /// `STAYSAID_DATI` moves the data elsewhere: for previews, which must not touch the real data.
     static let cartellaDati = CartellaDati.url
     static let modello = cartellaDati.appendingPathComponent("modelli/cohere-transcribe-2.0-Q8_0.gguf")
     static let modelloParlanti = cartellaDati.appendingPathComponent("modelli/Nemotron-3-Diarization-Q8_0.gguf")
@@ -478,17 +478,21 @@ enum Trasloco {
         let supporto = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let vecchia = supporto.appendingPathComponent("Voce", isDirectory: true)
         let vecchiTesti = fm.homeDirectoryForCurrentUser.appendingPathComponent("Voce", isDirectory: true)
-        let daPortare = fm.fileExists(atPath: vecchia.path) && !fm.fileExists(atPath: Ambiente.cartellaDati.path)
+        // Voce's data went to the folder of the name that came next; from there `TraslocoStaysaid` carries it on.
+        let cartelle = TraslocoStaysaid.Cartelle.vere
+        let daPortare = fm.fileExists(atPath: vecchia.path) && !fm.fileExists(atPath: cartelle.vecchiDati.path)
+            && !fm.fileExists(atPath: cartelle.nuoviDati.path)
         // The old Voce still running: two apps on the same key and the same files.
         if !NSRunningApplication.runningApplications(withBundleIdentifier: vecchioId).isEmpty {
             Ambiente.esciConErrore("Voce è ancora aperta. Esci da Voce (dalla sua icona nella barra dei menu), poi riapri Staysaid.")
         }
         if daPortare {
-            do { try fm.moveItem(at: vecchia, to: Ambiente.cartellaDati) } catch {
+            do { try fm.moveItem(at: vecchia, to: cartelle.vecchiDati) } catch {
                 Ambiente.esciConErrore("Staysaid non riesce a prendere i dati di Voce da Application Support.")
             }
         }
         let preferenze = UserDefaults.standard
+        defer { portaAStaysaid(cartelle, preferenze) }
         guard !preferenze.bool(forKey: "traslocoFatto") else { return }
         preferenze.set(true, forKey: "traslocoFatto")
         // macOS permissions don't carry over to the new name: the audio test must be redone.
@@ -499,6 +503,20 @@ enum Trasloco {
         // Anyone who had their transcripts in ~/Voce keeps them there.
         if preferenze.string(forKey: "cartellaTesti") == nil, fm.fileExists(atPath: vecchiTesti.path) {
             preferenze.set(vecchiTesti.path, forKey: "cartellaTesti")
+        }
+    }
+}
+
+extension Trasloco {
+    /// The folders that carried the app's previous name move to the new one, with the paths saved inside them.
+    fileprivate static func portaAStaysaid(_ cartelle: TraslocoStaysaid.Cartelle, _ preferenze: UserDefaults) {
+        let scelti = preferenze.string(forKey: "cartellaTesti").flatMap { $0.isEmpty ? nil : $0 }
+        do {
+            let esito = try TraslocoStaysaid.esegui(cartelle, testiScelti: scelti)
+            // The choice pointed at the folder that has just moved.
+            if esito.testiSpostati, scelti == cartelle.vecchiTesti.path { preferenze.set(cartelle.nuoviTesti.path, forKey: "cartellaTesti") }
+        } catch {
+            Ambiente.esciConErrore("Staysaid non riesce a spostare i suoi dati nella cartella nuova in Application Support. Chiudi le altre app che li stanno usando e riapri Staysaid.")
         }
     }
 }

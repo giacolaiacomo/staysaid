@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import VoceCore
 
-/// Manual only: VOCELY_PROVA_VOCI=<.mlmodelc folder> and VOCELY_PROVA_ARCHIVIO=<COPY of the meetings folder>.
+/// Manual only: STAYSAID_PROVA_VOCI=<.mlmodelc folder> and STAYSAID_PROVA_ARCHIVIO=<COPY of the meetings folder>.
 /// Runs the real recovery on real meetings and prints only numbers: never text, never names.
 @Suite("voci su riunioni vere")
 struct VociVereTests {
@@ -14,11 +14,11 @@ struct VociVereTests {
         func separa(microfono: URL, sistema: URL, uscita: URL) async throws {}
     }
 
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["VOCELY_PROVA_ARCHIVIO"] != nil))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["STAYSAID_PROVA_ARCHIVIO"] != nil))
     @MainActor func ilRecuperoRiconosceLaStessaVoce() async throws {
         let ambiente = ProcessInfo.processInfo.environment
-        let copia = URL(fileURLWithPath: ambiente["VOCELY_PROVA_ARCHIVIO"]!, isDirectory: true)
-        let calcolatore = ImpronteCoreML(modello: URL(fileURLWithPath: ambiente["VOCELY_PROVA_VOCI"]!, isDirectory: true))
+        let copia = URL(fileURLWithPath: ambiente["STAYSAID_PROVA_ARCHIVIO"]!, isDirectory: true)
+        let calcolatore = ImpronteCoreML(modello: URL(fileURLWithPath: ambiente["STAYSAID_PROVA_VOCI"]!, isDirectory: true))
         let archivio = try ArchivioRiunioni(cartella: copia)
         let temporanea = FileManager.default.temporaryDirectory.appendingPathComponent("voci-vere-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: temporanea, withIntermediateDirectories: true)

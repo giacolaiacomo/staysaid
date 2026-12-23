@@ -9,7 +9,7 @@ cf() { HOME="$CASA" npm_config_cache="$HOME/.npm" WRANGLER_SEND_METRICS=false np
 
 if [ "${1:-}" != "--solo-codice" ]; then
     clear
-    echo "Vocely: il servizio che riceve le segnalazioni (si fa una volta sola)"
+    echo "Staysaid: il servizio che riceve le segnalazioni (si fa una volta sola)"
     echo
     echo "1. Cloudflare: si apre il browser. Entra con il TUO account, quello di gianlucola.it (non Pappa), e premi «Allow»."
     # Cloudflare waits for the yes only two minutes: start when the person is ready and retry until it goes through.

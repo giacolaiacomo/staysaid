@@ -9,7 +9,7 @@ public enum SpezzoneRiunione {
     /// `sorgente` is a 16 kHz mono WAV or an m4a; it is left untouched.
     public static func scrivi(da sorgente: URL, inizio: TimeInterval, fine: TimeInterval, in uscita: URL) async throws {
         let fm = FileManager.default
-        let lavoro = fm.temporaryDirectory.appendingPathComponent("vocely-spezzone-\(UUID().uuidString)", isDirectory: true)
+        let lavoro = fm.temporaryDirectory.appendingPathComponent("staysaid-spezzone-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: lavoro, withIntermediateDirectories: true)
         // Meeting audio doesn't stay lying around: work files are removed however it goes.
         defer { try? fm.removeItem(at: lavoro) }

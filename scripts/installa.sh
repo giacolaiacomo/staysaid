@@ -6,9 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 sorgente=prodotti/Staysaid.app
-# Whoever already has the app under the old name updates it there: permissions and open at login follow that folder.
 destinazione=/Applications/Staysaid.app
-[[ -d /Applications/Vocely.app ]] && destinazione=/Applications/Vocely.app
 
 codesign --verify --deep --strict "$sorgente"
 if [[ -d $destinazione ]]; then

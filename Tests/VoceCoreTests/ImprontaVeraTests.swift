@@ -2,12 +2,12 @@ import Foundation
 import Testing
 @testable import VoceCore
 
-/// Manual only, with VOCELY_PROVA_VOCI=<wespeaker_v2.mlmodelc folder>: the real model on fake audio.
+/// Manual only, with STAYSAID_PROVA_VOCI=<wespeaker_v2.mlmodelc folder>: the real model on fake audio.
 @Suite("impronta con il modello vero")
 struct ImprontaVeraTests {
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["VOCELY_PROVA_VOCI"] != nil))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["STAYSAID_PROVA_VOCI"] != nil))
     func ilModelloVeroDaUnImprontaDi256Numeri() async throws {
-        let modello = URL(fileURLWithPath: ProcessInfo.processInfo.environment["VOCELY_PROVA_VOCI"]!, isDirectory: true)
+        let modello = URL(fileURLWithPath: ProcessInfo.processInfo.environment["STAYSAID_PROVA_VOCI"]!, isDirectory: true)
         let cartella = FileManager.default.temporaryDirectory.appendingPathComponent("voci-vere-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: cartella, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: cartella) }

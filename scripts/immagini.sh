@@ -1,6 +1,6 @@
 #!/bin/bash
 # Rebuilds the README images in docs/ from the English screenshots with fake data: scripts/immagini.sh <--anteprima folder>
-# Needs Google Chrome. The screenshots: VOCELY_DATI=<test folder> Staysaid --anteprima <folder> -AppleLanguages "(en)"
+# Needs Google Chrome. The screenshots: STAYSAID_DATI=<test folder> Staysaid --anteprima <folder> -AppleLanguages "(en)"
 set -euo pipefail
 A="$(cd "${1:?uso: immagini.sh <cartella delle anteprime>}" && pwd)"
 cd "$(dirname "$0")/.."

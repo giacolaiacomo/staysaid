@@ -15,13 +15,13 @@ import Testing
 
     @Test func aggiungereAUnaParolaCheCeNonNeCreaUnAltra() {
         var parole = [ParolaDizionario]()
-        let e1 = parole.aggiungi(sentito: "vocili", scritto: "Vocely")
+        let e1 = parole.aggiungi(sentito: "vocili", scritto: "Staysaid")
         #expect(e1)
-        let e2 = parole.aggiungi(sentito: " vocally ", scritto: "Vocely ")
+        let e2 = parole.aggiungi(sentito: " vocally ", scritto: "Staysaid ")
         #expect(e2)
-        let e3 = parole.aggiungi(sentito: "VOCILI", scritto: "Vocely")
+        let e3 = parole.aggiungi(sentito: "VOCILI", scritto: "Staysaid")
         #expect(e3)
-        #expect(coppie(parole.dizionario) == ["vocally>Vocely", "VOCILI>Vocely"])
+        #expect(coppie(parole.dizionario) == ["vocally>Staysaid", "VOCILI>Staysaid"])
         let e4 = parole.aggiungi(sentito: "  ", scritto: "x")
         #expect(!e4)
         let e5 = parole.aggiungi(sentito: "x", scritto: "")

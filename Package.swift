@@ -15,7 +15,7 @@ let package = Package(
         .executableTarget(name: "Voce", dependencies: ["VoceCore", .product(name: "Sparkle", package: "Sparkle")],
                           linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]),
         // The MCP server: lets assistants read the meetings. VoceCore only, no engine.
-        .executableTarget(name: "vocely-mcp", dependencies: ["VoceCore"]),
+        .executableTarget(name: "staysaid-mcp", dependencies: ["VoceCore"]),
         .executableTarget(name: "voce-icona", dependencies: ["VoceCore"]),
         .testTarget(name: "VoceCoreTests", dependencies: ["VoceCore"]),
     ]
