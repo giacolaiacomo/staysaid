@@ -38,31 +38,220 @@ public final class CoordinatoreRecap {
     /// Grows every time a recap file is written, changed or removed: views read the file again when it changes.
     public private(set) var giro = 0
 
-    public init(agganci: Agganci, attesa: Duration = .seconds(2)) {}
+    @ObservationIgnored private let agganci: Agganci
+    @ObservationIgnored private let attesa: Duration
+    @ObservationIgnored private let archivio = ArchivioRecap()
+    /// Meetings not started yet, in order.
+    @ObservationIgnored private var coda: [UUID] = []
+    /// The loop that empties the queue: at most one. It is never cancelled, only the work and the pauses inside it are.
+    @ObservationIgnored private var ciclo: Task<Void, Never>?
+    /// The pause between two looks at `agganci.libero`.
+    @ObservationIgnored private var pausa: Task<Void, Never>?
+    /// The meeting being worked on. Cancelling its task is the only way to stop it, and whoever cancels it has already
+    /// taken the meeting out of `stati`: from then on that work must not touch `stati` again, because the same meeting
+    /// may have been queued a second time.
+    @ObservationIgnored private var corrente: (id: UUID, lavoro: Task<Void, Never>)?
+
+    public init(agganci: Agganci, attesa: Duration = .seconds(2)) {
+        self.agganci = agganci
+        self.attesa = attesa
+    }
 
     public func stato(_ id: UUID) -> StatoRecap { stati[id] ?? .fermo }
 
     /// Queues the recap of a meeting. Does nothing if it is already queued or running.
-    public func chiedi(_ id: UUID) {}
+    public func chiedi(_ id: UUID) {
+        switch stato(id) {
+        case .inCoda, .inCorso: return
+        case .fermo, .errore: break
+        }
+        stati[id] = .inCoda
+        coda.append(id)
+        if ciclo == nil { ciclo = Task { await svuotaCoda() } }
+    }
 
     /// Takes a meeting out of the queue, or stops the work on it and closes the model.
-    public func annulla(_ id: UUID) {}
+    public func annulla(_ id: UUID) {
+        guard stati.removeValue(forKey: id) != nil else { return }
+        if let posto = coda.firstIndex(of: id) {
+            coda.remove(at: posto)
+            if coda.isEmpty { pausa?.cancel() }
+        } else if let corrente, corrente.id == id {
+            corrente.lavoro.cancel()
+        }
+    }
 
     /// The recap on disk, nil if there is none.
-    public func leggi(_ id: UUID) async -> RecapRiunione? { nil }
+    public func leggi(_ id: UUID) async -> RecapRiunione? {
+        guard let cartella = await agganci.cartella(id) else { return nil }
+        return await archivio.leggi(in: cartella)
+    }
 
     /// Removes one point from the recap on disk.
-    public func togli(punto: UUID, da id: UUID) async {}
+    public func togli(punto: UUID, da id: UUID) async {
+        guard let cartella = await agganci.cartella(id) else { return }
+        if await archivio.togli(punto, in: cartella) { giro += 1 }
+    }
 
     /// Deletes the recap of a meeting.
-    public func cancella(_ id: UUID) async {}
+    public func cancella(_ id: UUID) async {
+        guard let cartella = await agganci.cartella(id) else { return }
+        await archivio.cancella(in: cartella)
+        giro += 1
+    }
 
     /// Tells the views a recap may have changed on disk without the coordinator writing it (an assistant saved one).
     public func segnala() { giro += 1 }
 
     /// Returns when nothing is queued or running any more.
-    public func attendi() async {}
+    public func attendi() async {
+        while let ciclo { await ciclo.value }
+    }
 
     /// Stops everything and closes the model: the app is quitting.
-    public func chiudi() async {}
+    public func chiudi() async {
+        coda.removeAll()
+        stati.removeAll()
+        pausa?.cancel()
+        guard let lavoro = corrente?.lavoro else { return }
+        lavoro.cancel()
+        await lavoro.value
+    }
+
+    // MARK: the work
+
+    private func svuotaCoda() async {
+        while !coda.isEmpty {
+            guard agganci.libero() else {
+                let attesa = attesa
+                let riposo = Task { _ = try? await Task.sleep(for: attesa) }
+                pausa = riposo
+                await riposo.value
+                pausa = nil
+                continue
+            }
+            let id = coda.removeFirst()
+            let lavoro = Task { await lavora(su: id) }
+            corrente = (id, lavoro)
+            await lavoro.value
+            corrente = nil
+        }
+        // No suspension since the last look at the queue: a request can't fall between the two.
+        ciclo = nil
+    }
+
+    private enum Esito {
+        case scritto
+        /// The meeting no longer exists.
+        case sparita
+        /// Something heavier came up: this meeting starts over later.
+        case interrotto
+    }
+
+    private func lavora(su id: UUID) async {
+        do {
+            let esito = try await componi(id)
+            // The file is there even if the cancellation came while it was being written.
+            if case .scritto = esito { giro += 1 }
+            guard !Task.isCancelled else { return }
+            switch esito {
+            case .scritto, .sparita:
+                stati[id] = nil
+            case .interrotto:
+                stati[id] = .inCoda
+                coda.insert(id, at: 0)
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+            stati[id] = .errore(error as? ErroreRecap ?? .nonParte)
+        }
+    }
+
+    private func componi(_ id: UUID) async throws -> Esito {
+        guard let cartella = await agganci.cartella(id) else { return .sparita }
+        guard let testo = await agganci.testo(id) else { throw ErroreRecap.senzaTesto }
+        let pezzi = ComponiRecap.pezzi(testo.righe)
+        guard !pezzi.isEmpty else { throw ErroreRecap.senzaTesto }
+        try Task.checkCancellation()
+        await agganci.prepara()
+        try Task.checkCancellation()
+        stati[id] = .inCorso(0)
+
+        let (sessione, autore) = try await agganci.apri()
+        // From here on every road goes through one of the two `rilascia` below.
+        let esito: RecapRiunione?
+        do {
+            esito = try await interroga(sessione, autore: autore, testo: testo, pezzi: pezzi, id: id)
+        } catch {
+            await rilascia(sessione)
+            throw error
+        }
+        await rilascia(sessione)
+
+        guard let recap = esito else { return .interrotto }
+        try Task.checkCancellation()
+        try await archivio.scrivi(recap, in: cartella)
+        return .scritto
+    }
+
+    /// Asks the model everything there is to ask. Nil if the Mac stopped being free halfway.
+    private func interroga(
+        _ sessione: any SessioneRecap, autore: RecapRiunione.Autore, testo: TestoRiunione,
+        pezzi: [[TestoRiunione.Riga]], id: UUID
+    ) async throws -> RecapRiunione? {
+        // The model may have opened without noticing the cancellation.
+        try Task.checkCancellation()
+        let lingua = ComponiRecap.lingua(di: testo.righe)
+        let nomi = Set(testo.righe.filter { !$0.testo.isEmpty }.compactMap(\.chi)).sorted()
+        let conRiassunto = agganci.conRiassunto()
+
+        var trovati: [PuntoRecap] = []
+        for (i, pezzo) in pezzi.enumerated() {
+            guard agganci.libero() else { return nil }
+            let domanda = ComponiRecap.domanda(pezzo: pezzo, parte: i + 1, di: pezzi.count, nomi: nomi, lingua: lingua)
+            let risposta = try await sessione.rispondi(domanda)
+            try Task.checkCancellation()
+            trovati += ComponiRecap.punti(dalla: risposta, pezzo: pezzo, lingua: lingua)
+            stati[id] = .inCorso(Double(i + 1) / Double(pezzi.count) * (conRiassunto ? 0.9 : 1))
+        }
+        let punti = ComponiRecap.unisci(trovati)
+
+        var riassunto: String?
+        if conRiassunto, !punti.isEmpty {
+            let domanda = ComponiRecap.domandaRiassunto(punti, lingua: lingua)
+            // An empty answer gets a second chance, not a third.
+            for _ in 0..<2 where riassunto == nil {
+                let risposta = try await sessione.rispondi(domanda).trimmingCharacters(in: .whitespacesAndNewlines)
+                try Task.checkCancellation()
+                if !risposta.isEmpty { riassunto = risposta }
+            }
+        }
+        return RecapRiunione(autore: autore, punti: punti, riassunto: riassunto, impronta: RecapRiunione.impronta(di: testo))
+    }
+
+    /// Closes the model from a task of its own: the work around it may be cancelled, and closing must not be cut short by that.
+    private func rilascia(_ sessione: any SessioneRecap) async {
+        await Task { await sessione.chiudi() }.value
+    }
+}
+
+/// The recap files, off the main actor and one operation at a time: two points removed in a row must not overwrite each other.
+private actor ArchivioRecap {
+    func leggi(in cartella: URL) -> RecapRiunione? { RecapRiunione.leggi(in: cartella) }
+
+    func scrivi(_ recap: RecapRiunione, in cartella: URL) throws {
+        // The last moment a cancelled recap can still be kept off the disk.
+        try Task.checkCancellation()
+        try recap.scrivi(in: cartella)
+    }
+
+    /// False if the recap or the point isn't there.
+    func togli(_ punto: UUID, in cartella: URL) -> Bool {
+        guard var recap = RecapRiunione.leggi(in: cartella), recap.punti.contains(where: { $0.id == punto }) else { return false }
+        recap.punti.removeAll { $0.id == punto }
+        do { try recap.scrivi(in: cartella) } catch { return false }
+        return true
+    }
+
+    func cancella(in cartella: URL) { RecapRiunione.cancella(in: cartella) }
 }
