@@ -45,18 +45,20 @@ struct FinestraVoce: View {
     private let apriRapidi: Bool
     /// Settings opens on the Help tab.
     @State private var aiuto: Bool
+    /// Settings opens on the Meetings tab.
+    @State private var schedaRiunioni = false
     /// `apri` is for previews: the name of the section to show.
     init(ambiente: Ambiente, apri: String? = nil) {
         self.ambiente = ambiente
         let scelta: Sezione = switch apri {
-        case "riunioni", "lettore", "correggi", "revisione": .riunioni
+        case "riunioni", "lettore", "recap", "correggi", "revisione": .riunioni
         case "dizionario", "parola", "rapidi": .dizionario
         case "cerca": .riunioni
         case "impostazioni", "aiuto", "avanzate", "voci": .impostazioni
         default: .dettature
         }
         _sezione = State(initialValue: scelta)
-        apriRiunione = apri == "lettore" || apri == "correggi"
+        apriRiunione = apri == "lettore" || apri == "recap" || apri == "correggi"
         correggiBattuta = apri == "correggi"
         cercaRiunioni = apri == "cerca" ? "schedule" : ""
         apriParola = apri == "parola" ? "Kubernetes" : nil
@@ -80,6 +82,14 @@ struct FinestraVoce: View {
         .tint(.vermiglio)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea(edges: .top)
+        // The meeting reader finds it here; nil without meetings.
+        .environment(ambiente.porteRecap)
+        .onAppear {
+            ambiente.porteRecap?.apriImpostazioni = {
+                schedaRiunioni = true
+                sezione = .impostazioni
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .apriSezione)) { nota in
             guard let nome = nota.object as? String else { return }
             aiuto = nome == "aiuto"
@@ -105,7 +115,7 @@ struct FinestraVoce: View {
             case .dettature: VistaDettature(coordinatore: ambiente.coordinatore)
             case .riunioni: VistaRiunioni(riunioni: ambiente.riunioni, trascrizione: ambiente.trascrizione, apriPrima: apriRiunione, cerca: cercaRiunioni, correggi: correggiBattuta, revisione: apriRevisione)
             case .dizionario: VistaDizionario(archivio: ambiente.archivio, apriParola: apriParola, testiRapidi: apriRapidi)
-            case .impostazioni: Impostazioni(preparazione: ambiente.preparazione, preparazioneVoci: ambiente.preparazioneVoci, trascrizione: ambiente.trascrizione, aiuto: $aiuto, avanzateSubito: apriAvanzate, vociSubito: apriVoci) { ambiente.applicaScelte() }
+            case .impostazioni: Impostazioni(preparazione: ambiente.preparazione, preparazioneVoci: ambiente.preparazioneVoci, trascrizione: ambiente.trascrizione, scarichiRecap: ambiente.porteRecap == nil ? nil : ambiente.scarichiRecap, aiuto: $aiuto, schedaRiunioni: $schedaRiunioni, avanzateSubito: apriAvanzate, vociSubito: apriVoci) { ambiente.applicaScelte() }
             }
         }
         .background(Color.carta)
@@ -705,8 +715,12 @@ private struct Impostazioni: View {
     let preparazioneVoci: Preparazione
     /// Nil without meetings.
     let trascrizione: TrascrizioneRiunioni?
+    /// The downloads of the recap models; nil without meetings.
+    let scarichiRecap: [String: ScaricoRecap]?
     /// Help tab requested from outside: it opens and the request is cleared.
     @Binding var aiuto: Bool
+    /// Same for the Meetings tab, requested from the recap of a meeting.
+    @Binding var schedaRiunioni: Bool
     /// Previews only.
     var avanzateSubito = false
     /// Previews only: the Meetings tab, where the voices are.
@@ -988,6 +1002,11 @@ private struct Impostazioni: View {
                         Nota(testo: "Modello delle voci: WeSpeaker, pyannote e Fluid Inference, licenza CC-BY-4.0, convertito in Core ML.")
                     }
 
+                    if let scarichiRecap {
+                        ImpostazioniRecap(modelli: Ambiente.modelliRecap, scarichi: scarichiRecap, ramGB: Ambiente.ramGB,
+                                          motorePresente: FileManager.default.isExecutableFile(atPath: Ambiente.motoreRecap.path))
+                    }
+
                     if riconosciVoci || !vociConosciute.isEmpty {
                         Gruppo(titolo: "Voci riconosciute") {
                             if vociConosciute.isEmpty {
@@ -1126,7 +1145,7 @@ private struct Impostazioni: View {
                         Riga(nome: "Claude Code") {
                             Button((copiatoPer == "code" ? "Copiato" : "Copia il comando").loc) { copia("claude mcp add staysaid -- \"\(Self.serverAssistenti)\"", per: "code") }
                         }
-                        Nota(testo: "Incollalo nel Terminale: da quel momento Claude Code può cercare e leggere le tue riunioni.")
+                        Nota(testo: "Incollalo nel Terminale: da quel momento Claude Code può cercare e leggere le tue riunioni. Possono salvare il recap di una riunione, e nient'altro.")
                         Divider().opacity(0.5)
                         Riga(nome: "Claude, Cursor e gli altri") {
                             Button((copiatoPer == "json" ? "Copiata" : "Copia la configurazione").loc) {
@@ -1165,7 +1184,7 @@ private struct Impostazioni: View {
                         Nota(testo: "Toglie a Staysaid tutti i permessi di macOS e la riapre dal primo passo, come su un Mac nuovo. Dettature, riunioni e modelli restano.")
                     }
 
-                    Text("Cohere Transcribe 2.0 (Apache 2.0), Nemotron 3 Diarization di NVIDIA (OpenMDW 1.1), transcribe.cpp (MIT).")
+                    Text("Cohere Transcribe 2.0 (Apache 2.0), Nemotron 3 Diarization di NVIDIA (OpenMDW 1.1), transcribe.cpp (MIT), llama.cpp (MIT), Gemma 4 E4B di Google (Apache 2.0), Qwen 3.5 4B di Alibaba (Apache 2.0).")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -1184,6 +1203,7 @@ private struct Impostazioni: View {
         .sfumaBordi()
         }
         .onChange(of: aiuto, initial: true) { if aiuto { scheda = .aiuto; aiuto = false } else if avanzateSubito, scheda == .dettatura { scheda = .avanzate } else if vociSubito, scheda == .dettatura { scheda = .riunioni } }
+        .onChange(of: schedaRiunioni, initial: true) { if schedaRiunioni { scheda = .riunioni; schedaRiunioni = false } }
         // Here and not on the group, and also on appear: the download can finish while you are looking elsewhere.
         .onChange(of: preparazioneVoci.stato, initial: true) { seguiScaricamentoVoci() }
         .confirmationDialog("Cancello tutte le impronte delle voci?", isPresented: $chiedeCancellaVoci, titleVisibility: .visible) {

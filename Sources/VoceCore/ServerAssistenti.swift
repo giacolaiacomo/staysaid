@@ -213,7 +213,7 @@ public struct ServerAssistenti: Sendable {
             try RecapRiunione(autore: .assistente(nome: assistente), punti: punti, riassunto: riassunto, impronta: RecapRiunione.impronta(di: testo))
                 .scrivi(in: dir)
             SegnaleRecap.manda(r.id)
-            return ("Recap saved for \(Self.intestazione(r)): \(punti.count) points" + (riassunto == nil ? "." : ", with a summary."), false)
+            return ("Recap saved for \(Self.intestazione(r)): \(punti.count) \(punti.count == 1 ? "point" : "points")" + (riassunto == nil ? "." : ", with a summary."), false)
         } catch {
             return ((error as? Rifiuto)?.frase ?? "The recap could not be saved.", true)
         }

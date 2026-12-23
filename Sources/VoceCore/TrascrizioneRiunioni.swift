@@ -492,7 +492,34 @@ public final class TrascrizioneRiunioni {
             TrascrizioneRiunioni.rinominaTesto(percorso, nome: nomeFile, riunione: attuale, personePrima: personePrima,
                                                registro: registro)
         }.value
-        if let nuovo, nuovo.path != percorso { try? await archivio.spostaTesto(id, testo: nuovo.path) }
+        guard let nuovo else { return }
+        if nuovo.path != percorso { try? await archivio.spostaTesto(id, testo: nuovo.path) }
+        // The recap carries the same labels as the text: every road that renames a person passes from here.
+        let cartella = registro.deletingLastPathComponent()
+        let cambiato = await Task.detached(priority: .userInitiated) {
+            TrascrizioneRiunioni.rinominaRecap(in: cartella, da: personePrima, a: attuale.persone)
+        }.value
+        if cambiato { SegnaleRecap.manda(id) }
+    }
+
+    /// Brings the people's names into the meeting's recap. False if there is no recap or nothing changed in it.
+    private nonisolated static func rinominaRecap(in cartella: URL, da vecchie: [String: String]?, a nuove: [String: String]?) -> Bool {
+        // The label is the one the text gets: asked of the same code that writes it there.
+        func etichetta(_ numero: String, _ persone: [String: String]?) -> String? {
+            TestoRiunione.leggi(ComponiRiunione.conPersone("[00:00] **Persona \(numero):** -", da: nil, a: persone)).righe.first?.chi
+        }
+        let cambi = Set((vecchie ?? [:]).keys).union((nuove ?? [:]).keys).compactMap { numero -> (prima: String, dopo: String)? in
+            guard let prima = etichetta(numero, vecchie), let dopo = etichetta(numero, nuove), prima != dopo else { return nil }
+            return (prima: prima, dopo: dopo)
+        }.sorted { $0.prima.count > $1.prima.count }
+        guard !cambi.isEmpty, let recap = RecapRiunione.leggi(in: cartella) else { return false }
+        // Through a private character per person, so two people who swap names don't end up as one.
+        let segnaposto = cambi.indices.map { String(UnicodeScalar(UInt32(0xE000 + $0)) ?? "\u{E000}") }
+        var nuovo = recap
+        for (n, cambio) in cambi.enumerated() { nuovo = nuovo.rinominato(da: cambio.prima, a: segnaposto[n]) }
+        for (n, cambio) in cambi.enumerated() { nuovo = nuovo.rinominato(da: segnaposto[n], a: cambio.dopo) }
+        guard nuovo != recap else { return false }
+        return (try? nuovo.scrivi(in: cartella)) != nil
     }
 
     // MARK: outcomes

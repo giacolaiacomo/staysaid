@@ -197,10 +197,15 @@ import Testing
         #expect(recap.punti.isEmpty && recap.riassunto == "Riunione breve.")
     }
 
+    @Test func unPuntoSoloSiDiceAlSingolare() throws {
+        #expect(try salvaRecap([punto()]).testo.hasSuffix(": 1 point."))
+        #expect(try salvaRecap([punto()], riassunto: "Riunione breve.").testo.hasSuffix(": 1 point, with a summary."))
+    }
+
     @Test func ilSecondoRecapSostituisceIlPrimo() throws {
         #expect(try !salvaRecap([punto("decision", "Vecchio")], riassunto: "Vecchio riassunto").errore)
         let e = try salvaRecap([punto("question", "Nuovo")])
-        #expect(!e.errore && e.testo.hasSuffix(": 1 points."))
+        #expect(!e.errore && e.testo.hasSuffix(": 1 point."))
         let recap = try #require(RecapRiunione.leggi(in: dir))
         #expect(recap.punti.map(\.testo) == ["Nuovo"] && recap.riassunto == nil)
     }
