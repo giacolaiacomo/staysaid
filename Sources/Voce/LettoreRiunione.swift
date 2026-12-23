@@ -4,7 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import VoceCore
 
-/// Suona l'audio di una riunione: le due tracce (la tua voce e quella degli altri) partono insieme.
+/// Plays a meeting's audio: the two tracks (your voice and the others') start together.
 @MainActor
 @Observable
 final class Riproduttore {
@@ -15,13 +15,13 @@ final class Riproduttore {
     @ObservationIgnored private var lettori: [AVAudioPlayer] = []
     @ObservationIgnored private var giro: Task<Void, Never>?
 
-    /// Osservata: la vista deve accorgersi di quando l'audio e' pronto.
+    /// Observed: the view must notice when the audio is ready.
     private(set) var disponibile = false
 
     @ObservationIgnored private var misura: Task<Void, Never>?
-    /// Le due tracce mescolate in un file solo, finche' il lettore e' aperto.
+    /// The two tracks mixed into a single file, as long as the player is open.
     @ObservationIgnored private var mescolato: URL?
-    /// Il file da cui tagliare uno spezzone: la traccia unica, o le due mescolate quando sono pronte. Nil nel frattempo.
+    /// The file to cut a clip from: the single track, or the two mixed once ready. Nil in the meantime.
     private(set) var sorgente: URL?
 
     func carica(_ file: [URL]) {
@@ -31,8 +31,8 @@ final class Riproduttore {
         tempo = 0
         disponibile = !lettori.isEmpty
         sorgente = file.count == 1 ? file[0] : nil
-        // Con due tracce si prepara un file solo: voci alla pari, e il microfono aperto solo quando parli tu,
-        // cosi' gli altri non si sentono due volte (dalle casse rientrano nel microfono). Intanto suonano le tracce cosi' come sono.
+        // With two tracks a single file is prepared: voices level, and the mic open only when you speak,
+        // so the others aren't heard twice (from the speakers they leak back into the mic). Meanwhile the tracks play as they are.
         guard let mic = file.first(where: { $0.lastPathComponent.hasPrefix(Traccia.microfono.rawValue) }),
               let sis = file.first(where: { $0.lastPathComponent.hasPrefix(Traccia.sistema.rawValue) }), lettori.count == 2 else { return }
         let uscita = FileManager.default.temporaryDirectory.appendingPathComponent("vocely-ascolto-\(UUID().uuidString).wav")
@@ -47,7 +47,7 @@ final class Riproduttore {
                 try? FileManager.default.removeItem(at: uscita)
                 return
             }
-            // Si passa al file mescolato dal punto in cui si e'.
+            // Switch to the mixed file from the current position.
             let suonava = self.suona
             self.lettori.forEach { $0.stop() }
             self.lettori = [nuovo]
@@ -64,7 +64,7 @@ final class Riproduttore {
         return lettore
     }
 
-    /// Ferma tutto e toglie il file mescolato: l'audio della riunione non resta in giro.
+    /// Stops everything and removes the mixed file: the meeting audio doesn't linger.
     func libera() {
         ferma()
         misura?.cancel()
@@ -85,7 +85,7 @@ final class Riproduttore {
         if suonava { parti() }
     }
 
-    /// Salta a un punto e parte: e' il clic su una battuta.
+    /// Jumps to a point and plays: this is the click on a line.
     func ascolta(da secondi: TimeInterval) {
         vai(a: secondi)
         if !suona { avvia() }
@@ -123,7 +123,7 @@ final class Riproduttore {
         }
     }
 
-    /// Le tracce attive partono allo stesso istante dell'orologio audio.
+    /// Active tracks start at the same instant of the audio clock.
     private func parti() {
         guard let primo = lettori.first else { return }
         let quando = primo.deviceCurrentTime + 0.05
@@ -139,28 +139,28 @@ final class Riproduttore {
     }
 }
 
-/// La trascrizione di una riunione accanto all'elenco: si legge, si cerca, si riascolta da qualunque battuta,
-/// si vede chi parla quando e si danno i nomi alle persone.
+/// A meeting's transcript next to the list: read it, search it, replay from any line,
+/// see who speaks when and name the people.
 struct LettoreRiunione: View {
     let riunione: Riunione
-    /// Nil nelle anteprime: allora non c'e' audio.
+    /// Nil in previews: then there's no audio.
     let riunioni: CoordinatoreRiunioni?
     var trascrizione: TrascrizioneRiunioni? = nil
     var azioni: AzioniRiunione? = nil
-    /// Aperto da una ricerca: il punto da mostrare, in secondi.
+    /// Opened from a search: the point to show, in seconds.
     var apriA: TimeInterval? = nil
-    /// Solo per le anteprime: apre subito la correzione di una battuta.
+    /// Previews only: opens a line's correction right away.
     var correggiSubito = false
     let chiudi: () -> Void
 
-    /// La battuta che si sta correggendo, con il testo e il nome in bozza.
+    /// The line being corrected, with the draft text and name.
     @State private var inModifica: Int?
     @State private var bozza = ""
     @State private var bozzaChi = ""
     @FocusState private var scrive: Bool
     @State private var audioNonSalvato = false
 
-    /// La riga a cui portare il testo appena caricato.
+    /// The row to scroll the just-loaded text to.
     @State private var salto: Int?
     @State private var copiato = false
 
@@ -173,22 +173,22 @@ struct LettoreRiunione: View {
     @State private var nomeNuovo = ""
     @State private var riproduttore = Riproduttore()
     @State private var onda: OndaRiunione?
-    /// Per ogni battuta (id della riga) i tempi delle sue parole. Vuoto per le riunioni trascritte prima.
+    /// For each line (row id) the timings of its words. Empty for meetings transcribed earlier.
     @State private var tempi: [Int: TempiBattuta] = [:]
-    /// Tutte le parole in ordine di tempo: da qui si sa quale si sta ascoltando.
+    /// All words in time order: this tells which one is being heard.
     @State private var passi: [Passo] = []
 
     private struct Passo { let tempo: TimeInterval; let riga: Int; let parola: Int }
 
-    /// Le voci che il riconoscimento crede di conoscere e che aspettano un si' o un no.
+    /// Voices the recognition thinks it knows, waiting for a yes or a no.
     @State private var proposte: [PropostaVoce] = []
 
-    /// Le proposte si richiedono quando cambia la riunione aperta o il nome di una sua persona.
+    /// Proposals are requested when the open meeting changes, or the name of one of its people.
     private struct ChiaveProposte: Equatable { let riunione: UUID; let persone: [String: String]? }
 
     private var file: URL? { riunione.testo.map { URL(fileURLWithPath: $0) } }
 
-    /// Un colore per persona, nell'ordine in cui parlano. «Tu» e' sempre il rosso di Staysaid.
+    /// One color per person, in the order they speak. «Tu» is always Staysaid red.
     private func colore(_ chi: String, suScuro: Bool = false) -> Color {
         if chi == "Tu" { return suScuro ? .brace : .vermiglio }
         let altri = testo.persone.filter { $0 != "Tu" }
@@ -196,20 +196,20 @@ struct LettoreRiunione: View {
         return .persona(n, suScuro: suScuro)
     }
 
-    /// Quanto dura ogni battuta, stimato: il file tiene solo gli inizi.
+    /// How long each line lasts, estimated: the file only keeps the starts.
     private var tratti: [(riga: TestoRiunione.Riga, fine: TimeInterval)] {
         let righe = testo.righe
         let fine = max(riunione.durata, righe.last?.tempo ?? 0)
         return righe.enumerated().map { n, riga in
-            // Il file non dice quando una battuta finisce: al piu' fino alla prossima, e non oltre il tempo
-            // che serve a dire quel testo (circa dodici caratteri al secondo), cosi' i silenzi restano vuoti.
+            // The file doesn't say when a line ends: at most until the next one, and no longer than
+            // it takes to say that text (about twelve characters per second), so silences stay empty.
             if let t = tempi[riga.id] { return (riga, max(t.fine, riga.tempo + 0.5)) }
             let prossima = n + 1 < righe.count ? righe[n + 1].tempo : fine
             return (riga, min(prossima, riga.tempo + max(2, Double(riga.testo.count) / 12)))
         }
     }
 
-    /// Quanta parte del parlato e' di ciascuno, da 0 a 1.
+    /// Each person's share of the speech, from 0 to 1.
     private var quote: [String: Double] {
         var secondi: [String: Double] = [:]
         for tratto in tratti { if let chi = tratto.riga.chi { secondi[chi, default: 0] += max(0, tratto.fine - tratto.riga.tempo) } }
@@ -225,7 +225,7 @@ struct LettoreRiunione: View {
         }
     }
 
-    /// La parola che si sta ascoltando: l'ultima cominciata prima del punto di ascolto.
+    /// The word being heard: the last one started before the playback position.
     private var passo: Passo? {
         guard !passi.isEmpty, riproduttore.suona || riproduttore.tempo > 0 else { return nil }
         let t = riproduttore.tempo + 0.05
@@ -234,14 +234,14 @@ struct LettoreRiunione: View {
         return basso > 0 ? passi[basso - 1] : nil
     }
 
-    /// La battuta che si sta ascoltando. Senza i tempi delle parole: l'ultima iniziata prima del punto di ascolto.
+    /// The line being heard. Without word timings: the last one started before the playback position.
     private var corrente: Int? {
         guard riproduttore.suona || riproduttore.tempo > 0 else { return nil }
         if !passi.isEmpty { return passo?.riga }
         return testo.righe.last { $0.tempo <= riproduttore.tempo + 0.2 }?.id
     }
 
-    /// Mette insieme righe del testo e tempi salvati: valgono solo se le battute sono tante quante.
+    /// Joins text lines and saved timings: valid only if there are as many as there are lines.
     private func allinea(_ salvati: [TempiBattuta]) {
         let battute = testo.righe.filter { $0.chi != nil }
         guard !salvati.isEmpty, salvati.count == battute.count else { tempi = [:]; passi = []; return }
@@ -251,7 +251,7 @@ struct LettoreRiunione: View {
             mappa[riga.id] = t
             let parole = riga.testo.split(separator: " ").count
             guard parole > 0, !t.tempi.isEmpty else { continue }
-            // Il dizionario puo' aver cambiato il numero di parole: allora si va in proporzione.
+            // The dictionary may have changed the number of words: then go by proportion.
             for n in 0..<parole { tutti.append(Passo(tempo: t.tempi[min(t.tempi.count - 1, n * t.tempi.count / parole)], riga: riga.id, parola: n)) }
         }
         tempi = mappa
@@ -345,7 +345,7 @@ struct LettoreRiunione: View {
                         salto = nil
                     }
                     .onChange(of: corrente) { _, nuova in
-                        // Durante l'ascolto il testo segue la voce.
+                        // While playing, the text follows the voice.
                         guard riproduttore.suona, ricerca.isEmpty, soloDi == nil, let nuova else { return }
                         withAnimation(.posa(0.5)) { rullo.scrollTo(nuova, anchor: .center) }
                     }
@@ -362,7 +362,7 @@ struct LettoreRiunione: View {
             if let riunioni {
                 allinea(await riunioni.tempi(per: riunione.id))
                 riproduttore.carica(await riunioni.audio(per: riunione.id))
-                // Aperto da una ricerca: l'audio e il testo sono gia' sul punto trovato, pronti da ascoltare.
+                // Opened from a search: audio and text are already at the found point, ready to play.
                 if let apriA {
                     riproduttore.vai(a: apriA)
                     salto = testo.righe.last { $0.tempo <= apriA }?.id
@@ -370,10 +370,10 @@ struct LettoreRiunione: View {
                 onda = await riunioni.onda(per: riunione.id)
             }
         }
-        // Un nome cambiato riscrive il file: si rilegge il testo, l'audio resta dov'e'.
+        // A changed name rewrites the file: the text is reloaded, the audio stays where it is.
         .onChange(of: riunione.persone) { leggiTesto() }
         .onChange(of: riunione.nome) { leggiTesto() }
-        // Le proposte di una riunione non devono restare a schermo su un'altra.
+        // A meeting's proposals must not stay on screen over another one.
         .onChange(of: riunione.id) { proposte = [] }
         .task(id: ChiaveProposte(riunione: riunione.id, persone: riunione.persone)) {
             let nuove = await trascrizione?.proposteVoci(per: riunione.id) ?? []
@@ -394,7 +394,7 @@ struct LettoreRiunione: View {
         return pezzi.joined(separator: " · ")
     }
 
-    /// Il riquadro scuro dell'ascolto: comandi sopra, sotto l'onda di tutta la riunione con chi parla quando.
+    /// The dark playback box: controls on top, below them the waveform of the whole meeting with who speaks when.
     @ViewBuilder private var barraAudio: some View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
@@ -409,7 +409,7 @@ struct LettoreRiunione: View {
                             .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
-                    // Mentre si corregge una battuta lo spazio e' una lettera, non un comando.
+                    // While correcting a line, space is a character, not a command.
                     .keyboardShortcut(inModifica == nil ? KeyboardShortcut(.space, modifiers: []) : nil)
                     .accessibilityLabel((riproduttore.suona ? "Pausa" : "Ascolta").loc)
                     (Text(verbatim: Self.orologio(riproduttore.tempo)).fontWeight(.bold)
@@ -463,7 +463,7 @@ struct LettoreRiunione: View {
         .accessibilityLabel(nome.loc)
     }
 
-    /// Tutta la riunione in un'onda: ogni barra ha il colore di chi parla li'. Un clic o un trascinamento portano l'ascolto li'.
+    /// The whole meeting in one waveform: each bar takes the color of whoever speaks there. A click or a drag moves playback there.
     private func lineaDelTempo(_ onda: OndaRiunione) -> some View {
         let durata = max(1, max(riproduttore.durata, riunione.durata))
         let chi = parlanti(barre: onda.livelli.count, durata: durata)
@@ -490,7 +490,7 @@ struct LettoreRiunione: View {
         .accessibilityLabel("Linea del tempo".loc)
     }
 
-    /// Chi parla al centro di ogni barra, secondo le battute. Nil dove nessuna battuta copre quel momento.
+    /// Who speaks at the center of each bar, according to the lines. Nil where no line covers that moment.
     private func parlanti(barre: Int, durata: TimeInterval) -> [String?] {
         var esito = [String?](repeating: nil, count: barre)
         for tratto in tratti {
@@ -502,7 +502,7 @@ struct LettoreRiunione: View {
         return esito
     }
 
-    /// Le persone della riunione: quanto ha parlato ciascuna, un clic per leggere solo lei, la matita per darle un nome.
+    /// The meeting's people: how much each one spoke, a click to read only them, the pencil to name them.
     private var persone: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 6) {
@@ -582,17 +582,17 @@ struct LettoreRiunione: View {
         }
     }
 
-    /// Il numero della persona dietro un'etichetta: «Persona 2» e' la 2, un nome gia' dato si cerca tra quelli salvati.
+    /// The person number behind a label: «Persona 2» is 2, an already given name is looked up among the saved ones.
     private func numero(di chi: String) -> Int? {
         if chi.hasPrefix("Persona "), let n = Int(chi.dropFirst("Persona ".count)) { return n }
         return riunione.persone?.first { $0.value == chi }.flatMap { Int($0.key) }
     }
 
-    // MARK: voci riconosciute
+    // MARK: recognized voices
 
-    /// «Persona 1 sembra Sara», con il si' e il no.
+    /// «Persona 1 sounds like Sara», with yes and no.
     private func avvisoVoce(_ proposta: PropostaVoce) -> some View {
-        // L'etichetta come sta nel file: il nome gia' dato, altrimenti «Persona N». E' il verso opposto di `numero(di:)`.
+        // The label as it is in the file: the given name, otherwise «Persona N». It's the reverse of `numero(di:)`.
         let chi = riunione.persone?[String(proposta.numero)] ?? "Persona \(proposta.numero)"
         return HStack(spacing: 8) {
             Image(systemName: "person.wave.2").foregroundStyle(Color.grigio)
@@ -602,7 +602,7 @@ struct LettoreRiunione: View {
             Group {
                 Button("Sì, è %@".loc(proposta.nome)) {
                     guard let trascrizione else { return }
-                    // Con il nome nuovo il filtro sulla vecchia etichetta non troverebbe piu' niente.
+                    // With the new name, the filter on the old label would find nothing.
                     if soloDi == chi { soloDi = nil }
                     Task {
                         await trascrizione.confermaVoce(riunione.id, numero: proposta.numero, nome: proposta.nome)
@@ -619,7 +619,7 @@ struct LettoreRiunione: View {
                 }
                 .buttonStyle(PulsanteCapsula(pieno: false))
             }
-            // Gli stili a capsula non si sbiadiscono da soli quando il pulsante e' spento.
+            // Capsule styles don't dim on their own when the button is disabled.
             .disabled(inModifica != nil)
             .opacity(inModifica == nil ? 1 : 0.5)
         }
@@ -682,9 +682,9 @@ struct LettoreRiunione: View {
         }
     }
 
-    // MARK: citazione
+    // MARK: quote
 
-    /// La frase con chi l'ha detta, il minuto e la riunione: pronta da incollare.
+    /// The sentence with who said it, the minute and the meeting: ready to paste.
     private func cita(_ riga: TestoRiunione.Riga) {
         guard let chi = riga.chi else { return }
         let frase = riga.testo.split(whereSeparator: \.isNewline).joined(separator: " ")
@@ -693,7 +693,7 @@ struct LettoreRiunione: View {
         NSPasteboard.general.setString("«\(frase)»\n— \(chi.nomeMostrato), \(Self.orologio(riga.tempo)) · \(riunione.titolo), \(giorno)", forType: .string)
     }
 
-    /// Salva in un file l'audio della battuta: chi riceve la citazione puo' sentirla.
+    /// Saves the line's audio to a file: whoever gets the quote can hear it.
     private func salvaAudio(_ riga: TestoRiunione.Riga) {
         guard let sorgente = riproduttore.sorgente, let chi = riga.chi else { return }
         let inizio = tempi[riga.id]?.tempi.first ?? riga.tempo
@@ -714,7 +714,7 @@ struct LettoreRiunione: View {
         }
     }
 
-    // MARK: correzione
+    // MARK: correction
 
     private func correggi(_ riga: TestoRiunione.Riga) {
         guard let chi = riga.chi else { return }
@@ -724,13 +724,13 @@ struct LettoreRiunione: View {
         scrive = true
     }
 
-    /// La prossima «Persona N» libera: per una voce che il riconoscimento ha unito a un'altra.
+    /// The next free «Persona N»: for a voice the recognition merged into another.
     private var personaNuova: String {
         let usati = testo.persone.compactMap { $0.hasPrefix("Persona ") ? Int($0.dropFirst(8)) : nil } + (riunione.persone ?? [:]).keys.compactMap { Int($0) }
         return "Persona \((usati.max() ?? 0) + 1)"
     }
 
-    /// La battuta aperta: si riscrive il testo e si sceglie chi l'ha detta. Il minuto non cambia.
+    /// The open line: rewrite the text and pick who said it. The minute doesn't change.
     private func modifica(_ riga: TestoRiunione.Riga) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             Text(Self.orologio(riga.tempo)).font(.system(size: 11.5, weight: .semibold)).monospacedDigit()
@@ -797,12 +797,12 @@ struct LettoreRiunione: View {
         Task {
             await trascrizione.correggi(riunione.id, riga: riga.id, testo: nuovo, chi: nome)
             leggiTesto()
-            // Le parole della battuta sono cambiate: i tempi salvati si rimettono in fila sul testo nuovo.
+            // The line's words changed: the saved timings are realigned to the new text.
             allinea(testo.righe.compactMap { tempi[$0.id] })
         }
     }
 
-    /// Il testo con le parole cercate in evidenza. Con `parola`: quella che si sta ascoltando ha il fondo, quelle dopo sono piu' chiare.
+    /// The text with searched words highlighted. With `parola`: the one being heard has a background, the ones after are lighter.
     private func evidenziato(_ testo: String, parola: Int? = nil) -> AttributedString {
         var uscita = AttributedString(testo)
         if let parola {
@@ -834,21 +834,21 @@ struct LettoreRiunione: View {
         caricato = true
     }
 
-    /// `mm:ss`, con i minuti che superano 59: come nel file.
+    /// `mm:ss`, with minutes going past 59: as in the file.
     private static func orologio(_ secondi: TimeInterval) -> String {
         let totale = max(0, Int(secondi.rounded(.down)))
         return String(format: "%02d:%02d", totale / 60, totale % 60)
     }
 }
 
-/// Una battuta con i suoi comandi, che compaiono passandoci sopra: cita, salva l'audio, correggi.
+/// A line with its controls, which appear on hover: quote, save audio, correct.
 private struct ConMatita<Contenuto: View>: View {
-    /// Solo per le anteprime: i comandi si vedono senza il puntatore.
+    /// Previews only: controls show without the pointer.
     var sempre = false
     let cita: () -> Void
-    /// Nil se l'audio non c'e' o si sta ancora preparando.
+    /// Nil if there's no audio or it's still being prepared.
     let audio: (() -> Void)?
-    /// Nil se il testo non si puo' correggere.
+    /// Nil if the text can't be corrected.
     let correggi: (() -> Void)?
     @ViewBuilder let contenuto: Contenuto
     @State private var sopra = false
@@ -901,7 +901,7 @@ private struct ConMatita<Contenuto: View>: View {
     }
 }
 
-/// Campo di ricerca piccolo, bianco con il bordo.
+/// Small search field, white with a border.
 private struct CampoCerca: View {
     @Binding var testo: String
 
@@ -924,7 +924,7 @@ private struct CampoCerca: View {
 }
 
 extension String {
-    /// Il nome di chi parla come si mostra: nei file resta «Tu» e «Persona N», sullo schermo segue la lingua dell'app.
+    /// The speaker's name as shown: files keep «Tu» and «Persona N», on screen it follows the app's language.
     var nomeMostrato: String {
         if self == "Tu" { return "Tu".loc }
         if hasPrefix("Persona "), let n = Int(dropFirst(8)) { return "Persona %d".loc(n) }

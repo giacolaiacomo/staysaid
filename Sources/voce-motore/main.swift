@@ -2,22 +2,22 @@ import Foundation
 import TranscribeCpp
 import VoceCore
 
-// Uso: voce-motore <modello.gguf> [modello-parlanti.gguf]. Legge richieste da stdin, una riga JSON ciascuna, e risponde su stdout.
+// Usage: voce-motore <modello.gguf> [modello-parlanti.gguf]. Reads requests from stdin, one JSON line each, and answers on stdout.
 guard CommandLine.arguments.count == 2 || CommandLine.arguments.count == 3 else {
     FileHandle.standardError.write(Data("uso: voce-motore <modello.gguf> [modello-parlanti.gguf]\n".utf8)); exit(64)
 }
 
 enum Misure {
     static let frequenza = LettoreWAV.frequenza
-    /// Un blocco di parole dura al massimo dieci minuti.
+    /// A block of words lasts ten minutes at most.
     static let bloccoMax = 10 * 60 * frequenza
-    /// Il taglio si cerca negli ultimi trenta secondi del blocco.
+    /// The cut is searched in the last thirty seconds of the block.
     static let codaTaglio = 30 * frequenza
-    /// Ai parlanti l'audio arriva a pezzi da trenta secondi.
+    /// Speaker detection gets the audio in thirty-second chunks.
     static let passoTurni = 30 * frequenza
 }
 
-/// Parole con gli istanti, in secondi dall'inizio del file. A blocchi, così la memoria non cresce con la durata.
+/// Words with timings, in seconds from the start of the file. In blocks, so memory doesn't grow with duration.
 func parole(_ sessione: Session, _ lettore: LettoreWAV) throws -> [Parola] {
     var risultato: [Parola] = []
     let totale = lettore.campioni
@@ -32,7 +32,7 @@ func parole(_ sessione: Session, _ lettore: LettoreWAV) throws -> [Parola] {
         if fine <= inizio { fine = min(totale, inizio + Misure.bloccoMax) }
         let spostamento = Double(inizio) / Double(Misure.frequenza)
         let blocco = try lettore.leggi(da: inizio, quanti: fine - inizio)
-        // Un blocco di zeri esatti non ha niente da trascrivere.
+        // A block of exact zeros has nothing to transcribe.
         if !blocco.allSatisfy({ $0 == 0 }) {
             let trascrizione = try sessione.run(blocco, options: RunOptions(timestamps: .word, transcriptStyle: .verbatim, language: nil))
             for w in trascrizione.words {
@@ -47,7 +47,7 @@ func parole(_ sessione: Session, _ lettore: LettoreWAV) throws -> [Parola] {
     return risultato
 }
 
-/// Chi parla quando. Il modello numera da 1, noi da 0.
+/// Who speaks when. The model numbers from 1, we from 0.
 func turni(_ sessione: DiarizeSession, _ lettore: LettoreWAV) throws -> [Turno] {
     guard lettore.campioni > 0 else { return [] }
     let flusso = try sessione.stream()
@@ -64,11 +64,11 @@ func turni(_ sessione: DiarizeSession, _ lettore: LettoreWAV) throws -> [Turno] 
         .sorted { $0.inizio < $1.inizio }
 }
 
-// In una funzione: modelli e sessioni vanno liberati prima dell'uscita, altrimenti Metal abortisce.
+// In a function: models and sessions must be freed before exit, otherwise Metal aborts.
 func servi(_ percorso: String, _ percorsoParlanti: String?) throws {
     let modello = try Model(path: percorso)
     let sessione = try modello.session()
-    // Il modello dei parlanti si carica alla prima richiesta di turni.
+    // The speaker model is loaded at the first request for turns.
     var parlanti: (modello: Model, sessione: DiarizeSession)?
     defer { parlanti = nil }
 

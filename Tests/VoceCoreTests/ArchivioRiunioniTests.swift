@@ -4,7 +4,7 @@ import Testing
 
 private struct CestinoRotto: Error {}
 
-/// Cartella temporanea con un «Cestino» finto accanto all'archivio.
+/// Temporary folder with a fake «Cestino» next to the store.
 private struct Banco {
     let radice = FileManager.default.temporaryDirectory.appendingPathComponent("riunioni-\(UUID().uuidString)", isDirectory: true)
     var archivio: URL { radice.appendingPathComponent("archivio", isDirectory: true) }
@@ -28,7 +28,7 @@ private struct Banco {
     }
 }
 
-/// WAV rimasto aperto: intestazione con lunghezze a zero e `secondi` di dati.
+/// WAV left open: header with zero lengths and `secondi` of data.
 private func scriviWAVAperto(_ url: URL, secondi: Double) throws {
     var d = ScrittoreWAV.intestazione(byteDati: 0)
     d.append(Data(count: Int(secondi * 32_000)))
@@ -117,7 +117,7 @@ private func byteDati(_ url: URL) throws -> UInt32 {
     #expect(abs(lista[0].durata - 3) < 0.001)
     #expect(try byteDati(mic) == 64_000)
     #expect(try byteDati(sis) == 96_000)
-    // Salvata: una terza apertura la rilegge uguale.
+    // Saved: a third open reads it back identical.
     let ancora = try await b.apri().riunioni()
     #expect(ancora == lista)
 }
@@ -142,7 +142,7 @@ private func byteDati(_ url: URL) throws -> UInt32 {
     let r = try await archivio.crea(app: nil, inizio: Date())
     let mic = await archivio.file(per: r.id, traccia: .microfono)
     let sis = await archivio.file(per: r.id, traccia: .sistema)
-    // Una cartella al posto del WAV: non si apre in scrittura.
+    // A folder in place of the WAV: it can't be opened for writing.
     try FileManager.default.createDirectory(at: mic, withIntermediateDirectories: true)
     try scriviWAVAperto(sis, secondi: 2)
 
@@ -175,11 +175,11 @@ private func byteDati(_ url: URL) throws -> UInt32 {
     #expect(rotti.count == 1)
     #expect(try Data(contentsOf: dir.appendingPathComponent(rotti[0])) == guasto)
     #expect(contenuto.contains("riunione.json"))
-    // L'audio c'e' ancora, con gli stessi dati (a parte l'intestazione riparata).
+    // The audio is still there, with the same data (apart from the repaired header).
     let audioDopo = try Data(contentsOf: mic)
     #expect(audioDopo.count == audioPrima.count)
     #expect(audioDopo.dropFirst(44) == audioPrima.dropFirst(44))
-    // Alla riapertura successiva il JSON nuovo si legge senza altri rotti.
+    // On the next reopen the new JSON reads without further corrupt ones.
     #expect(try await b.apri().riunioni().count == 1)
     #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasPrefix("riunione.json.rotto-") }.count == 1)
 }
@@ -207,11 +207,11 @@ private func byteDati(_ url: URL) throws -> UInt32 {
     let estranea = b.archivio.appendingPathComponent("Documenti vari", isDirectory: true)
     try fm.createDirectory(at: estranea, withIntermediateDirectories: true)
     try Data("nota".utf8).write(to: estranea.appendingPathComponent("nota.txt"))
-    // JSON rotto e senza audio: non si tocca e non e' una riunione.
+    // Corrupt JSON and no audio: left alone, and it's not a meeting.
     let vuota = b.archivio.appendingPathComponent("2026-01-01 10.00 AAAAAAAA", isDirectory: true)
     try fm.createDirectory(at: vuota, withIntermediateDirectories: true)
     try Data("rotto".utf8).write(to: vuota.appendingPathComponent("riunione.json"))
-    // Un file sciolto nella cartella dell'archivio.
+    // A loose file in the store folder.
     try Data("x".utf8).write(to: b.archivio.appendingPathComponent("sciolto.txt"))
 
     let lista = try await b.apri().riunioni()
@@ -262,9 +262,9 @@ private func byteDati(_ url: URL) throws -> UInt32 {
     #expect(await archivio.libero() > 0)
 }
 
-// MARK: - Trascrizione e audio compresso
+// MARK: - Transcription and compressed audio
 
-/// L'unica riunione vista da un'istanza nuova dell'archivio.
+/// The only meeting as seen by a new store instance.
 private func unica(_ b: Banco) async throws -> Riunione {
     let lista = try await b.apri().riunioni()
     try #require(lista.count == 1)
@@ -289,7 +289,7 @@ private func unica(_ b: Banco) async throws -> Riunione {
     #expect(riletta.testo == "/Users/prova/Riunioni/zoom.md")
     #expect(riletta.erroreTrascrizione == nil)
 
-    // testo nil conserva il percorso che c'era.
+    // nil testo keeps the path that was there.
     try await archivio.aggiorna(r.id, trascrizione: .daFare)
     riletta = try await unica(b)
     #expect(riletta.trascrizione == .daFare)
@@ -314,7 +314,7 @@ private func unica(_ b: Banco) async throws -> Riunione {
     let r = try await archivio.crea(app: nil, inizio: Date())
     try await archivio.chiudi(r.id, durata: 5)
     let dir = await archivio.cartella(per: r.id)
-    // Cartella in sola lettura: il JSON non si riscrive.
+    // Read-only folder: the JSON can't be rewritten.
     try fm.setAttributes([.posixPermissions: 0o500], ofItemAtPath: dir.path)
     defer { try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path) }
 
@@ -339,7 +339,7 @@ private func unica(_ b: Banco) async throws -> Riunione {
     #expect(riaperta.trascrizione == .daFare)
     #expect(riaperta.stato == .completa)
     #expect(riaperta.testo == "/vecchio.md")
-    // Salvata sul disco.
+    // Saved to disk.
     let dati = try Data(contentsOf: dir.appendingPathComponent("riunione.json"))
     #expect(try JSONDecoder().decode(Riunione.self, from: dati).trascrizione == .daFare)
 }
@@ -356,7 +356,7 @@ private func unica(_ b: Banco) async throws -> Riunione {
     #expect(await archivio.audio(per: r.id, traccia: .microfono) == nil)
     try Data("compresso".utf8).write(to: m4a)
     #expect(await archivio.audio(per: r.id, traccia: .microfono) == m4a)
-    // Un WAV con la sola intestazione conta come mancante.
+    // A WAV with only the header counts as missing.
     try ScrittoreWAV.intestazione(byteDati: 0).write(to: wav)
     #expect(await archivio.audio(per: r.id, traccia: .microfono) == m4a)
     try scriviWAVAperto(wav, secondi: 1)
@@ -384,7 +384,7 @@ private func unica(_ b: Banco) async throws -> Riunione {
     let nuovo = try b.apri()
     #expect(await nuovo.riunioni() == prima)
     #expect(try Data(contentsOf: json) == jsonPrima)
-    // La cartella temporanea si legge come /private/var: si confrontano i percorsi risolti.
+    // The temporary folder reads as /private/var: compare resolved paths.
     #expect(await nuovo.audio(per: r.id, traccia: .sistema)?.resolvingSymlinksInPath() == m4a.resolvingSymlinksInPath())
 }
 
@@ -407,11 +407,11 @@ private func unica(_ b: Banco) async throws -> Riunione {
     #expect(abs((lista.first?.durata ?? 0) - 3) <= 0.2)
     #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("riunione.json").path))
     if let id = lista.first?.id {
-        // La cartella temporanea si legge come /private/var: si confrontano i percorsi risolti.
+        // The temporary folder reads as /private/var: compare resolved paths.
     #expect(await nuovo.audio(per: id, traccia: .sistema)?.resolvingSymlinksInPath() == m4a.resolvingSymlinksInPath())
         #expect(await nuovo.audio(per: id, traccia: .microfono) == nil)
     }
-    // Alla riapertura successiva si rilegge uguale.
+    // On the next reopen it reads back identical.
     #expect(try await b.apri().riunioni() == lista)
 }
 

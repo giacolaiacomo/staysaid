@@ -47,7 +47,7 @@ import Testing
         #expect(!invia(p, nil))
         #expect(!invia(punto(finestra: nil, campo: campo), punto(finestra: nil, campo: campo)))
         #expect(!invia(p, punto(finestra: finestra, campo: nil)))
-        // Il campo che non si legge da nessuna delle due parti: basta la finestra.
+        // The field can't be read on either side: the window is enough.
         #expect(invia(punto(finestra: finestra, campo: nil), punto(finestra: finestra, campo: nil)))
     }
 

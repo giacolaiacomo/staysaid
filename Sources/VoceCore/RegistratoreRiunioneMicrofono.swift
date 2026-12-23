@@ -3,8 +3,8 @@ import Foundation
 import os
 import Synchronization
 
-/// Traccia del microfono di una riunione: microfono predefinito → WAV 16 kHz mono allineato a `origine`.
-/// Dopo `avvia` non si arrende: a ogni cambio di dispositivo, risveglio o silenzio del motore riaggancia finché arriva `ferma`.
+/// Mic track of a meeting: default mic → 16 kHz mono WAV aligned to `origine`.
+/// After `avvia` it doesn't give up: on every device change, wake or engine silence it reattaches until `ferma` arrives.
 public actor RegistratoreRiunioneMicrofono: RegistratoreTraccia {
     private enum Stato {
         case ferma
@@ -24,7 +24,7 @@ public actor RegistratoreRiunioneMicrofono: RegistratoreTraccia {
 
     public func avvia(su file: URL, origine: OrigineTempo, suEvento: @escaping @Sendable (EventoTraccia) -> Void) async throws {
         guard case .ferma = stato else { throw ErroreRegistratore.giaInCorso }
-        // Lo stato cambia prima del primo await: un secondo avvia rientrante trova giaInCorso.
+        // State changes before the first await: a reentrant second avvia finds giaInCorso.
         ultimoAvvio += 1
         let id = ultimoAvvio
         stato = .avvio(id, nil)
@@ -35,7 +35,7 @@ public actor RegistratoreRiunioneMicrofono: RegistratoreTraccia {
                                                     suEvento: suEvento)
             stato = .avvio(id, sessione)
             try await sessione.avvia(entro: 3)
-            // Fermata mentre partiva: il file l'ha già chiuso ferma.
+            // Stopped while starting: ferma already closed the file.
             guard inAvvio(id) else { return }
             stato = .registra(sessione)
         } catch {
@@ -74,40 +74,40 @@ public actor RegistratoreRiunioneMicrofono: RegistratoreTraccia {
 
 private let registroRiunioneMicrofono = Logger(subsystem: "voce", category: "riunione-microfono")
 
-// MARK: - Guardiano
+// MARK: - Watchdog
 
-/// Decide quando riagganciare il microfono e quando segnalare `persa` e `ripresa`. Il tempo arriva da fuori
-/// (secondi su un orologio che conta anche il sonno), così si prova senza dispositivo.
+/// Decides when to reattach the mic and when to report `persa` and `ripresa`. Time comes from outside
+/// (seconds on a clock that also counts sleep), so it can be tested without a device.
 struct GuardianoMicrofonoRiunione: Equatable, Sendable {
     static let intervallo: TimeInterval = 0.5
-    /// Senza buffer per tanto, anche senza notifica, il motore si considera fermo.
+    /// With no buffer for this long, even without a notification, the engine counts as stopped.
     static let senzaBuffer: TimeInterval = 1.5
-    /// Un riaggancio che non porta audio entro tanto diventa `persa`.
+    /// A reattach that brings no audio within this long becomes `persa`.
     static let attesaPersa: TimeInterval = 3
 
     enum Tentativo: Equatable, Sendable { case inCorso, riuscito, fallito }
 
     struct Decisione: Equatable, Sendable {
         var riaggancia = false
-        /// La coda del motore non ha risposto: il tentativo nuovo va su una coda nuova.
+        /// The engine queue didn't answer: the new attempt goes on a new queue.
         var codaNuova = false
         var eventi: [EventoTraccia] = []
     }
 
     private(set) var tentativo: Tentativo = .riuscito
     private(set) var ultimoLancio: TimeInterval
-    /// Ultimo buffer o lancio dell'ultimo tentativo, il più recente.
+    /// Last buffer or launch of the last attempt, whichever is later.
     private(set) var ultimoSegno: TimeInterval
     private(set) var inizioBuco: TimeInterval?
     private(set) var persa = false
 
-    /// `t`: lancio del primo motore, già partito.
+    /// `t`: launch of the first engine, already started.
     init(avviatoA t: TimeInterval) {
         ultimoLancio = t
         ultimoSegno = t
     }
 
-    /// Un buffer arrivato a `t`. Quelli di prima dell'ultimo lancio sono del motore sostituito e non contano.
+    /// A buffer arrived at `t`. Those from before the last launch belong to the replaced engine and don't count.
     mutating func buffer(a t: TimeInterval) -> [EventoTraccia] {
         guard t >= ultimoLancio else { return [] }
         ultimoSegno = max(ultimoSegno, t)
@@ -118,20 +118,20 @@ struct GuardianoMicrofonoRiunione: Equatable, Sendable {
         return [.ripresa]
     }
 
-    /// Esito dell'ultimo tentativo lanciato (chi chiama scarta quelli dei tentativi superati).
+    /// Outcome of the last launched attempt (the caller drops those of superseded attempts).
     mutating func esito(riuscito: Bool) {
         guard tentativo == .inCorso else { return }
         tentativo = riuscito ? .riuscito : .fallito
     }
 
-    /// Notifica di cambio dispositivo dal motore corrente. Durante un tentativo non si fa niente:
-    /// se il motore nuovo resta muto ci pensa `controlla`.
+    /// Device change notification from the current engine. Nothing happens during an attempt:
+    /// if the new engine stays silent, `controlla` takes care of it.
     mutating func cambioDispositivo(a t: TimeInterval) -> Decisione {
         guard tentativo != .inCorso else { return Decisione() }
         return riaggancia(a: t, codaNuova: false)
     }
 
-    /// Ogni `intervallo`.
+    /// Every `intervallo`.
     mutating func controlla(a t: TimeInterval) -> Decisione {
         var decisione = Decisione()
         if tentativo == .fallito || t - ultimoSegno >= Self.senzaBuffer {
@@ -144,7 +144,7 @@ struct GuardianoMicrofonoRiunione: Equatable, Sendable {
         return decisione
     }
 
-    /// Il tentativo è partito davvero a `t`, dopo il cambio di generazione.
+    /// The attempt actually started at `t`, after the generation change.
     mutating func lanciato(a t: TimeInterval) {
         ultimoLancio = max(ultimoLancio, t)
         ultimoSegno = max(ultimoSegno, t)
@@ -159,7 +159,7 @@ struct GuardianoMicrofonoRiunione: Equatable, Sendable {
     }
 }
 
-// MARK: - Tempo e taglio
+// MARK: - Time and trimming
 
 enum TempoMicrofonoRiunione {
     private static let nanoPerTick: Double = {
@@ -172,10 +172,10 @@ enum TempoMicrofonoRiunione {
 
     static func ticks(_ secondi: TimeInterval) -> UInt64 { secondi > 0 ? UInt64(secondi * 1e9 / nanoPerTick) : 0 }
 
-    /// Orologio del guardiano: conta anche il sonno, così al risveglio il buco si vede subito.
+    /// Watchdog clock: it also counts sleep, so the gap shows up right after waking.
     static func adesso() -> TimeInterval { secondi(mach_continuous_time()) }
 
-    /// Istante host del primo campione; se il motore non lo dà, arrivo meno la durata del buffer.
+    /// Host time of the first sample; if the engine doesn't give it, arrival minus the buffer's duration.
     static func hostPrimoCampione(_ quando: AVAudioTime, frame: AVAudioFrameCount, frequenza: Double) -> UInt64 {
         if quando.isHostTimeValid { return quando.hostTime }
         let adesso = mach_absolute_time()
@@ -183,8 +183,8 @@ enum TempoMicrofonoRiunione {
         return adesso > durata ? adesso - durata : 0
     }
 
-    /// Quanti campioni del pezzo passare a `ScrittoreAllineato` perché nulla finisca oltre `limite`
-    /// (in campioni dall'origine). Rifà il suo piazzamento: silenzio fino ad `atteso`, taglio in testa, o in coda a `scritti`.
+    /// How many samples of the chunk to pass to `ScrittoreAllineato` so nothing ends past `limite`
+    /// (in samples from the origin). Redoes its placement: silence up to `atteso`, trim at the head, or append at `scritti`.
     static func campioniDaPassare(scritti: Int, atteso: Int, quanti: Int, limite: Int) -> Int {
         let margine = campioni(ScrittoreAllineato.tolleranza)
         let scarto = atteso - scritti
@@ -199,18 +199,18 @@ enum TempoMicrofonoRiunione {
         return min(quanti, max(0, limite - scritti))
     }
 
-    /// Stesso arrotondamento di `ScrittoreAllineato`.
+    /// Same rounding as `ScrittoreAllineato`.
     static func campioni(_ secondi: TimeInterval) -> Int { Int((secondi * Double(ScrittoreWAV.frequenza)).rounded()) }
 }
 
-// MARK: - Convertitore
+// MARK: - Converter
 
-/// Da qualsiasi formato del microfono a 16 kHz mono Int16, con l'istante host del primo campione di ogni pezzo.
-/// L'uscita può essere in ritardo di pochi millisecondi sull'ingresso: lo scrittore allineato la tollera. Una sola coda.
+/// From any mic format to 16 kHz mono Int16, with the host time of each chunk's first sample.
+/// The output may lag the input by a few milliseconds: the aligned writer tolerates it. A single queue.
 final class ConvertitoreMicrofonoRiunione {
     let formatoUscita: AVAudioFormat
     private var convertitore: AVAudioConverter?
-    /// Istante dopo l'ultimo campione consegnato: serve al resto che esce a fine flusso.
+    /// Instant after the last delivered sample: needed for the remainder that comes out at end of stream.
     private var prossimoHost: UInt64?
 
     init?() {
@@ -232,7 +232,7 @@ final class ConvertitoreMicrofonoRiunione {
         esegui(conv, FornituraMicrofonoRiunione(buffer), host: host, consegna)
     }
 
-    /// Chiude il flusso, consegna ciò che il convertitore tiene ancora e lo butta: il prossimo buffer ne crea uno nuovo.
+    /// Closes the stream, delivers what the converter still holds and drops it: the next buffer creates a new one.
     func svuota(consegna: (UnsafeBufferPointer<Int16>, UInt64) -> Void) {
         guard let conv = convertitore else { return }
         convertitore = nil
@@ -266,7 +266,7 @@ final class ConvertitoreMicrofonoRiunione {
     }
 }
 
-/// Ingresso del convertitore: il buffer si consegna una volta sola. Usata da una sola coda.
+/// Converter input: the buffer is delivered only once. Used by a single queue.
 private final class FornituraMicrofonoRiunione: @unchecked Sendable {
     private var buffer: AVAudioPCMBuffer?
     let frame: AVAudioFrameCount
@@ -284,18 +284,18 @@ private final class FornituraMicrofonoRiunione: @unchecked Sendable {
     }
 }
 
-// MARK: - Motore
+// MARK: - Engine
 
-/// Un motore e la sua coda. Se una chiamata di sistema resta bloccata qui, la sessione abbandona il banco
-/// e ne apre uno nuovo; il blocco di smontaggio accodato girerà quando la coda si sblocca.
+/// An engine and its queue. If a system call stays stuck here, the session abandons the bench
+/// and opens a new one; the queued teardown block will run when the queue unblocks.
 private final class BancoMotore: @unchecked Sendable {
     let coda = DispatchQueue(label: "voce.riunione.microfono.motore")
 
-    // Solo su coda.
+    // Only on coda.
     private var motore: AVAudioEngine?
     private var osservatore: (any NSObjectProtocol)?
 
-    /// Smonta il motore precedente del banco e ne avvia uno nuovo sul microfono predefinito.
+    /// Tears down the bench's previous engine and starts a new one on the default mic.
     func aggancia(ricevi: @escaping @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void, cambio: @escaping @Sendable () -> Void) throws {
         smonta()
         let nuovo = AVAudioEngine()
@@ -330,11 +330,11 @@ private final class BancoMotore: @unchecked Sendable {
     }
 }
 
-// MARK: - Sessione
+// MARK: - Session
 
-/// Una registrazione. Tre code, ogni proprietà toccata da una sola, da qui `@unchecked Sendable`:
-/// `codaControllo` (guardiano e generazioni, mai chiamate di sistema), la coda del banco corrente (motore),
-/// `codaScrittura` (convertitore e file). Il thread audio legge solo gli atomici.
+/// One recording. Three queues, each property touched by only one, hence `@unchecked Sendable`:
+/// `codaControllo` (watchdog and generations, never system calls), the current bench's queue (engine),
+/// `codaScrittura` (converter and file). The audio thread only reads the atomics.
 private final class SessioneRiunioneMicrofono: @unchecked Sendable {
     private static let massimoCodeAbbandonate = 4
 
@@ -342,11 +342,11 @@ private final class SessioneRiunioneMicrofono: @unchecked Sendable {
     private let codaScrittura = DispatchQueue(label: "voce.riunione.microfono.scrittura")
     private let codaEventi = DispatchQueue(label: "voce.riunione.microfono.eventi")
 
-    /// Generazione del motore i cui buffer si accettano; 0 a sessione chiusa.
+    /// Generation of the engine whose buffers are accepted; 0 when the session is closed.
     private let generazioneAttiva = Atomic<Int>(0)
-    /// `mach_continuous_time` dell'ultimo buffer accettato.
+    /// `mach_continuous_time` of the last accepted buffer.
     private let ultimoArrivo = Atomic<UInt64>(0)
-    /// Istante host di `ferma`; 0 finché non arriva.
+    /// Host time of `ferma`; 0 until it arrives.
     private let fineHost = Atomic<UInt64>(0)
 
     private let file: URL
@@ -355,7 +355,7 @@ private final class SessioneRiunioneMicrofono: @unchecked Sendable {
     private let controllo: ControlloTracce
     private let suEvento: @Sendable (EventoTraccia) -> Void
 
-    // Solo su codaControllo.
+    // Only on codaControllo.
     private var banco = BancoMotore()
     private var generazione = 0
     private var guardiano = GuardianoMicrofonoRiunione(avviatoA: 0)
@@ -365,7 +365,7 @@ private final class SessioneRiunioneMicrofono: @unchecked Sendable {
     private var codeAbbandonate = 0
     private var timer: (any DispatchSourceTimer)?
 
-    // Solo su codaScrittura.
+    // Only on codaScrittura.
     private let scrittore: ScrittoreAllineato
     private let convertitore: ConvertitoreMicrofonoRiunione
     private var generazioneScrittura = 0
@@ -384,7 +384,7 @@ private final class SessioneRiunioneMicrofono: @unchecked Sendable {
         self.suEvento = suEvento
     }
 
-    // MARK: Avvio e arresto
+    // MARK: Start and stop
 
     func avvia(entro limite: TimeInterval) async throws {
         let (gen, banco) = await sulControllo { () -> (Int, BancoMotore) in
@@ -401,7 +401,7 @@ private final class SessioneRiunioneMicrofono: @unchecked Sendable {
         await sulControllo { self.partiGuardiano() }
     }
 
-    /// Ferma il motore (al più 2 s di attesa), svuota coda e convertitore, scarta oltre `host`, riempie fino a `host`, chiude.
+    /// Stops the engine (waits 2 s at most), drains queue and converter, discards past `host`, pads up to `host`, closes.
     func ferma(a host: UInt64) async -> TimeInterval {
         fineHost.store(max(host, 1), ordering: .sequentiallyConsistent)
         let banco = await sulControllo { () -> BancoMotore in
@@ -410,16 +410,16 @@ private final class SessioneRiunioneMicrofono: @unchecked Sendable {
             self.timer = nil
             return self.banco
         }
-        // Se la coda del motore è bloccata si chiude il file lo stesso: lo smontaggio girerà quando si sblocca.
+        // If the engine queue is stuck the file is closed anyway: teardown will run when it unblocks.
         _ = try? await Self.esegui(su: banco.coda, entro: 2) { banco.smonta() }
         generazioneAttiva.store(0, ordering: .sequentiallyConsistent)
-        // La coda è seriale: questo blocco gira dopo tutti i buffer già consegnati.
+        // The queue is serial: this block runs after all buffers already delivered.
         return await withCheckedContinuation { continuazione in
             codaScrittura.async { continuazione.resume(returning: self.chiudi(a: host)) }
         }
     }
 
-    /// Avvio fallito o scaduto: niente più audio, file chiuso e cancellato (salvo che lo stia chiudendo `ferma`).
+    /// Start failed or timed out: no more audio, file closed and deleted (unless `ferma` is closing it).
     private func abbandona() {
         generazioneAttiva.store(0, ordering: .sequentiallyConsistent)
         codaControllo.async {
@@ -437,11 +437,11 @@ private final class SessioneRiunioneMicrofono: @unchecked Sendable {
         }
     }
 
-    // MARK: Controllo (codaControllo)
+    // MARK: Control (codaControllo)
 
     private func partiGuardiano() {
         guard !finita else { return }
-        // Il conto del silenzio parte a motore avviato, non dalla richiesta: un avvio lento non fa scattare un riaggancio.
+        // The silence count starts once the engine is running, not at the request: a slow start doesn't trigger a reattach.
         guardiano = GuardianoMicrofonoRiunione(avviatoA: TempoMicrofonoRiunione.adesso())
         avviata = true
         let t = DispatchSource.makeTimerSource(queue: codaControllo)
@@ -452,7 +452,7 @@ private final class SessioneRiunioneMicrofono: @unchecked Sendable {
         t.resume()
     }
 
-    /// Il timer usa l'orologio che si ferma col Mac: al risveglio riparte e il guardiano vede il buco.
+    /// The timer uses the clock that stops with the Mac: after waking it resumes and the watchdog sees the gap.
     private func controlla() {
         guard avviata, !finita else { return }
         let arrivo = ultimoArrivo.load(ordering: .acquiring)
@@ -482,7 +482,7 @@ private final class SessioneRiunioneMicrofono: @unchecked Sendable {
     private func lancia(codaNuova: Bool) {
         generazione += 1
         let gen = generazione
-        // Da qui il motore vecchio non consegna più niente.
+        // From here on the old engine delivers nothing more.
         generazioneAttiva.store(gen, ordering: .sequentiallyConsistent)
         if codaNuova {
             if codeAbbandonate < Self.massimoCodeAbbandonate {
@@ -495,7 +495,7 @@ private final class SessioneRiunioneMicrofono: @unchecked Sendable {
                 banco = BancoMotore()
                 registroRiunioneMicrofono.error("coda del motore bloccata, se ne usa una nuova")
             } else {
-                // Troppe code ancora bloccate: il tentativo aspetta in fila invece di occupare altri thread.
+                // Too many queues still stuck: the attempt waits in line instead of taking more threads.
                 registroRiunioneMicrofono.error("code del motore bloccate, tentativo in fila")
             }
         }
@@ -513,10 +513,10 @@ private final class SessioneRiunioneMicrofono: @unchecked Sendable {
         }
     }
 
-    // MARK: Motore (coda del banco)
+    // MARK: Engine (bench queue)
 
     private func aggancia(_ banco: BancoMotore, generazione gen: Int) throws {
-        // Tentativo già superato: non si tocca il motore, ci pensa quello nuovo.
+        // Attempt already superseded: leave the engine alone, the new one handles it.
         guard generazioneAttiva.load(ordering: .sequentiallyConsistent) == gen else { throw ErroreRegistratore.nessunMicrofono }
         try banco.aggancia(
             ricevi: { [weak self] buffer, quando in self?.ricevi(buffer, quando: quando, generazione: gen) },
@@ -526,12 +526,12 @@ private final class SessioneRiunioneMicrofono: @unchecked Sendable {
             })
     }
 
-    // MARK: Callback audio
+    // MARK: Audio callbacks
 
-    /// Thread audio: niente disco, niente lock, niente attese. Copia il buffer e lo passa alla coda di scrittura.
+    /// Audio thread: no disk, no locks, no waits. Copies the buffer and hands it to the writing queue.
     private func ricevi(_ buffer: AVAudioPCMBuffer, quando: AVAudioTime, generazione gen: Int) {
-        // L'orologio si legge prima della generazione: un buffer vecchio che passa il controllo ha un arrivo
-        // precedente al lancio del motore nuovo, e il guardiano lo ignora.
+        // The clock is read before the generation: an old buffer that passes the check has an arrival
+        // earlier than the new engine's launch, and the watchdog ignores it.
         let arrivo = mach_continuous_time()
         guard generazioneAttiva.load(ordering: .sequentiallyConsistent) == gen, let copia = Self.copia(buffer) else { return }
         let host = TempoMicrofonoRiunione.hostPrimoCampione(quando, frame: buffer.frameLength, frequenza: buffer.format.sampleRate)
@@ -564,13 +564,13 @@ private final class SessioneRiunioneMicrofono: @unchecked Sendable {
         return copia
     }
 
-    // MARK: Scrittura (codaScrittura)
+    // MARK: Writing (codaScrittura)
 
     private func scrivi(_ pacchetto: PacchettoMicrofonoRiunione) {
-        // Mai un buffer di un motore vecchio dopo quelli del nuovo.
+        // Never a buffer from an old engine after the new one's.
         guard !chiusa, pacchetto.generazione >= generazioneScrittura else { return }
         if pacchetto.generazione != generazioneScrittura {
-            // Motore nuovo: il resto del convertitore vecchio va scritto prima di cambiarlo.
+            // New engine: the old converter's remainder must be written before replacing it.
             convertitore.svuota { campioni, host in self.consegna(campioni, host: host) }
             generazioneScrittura = pacchetto.generazione
         }
@@ -591,7 +591,7 @@ private final class SessioneRiunioneMicrofono: @unchecked Sendable {
         }
         do {
             if muto.inMuto || controllo.inPausa {
-                // In muto nella chiamata o in pausa: la voce non arriva mai al disco, il tempo si'.
+                // Muted in the call or paused: the voice never reaches the disk, the time does.
                 try [Int16](repeating: 0, count: pezzo.count).withUnsafeBufferPointer { try scrittore.scrivi($0, host: host) }
                 controllo.misura([0], traccia: .microfono)
                 if muto.inMuto, !controllo.inPausa { controllo.misuraInMuto(pezzo) }
@@ -612,7 +612,7 @@ private final class SessioneRiunioneMicrofono: @unchecked Sendable {
         return scrittore.durata
     }
 
-    /// Una volta sola; le scritture seguenti si ritentano lo stesso.
+    /// Only once; later writes are retried anyway.
     private func segnalaScritturaFallita() {
         guard !scritturaFallitaSegnalata else { return }
         scritturaFallitaSegnalata = true
@@ -620,7 +620,7 @@ private final class SessioneRiunioneMicrofono: @unchecked Sendable {
         emetti(.scritturaFallita)
     }
 
-    // MARK: Eventi e attese
+    // MARK: Events and waits
 
     private func emetti(_ eventi: [EventoTraccia]) {
         for evento in eventi { emetti(evento) }
@@ -631,14 +631,14 @@ private final class SessioneRiunioneMicrofono: @unchecked Sendable {
         codaEventi.async { suEvento(evento) }
     }
 
-    /// `codaControllo` non fa chiamate di sistema: l'attesa è sempre breve.
+    /// `codaControllo` makes no system calls: the wait is always short.
     private func sulControllo<T: Sendable>(_ lavoro: @escaping @Sendable () -> T) async -> T {
         await withCheckedContinuation { continuazione in
             codaControllo.async { continuazione.resume(returning: lavoro()) }
         }
     }
 
-    /// Esegue `lavoro` su `coda`. Se non finisce entro `limite` riprende con `nessunMicrofono` senza aspettarlo.
+    /// Runs `lavoro` on `coda`. If it doesn't finish within `limite`, resumes with `nessunMicrofono` without waiting for it.
     private static func esegui<T: Sendable>(su coda: DispatchQueue, entro limite: TimeInterval, _ lavoro: @escaping @Sendable () throws -> T) async throws -> T {
         try await withCheckedThrowingContinuation { continuazione in
             let unica = RipresaMicrofonoRiunione(continuazione)
@@ -650,7 +650,7 @@ private final class SessioneRiunioneMicrofono: @unchecked Sendable {
     }
 }
 
-/// Buffer copiato dalla callback; passa a una sola coda, che ne diventa l'unica proprietaria.
+/// Buffer copied by the callback; it moves to a single queue, which becomes its only owner.
 private struct PacchettoMicrofonoRiunione: @unchecked Sendable {
     let buffer: AVAudioPCMBuffer
     let generazione: Int

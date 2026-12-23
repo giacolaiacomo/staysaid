@@ -1,10 +1,10 @@
 #!/bin/bash
-# Fa prodotti/Staysaid.dmg da dare ad altri (firma Developer ID, notarizzazione di Apple, ricevuta attaccata)
-# e prodotti/appcast.xml, l'elenco che l'app legge per aggiornarsi. I due file vanno nel rilascio v<versione> su GitHub.
-# Non installa niente su questo Mac e non pubblica niente.
+# Builds prodotti/Staysaid.dmg to give to others (Developer ID signature, Apple notarization, stapled ticket)
+# and prodotti/appcast.xml, the list the app reads to update itself. Both files go into the v<versione> release on GitHub.
+# Installs nothing on this Mac and publishes nothing.
 #
-# Una volta sola, a mano (chiede la password per le app di appleid.apple.com e la tiene nel portachiavi):
-#   xcrun notarytool store-credentials voce-notary --apple-id <la tua mail Apple> --team-id 853ZZ3CH23
+# Once only, by hand (asks for the app-specific password from appleid.apple.com and keeps it in the keychain):
+#   xcrun notarytool store-credentials voce-notary --apple-id <your Apple email> --team-id 853ZZ3CH23
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -14,7 +14,7 @@ APP=${PRODOTTI:-prodotti}/Staysaid.app
 VERSIONE="$(defaults read "$PWD/$APP/Contents/Info" CFBundleShortVersionString)"
 DMG="${PRODOTTI:-prodotti}/Staysaid.dmg"
 
-# Le novita' di questa versione, da CHANGELOG.md: vanno nella finestra di aggiornamento e nel rilascio su GitHub.
+# This version's release notes, from CHANGELOG.md: they go into the update window and the GitHub release.
 awk -v v="## $VERSIONE" '$0 == v { dentro = 1; next } /^## / { dentro = 0 } dentro && NF' CHANGELOG.md > ${PRODOTTI:-prodotti}/novita.md
 [ -s ${PRODOTTI:-prodotti}/novita.md ] || { echo "rilascio: manca la sezione «## $VERSIONE» in CHANGELOG.md" >&2; exit 1; }
 NOVITA="<ul>$(sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's|^- \(.*\)$|<li>\1</li>|' ${PRODOTTI:-prodotti}/novita.md)</ul>"
@@ -24,14 +24,14 @@ if ! xcrun notarytool history --keychain-profile "$PROFILO" >/dev/null 2>&1; the
     exit 2
 fi
 
-# Prima l'app, con la ricevuta attaccata: si apre anche senza rete.
+# The app first, with the ticket stapled: it opens even offline.
 BANCO="$(mktemp -d)"
 trap 'rm -rf "$BANCO"' EXIT
 ditto -c -k --keepParent "$APP" "$BANCO/Staysaid.zip"
 xcrun notarytool submit "$BANCO/Staysaid.zip" --keychain-profile "$PROFILO" --wait
 xcrun stapler staple "$APP"
 
-# La DMG con la sua finestra: sfondo, app a sinistra, Applicazioni a destra.
+# The DMG with its window: background, app on the left, Applications on the right.
 rm -f "$DMG"
 VENV=.build/dmgvenv
 [ -x "$VENV/bin/dmgbuild" ] || { python3 -m venv "$VENV" && "$VENV/bin/pip" -q install dmgbuild; }
@@ -44,7 +44,7 @@ xcrun notarytool submit "$DMG" --keychain-profile "$PROFILO" --wait
 xcrun stapler staple "$DMG"
 spctl -a -t open --context context:primary-signature -v "$DMG"
 
-# L'elenco degli aggiornamenti: una voce sola, firmata con la chiave EdDSA del portachiavi (dopo la ricevuta, che cambia il file).
+# The update list: a single entry, signed with the EdDSA key from the keychain (after stapling, which changes the file).
 REPO="https://github.com/giacolaiacomo/staysaid"
 FIRMA_EDDSA="$(.build/artifacts/sparkle/Sparkle/bin/sign_update --account vocely "$DMG")"
 [[ "$FIRMA_EDDSA" =~ sparkle:edSignature=\"[^\"]+\"\ length=\"[0-9]+\" ]] || { echo "rilascio: firma dell'aggiornamento inattesa" >&2; exit 1; }

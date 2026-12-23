@@ -4,11 +4,11 @@ import UniformTypeIdentifiers
 
 public enum ErroreImportazione: Error, Equatable, Sendable {
     case nessunAudio
-    /// Piu' file di quanti se ne sanno assegnare alle due tracce.
+    /// More files than can be assigned to the two tracks.
     case troppiFile
-    /// Nome del file che non si apre come audio.
+    /// Name of the file that doesn't open as audio.
     case illeggibile(String)
-    /// Nome del file senza campioni.
+    /// Name of the file with no samples.
     case vuoto(String)
 
     public var messaggio: String {
@@ -21,10 +21,10 @@ public enum ErroreImportazione: Error, Equatable, Sendable {
     }
 }
 
-/// Porta nell'archivio una riunione registrata altrove, come se l'avesse registrata Voce.
+/// Brings a meeting recorded elsewhere into the store, as if Staysaid had recorded it.
 public enum ImportaRiunione {
-    /// Le tracce da importare. Con un file solo e' tutta la riunione: va nella traccia degli altri,
-    /// che distingue le persone, e nessuno risulta «Tu».
+    /// The tracks to import. A single file is the whole meeting: it goes into the others' track,
+    /// which tells people apart, and nobody shows up as «Tu».
     public struct Tracce: Equatable, Sendable {
         public let microfono: URL?
         public let sistema: URL
@@ -33,12 +33,12 @@ public enum ImportaRiunione {
 
     public enum Scelta: Equatable, Sendable {
         case pronta(Tracce)
-        /// Due file senza un nome che dica quale e' il microfono: lo sceglie la persona.
+        /// Two files with no name saying which one is the mic: the person chooses.
         case daChiedere(URL, URL)
     }
 
-    /// Dai file e dalle cartelle scelti alle tracce. Una cartella vale per i file audio che contiene, senza sottocartelle.
-    /// Il nome decide la traccia: «mic», «microfono», «microphone» per il microfono; «system», «sistema» per gli altri.
+    /// From the chosen files and folders to tracks. A folder stands for the audio files it contains, without subfolders.
+    /// The name decides the track: «mic», «microfono», «microphone» for the mic; «system», «sistema» for the others.
     public static func scegli(_ selezione: [URL]) throws -> Scelta {
         let audio = fileAudio(in: selezione)
         guard let primo = audio.first else { throw ErroreImportazione.nessunAudio }
@@ -59,13 +59,13 @@ public enum ImportaRiunione {
         return .daChiedere(audio[0], audio[1])
     }
 
-    /// Converte le tracce nell'archivio e chiude la riunione, pronta da trascrivere.
-    /// Se qualcosa non riesce l'archivio resta com'era; gli originali non si toccano mai.
+    /// Converts the tracks into the store and closes the meeting, ready to transcribe.
+    /// If something fails the store stays as it was; the originals are never touched.
     public static func importa(_ tracce: Tracce, in archivio: ArchivioRiunioni) async throws -> Riunione {
         var coppie: [(Traccia, URL)] = [(.sistema, tracce.sistema)]
         if let microfono = tracce.microfono { coppie.append((.microfono, microfono)) }
 
-        // Prima si controlla che tutto si apra: un file sbagliato non deve lasciare una riunione vuota.
+        // First check that everything opens: a bad file must not leave an empty meeting.
         var durataStimata: TimeInterval = 0
         for (_, url) in coppie { durataStimata = max(durataStimata, try durata(di: url)) }
         let inizio = inizio(di: coppie.map(\.1), durata: durataStimata)
@@ -76,7 +76,7 @@ public enum ImportaRiunione {
             for (traccia, url) in coppie {
                 let destinazione = await archivio.file(per: riunione.id, traccia: traccia)
                 let d = try await Task.detached(priority: .utility) { try converti(url, in: destinazione) }.value
-                // Come le tracce registrate: leggibili solo dall'utente.
+                // Like recorded tracks: readable only by the user.
                 try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destinazione.path)
                 durata = max(durata, d)
             }
@@ -91,7 +91,7 @@ public enum ImportaRiunione {
         }
     }
 
-    // MARK: - Scelta dei file
+    // MARK: - File selection
 
     static func fileAudio(in selezione: [URL]) -> [URL] {
         var visti = Set<String>()
@@ -105,7 +105,7 @@ public enum ImportaRiunione {
             } else {
                 candidati = [url]
             }
-            // Percorso vero: la stessa cartella vista da un collegamento conta una volta.
+            // Real path: the same folder seen through a link counts once.
             for c in candidati.map({ $0.resolvingSymlinksInPath() }) where eAudio(c) && visti.insert(c.path).inserted {
                 esito.append(c)
             }
@@ -119,7 +119,7 @@ public enum ImportaRiunione {
         return tipo.conforms(to: .audio)
     }
 
-    /// Dalle parole intere del nome, senza estensione. Nil se il nome non lo dice.
+    /// From the whole words of the name, without extension. Nil if the name doesn't say.
     static func traccia(dalNome url: URL) -> Traccia? {
         let parole = Set(url.deletingPathExtension().lastPathComponent.lowercased()
             .split(whereSeparator: { !$0.isLetter }).map(String.init))
@@ -129,7 +129,7 @@ public enum ImportaRiunione {
         return microfono ? .microfono : .sistema
     }
 
-    // MARK: - Tempi
+    // MARK: - Times
 
     private static func durata(di url: URL) throws -> TimeInterval {
         try autoreleasepool {
@@ -141,8 +141,8 @@ public enum ImportaRiunione {
         }
     }
 
-    /// Il file nasce quando la registrazione comincia e si modifica per l'ultima volta quando finisce.
-    /// Una copia ha la data di creazione della copia, piu' tarda: vince allora la modifica meno la durata.
+    /// The file is created when recording starts and last modified when it ends.
+    /// A copy has the copy's creation date, which is later: then modification minus duration wins.
     static func inizio(di file: [URL], durata: TimeInterval) -> Date {
         var date: [Date] = []
         for url in file {
@@ -153,10 +153,10 @@ public enum ImportaRiunione {
         return date.min() ?? Date().addingTimeInterval(-durata)
     }
 
-    // MARK: - Conversione
+    // MARK: - Conversion
 
-    /// Qualsiasi audio che macOS sa leggere → WAV 16 kHz mono 16 bit. I canali si mescolano, non se ne perde nessuno.
-    /// Restituisce la durata scritta. Lavoro bloccante: da chiamare fuori dal main.
+    /// Any audio macOS can read → 16 kHz mono 16-bit WAV. Channels are mixed, none is lost.
+    /// Returns the written duration. Blocking work: call it off the main thread.
     static func converti(_ sorgente: URL, in wav: URL) throws -> TimeInterval {
         let nome = sorgente.lastPathComponent
         return try autoreleasepool {
@@ -190,8 +190,8 @@ public enum ImportaRiunione {
         }
     }
 
-    /// Dà al convertitore un tratto alla volta: la memoria non cresce con la durata.
-    /// Usata da un thread solo, dentro `converti`.
+    /// Feeds the converter one chunk at a time: memory doesn't grow with duration.
+    /// Used by a single thread, inside `converti`.
     private final class Lettura: @unchecked Sendable {
         static let campioniPerTratto: AVAudioFrameCount = 65_536
         private let file: AVAudioFile

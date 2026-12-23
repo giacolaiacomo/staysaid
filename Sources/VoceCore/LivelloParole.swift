@@ -1,8 +1,8 @@
 import Foundation
 
-/// Quanto forte si sente ogni parola in una traccia.
+/// How loud each word sounds in a track.
 public enum LivelloParole {
-    /// Per ogni parola il livello più alto su finestre di 0,1 s, da 0 a 1. Legge solo i tratti delle parole.
+    /// For each word, the highest level over 0.1 s windows, from 0 to 1. Reads only the words' stretches.
     public static func picchi(_ parole: [Parola], audio: URL) throws -> [Float] {
         let wav = try LettoreWAV(audio)
         let f = Double(LettoreWAV.frequenza)

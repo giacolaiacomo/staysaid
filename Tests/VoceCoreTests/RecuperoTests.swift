@@ -14,6 +14,6 @@ import Testing
     #expect(trovate.map(\.id) == [id])
     #expect(trovate.first?.durata == 2)
     #expect(trovate.first?.testo == nil)
-    // Una terza apertura non la raddoppia.
+    // A third open doesn't duplicate it.
     #expect(await (try Archivio(cartella: cartella)).dettature().count == 1)
 }

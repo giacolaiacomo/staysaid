@@ -5,7 +5,7 @@ import Testing
 
 private typealias Guardiano = GuardianoMicrofonoRiunione
 
-// Le chiamate mutating stanno fuori da #expect: la macro può passare il ricevente come `$0` immutabile.
+// Mutating calls stay outside #expect: the macro may pass the receiver as an immutable `$0`.
 @Suite struct GuardianoMicrofonoRiunioneTests {
     @Test func conBufferRegolariNonRiaggancia() {
         var g = Guardiano(avviatoA: 0)
@@ -38,7 +38,7 @@ private typealias Guardiano = GuardianoMicrofonoRiunione
         let d = g.cambioDispositivo(a: 10)
         #expect(d.riaggancia)
         #expect(!d.codaNuova)
-        // Durante il tentativo una seconda notifica non fa niente.
+        // During the attempt a second notification does nothing.
         let seconda = g.cambioDispositivo(a: 10.1)
         #expect(seconda == Guardiano.Decisione())
     }
@@ -68,7 +68,7 @@ private typealias Guardiano = GuardianoMicrofonoRiunione
         #expect(a25.eventi.isEmpty)
         let a30 = g.controlla(a: 3.0)
         #expect(a30.eventi.isEmpty)
-        // Motore partito ma muto: dopo 1,5 s si riaggancia, il buco resta aperto.
+        // Engine started but silent: after 1.5 s it reattaches, the gap stays open.
         let a35 = g.controlla(a: 3.5)
         #expect(a35.riaggancia)
         g.esito(riuscito: true)
@@ -108,7 +108,7 @@ private typealias Guardiano = GuardianoMicrofonoRiunione
         var g = Guardiano(avviatoA: 0)
         let primo = g.cambioDispositivo(a: 0)
         #expect(primo.riaggancia)
-        // Nessun esito: la chiamata di sistema non torna.
+        // No outcome: the system call doesn't return.
         let a05 = g.controlla(a: 0.5)
         #expect(!a05.riaggancia)
         let a10 = g.controlla(a: 1.0)
@@ -116,7 +116,7 @@ private typealias Guardiano = GuardianoMicrofonoRiunione
         let d = g.controlla(a: 1.5)
         #expect(d.riaggancia)
         #expect(d.codaNuova)
-        // Il tentativo sulla coda nuova parte: niente persa prima dei 3 s dal primo riaggancio.
+        // The attempt on the new queue starts: no persa before 3 s from the first reattach.
         g.esito(riuscito: true)
         let a20 = g.controlla(a: 2.0)
         #expect(a20 == Guardiano.Decisione())
@@ -154,7 +154,7 @@ private typealias Guardiano = GuardianoMicrofonoRiunione
     @Test func risveglioDopoUnSonnoLungo() {
         var g = Guardiano(avviatoA: 0)
         _ = g.buffer(a: 10)
-        // L'orologio del guardiano conta il sonno: al primo controllo dopo il risveglio si riaggancia.
+        // The watchdog clock counts sleep: at the first check after waking it reattaches.
         let d = g.controlla(a: 3_600)
         #expect(d.riaggancia)
         #expect(d.eventi.isEmpty)
@@ -195,7 +195,7 @@ private typealias Guardiano = GuardianoMicrofonoRiunione
         }
         conv.svuota(consegna: raccogli)
 
-        // 2 s a 16 kHz, a meno di 10 ms.
+        // 2 s at 16 kHz, within 10 ms.
         #expect(abs(totale - 32_000) <= 160)
         #expect(picco > 8_000)
         #expect(istanti.first.map { $0 >= inizio } == true)
@@ -247,13 +247,13 @@ private typealias Guardiano = GuardianoMicrofonoRiunione
     }
 
     @Test func taglioDopoIlSilenzioDiRiempimento() {
-        // Buco di 1 s: lo scrittore mette silenzio fino ad atteso, poi il pezzo.
+        // 1 s gap: the writer adds silence up to atteso, then the chunk.
         #expect(TempoMicrofonoRiunione.campioniDaPassare(scritti: 0, atteso: 16_000, quanti: 800, limite: 16_400) == 400)
         #expect(TempoMicrofonoRiunione.campioniDaPassare(scritti: 0, atteso: 16_000, quanti: 800, limite: 15_000) == 0)
     }
 
     @Test func taglioConPezzoInAnticipo() {
-        // Lo scrittore toglie 2000 campioni in testa: vanno passati in più.
+        // The writer trims 2000 samples at the head: they must be passed on top.
         #expect(TempoMicrofonoRiunione.campioniDaPassare(scritti: 5_000, atteso: 3_000, quanti: 3_000, limite: 5_500) == 2_500)
         #expect(TempoMicrofonoRiunione.campioniDaPassare(scritti: 5_000, atteso: 3_000, quanti: 1_500, limite: 5_500) == 1_500)
         #expect(TempoMicrofonoRiunione.campioniDaPassare(scritti: 5_000, atteso: 3_000, quanti: 3_000, limite: 5_000) == 2_000)

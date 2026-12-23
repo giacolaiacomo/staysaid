@@ -6,7 +6,7 @@ import os
 
 private let registroMuto = Logger(subsystem: "voce", category: "muto")
 
-/// Condiviso tra coordinatore e registratore: chiuso, il microfono della riunione scrive solo silenzio.
+/// Shared between coordinator and recorder: closed, the meeting mic writes only silence.
 public final class InterruttoreMuto: Sendable {
     private let chiuso = Atomic<Bool>(false)
     public init() {}
@@ -14,30 +14,30 @@ public final class InterruttoreMuto: Sendable {
     public func imposta(_ muto: Bool) { chiuso.store(muto, ordering: .relaxed) }
 }
 
-/// Si accorge di un muto letto male: la chiamata risulta in muto, ma il microfono sente una voce mentre gli altri tacciono.
-/// Non registra niente da solo: dice solo quando avvisare, e chi registra decide.
+/// Catches a misread mute: the call shows as muted, but the mic hears a voice while the others are silent.
+/// It records nothing by itself: it only says when to warn, and whoever records decides.
 struct SospettoMuto {
-    /// Voce nel microfono: sopra circa -35 dBFS, nella scala 0...1 di `ControlloTracce`.
+    /// Voice in the mic: above about -35 dBFS, on the 0...1 scale of `ControlloTracce`.
     static let voce: Float = 0.3
-    /// Gli altri tacciono: sotto circa -42 dBFS. Con le casse la loro voce rientra nel microfono e non deve contare.
+    /// The others are silent: below about -42 dBFS. With speakers their voice leaks back into the mic and must not count.
     static let quiete: Float = 0.15
-    /// Quanta voce serve, sommata, prima di avvisare: una frase detta a qualcuno nella stanza non basta.
+    /// How much voice is needed, summed up, before warning: a sentence said to someone in the room isn't enough.
     static let quanta: TimeInterval = 8
 
     private var sentita: TimeInterval = 0
 
-    /// Un giro di lettura in muto. Vero quando la voce sentita arriva a `quanta`.
+    /// One read cycle while muted. True when the heard voice reaches `quanta`.
     mutating func passo(microfono: Float, sistema: Float, durata: TimeInterval) -> Bool {
         if microfono >= Self.voce, sistema < Self.quiete { sentita += durata }
         return sentita >= Self.quanta
     }
 }
 
-/// Dice se chi registra e' in muto nella chiamata.
+/// Tells whether the person recording is muted in the call.
 public protocol LettoreMuto: Sendable {
-    /// `app`: radice del bundle, come `Chiamata.id`. Nil se adesso non si riesce a leggere.
+    /// `app`: bundle root, like `Chiamata.id`. Nil if it can't be read right now.
     func inMuto(app: String) async -> Bool?
-    /// La chiamata non interessa piu': si lascia l'app com'era.
+    /// The call no longer matters: leave the app as it was.
     func finita() async
 }
 
@@ -45,16 +45,16 @@ extension LettoreMuto {
     public func finita() async {}
 }
 
-/// Dal testo di un pulsante o di una voce di menu allo stato del microfono.
+/// From the text of a button or menu item to the mic state.
 enum EtichettaMuto {
     private static let cosa = "(?:il |l'|l’)?(?:mio )?(?:microfono|audio)"
     private static let what = "(?:(?:my |your |the )?(?:microphone|mic|audio)|me|myself)"
-    /// Il comando offerto e' il contrario dello stato: «Disattiva microfono» vuol dire che e' acceso.
+    /// The offered command is the opposite of the state: «Disattiva microfono» means it's on.
     private static let acceso = "(?:disattiva|silenzia|spegni) \(cosa)|mute(?: \(what))?|turn off \(what)"
     private static let spento = "(?:attiva|riattiva|accendi) \(cosa)|unmute(?: \(what))?|turn on \(what)"
 
-    /// Vero in muto, falso con il microfono acceso, nil se il testo non e' il comando del microfono.
-    /// `generico`: accetta anche «audio» e «Mute», che altrove possono riguardare una chat, una scheda o un video.
+    /// True when muted, false with the mic on, nil if the text isn't the mic command.
+    /// `generico`: also accept «audio» and «Mute», which elsewhere may refer to a chat, a tab or a video.
     static func leggi(_ testo: String, generico: Bool) -> Bool? {
         var t = testo.lowercased().unicodeScalars.filter { $0.properties.generalCategory != .format }.reduce(into: "") { $0.unicodeScalars.append($1) }
         // «Disattiva audio, attualmente attivato», «Disattiva microfono (⌘ + D)».
@@ -68,21 +68,21 @@ enum EtichettaMuto {
     }
 }
 
-/// Legge il comando del microfono nei menu e nelle finestre dell'app della chiamata, con il permesso Accessibilita'.
-/// Trovato il pulsante lo tiene: rileggerlo costa pochissimo, cercarlo no.
+/// Reads the mic command in the call app's menus and windows, with the Accessibility permission.
+/// Once it finds the button it keeps it: rereading it costs very little, searching for it doesn't.
 public final class LettoreMutoAccessibilita: LettoreMuto, @unchecked Sendable {
     private let coda = DispatchQueue(label: "voce.muto", qos: .utility)
 
-    // Solo su coda.
+    // Only on coda.
     private var app = ""
     private var trovato: AXUIElement?
     private var ultimo: Bool?
-    /// App a cui si e' chiesto di mostrare il contenuto delle pagine.
+    /// App already asked to expose the content of its pages.
     private var svegliate: [pid_t: AXUIElement] = [:]
     private var prossimaRicerca: ContinuousClock.Instant = .now
 
     private static let browser = ["com.google.Chrome", "com.apple.Safari", "org.mozilla.firefox", "com.microsoft.edgemac", "company.thebrowser.Browser", "com.brave.Browser"]
-    /// Qui il comando si chiama solo «audio» o «Mute». Altrove quelle parole silenziano chat, schede o video.
+    /// Here the command is just called «audio» or «Mute». Elsewhere those words mute chats, tabs or videos.
     private static let soloAudio = ["us.zoom.xos", "com.microsoft.teams2", "com.microsoft.teams"]
     private static let nodiMassimi = 6_000
     private static let durataMassima: Duration = .milliseconds(1_500)
@@ -104,7 +104,7 @@ public final class LettoreMutoAccessibilita: LettoreMuto, @unchecked Sendable {
         }
     }
 
-    /// Chrome e le app fatte di pagine web costruiscono i pulsanti per l'accessibilita' solo se qualcuno accende questo.
+    /// Chrome and web-page-based apps build accessibility buttons only if someone turns this on.
     private static let mostraPagine = "AXEnhancedUserInterface"
 
     private func leggi(_ id: String) -> Bool? {
@@ -124,7 +124,7 @@ public final class LettoreMutoAccessibilita: LettoreMuto, @unchecked Sendable {
             guard let b = processo.bundleIdentifier, b == id || b.hasPrefix(id + ".") || id.hasPrefix(b + ".") else { continue }
             let radice = AXUIElementCreateApplication(processo.processIdentifier)
             AXUIElementSetMessagingTimeout(radice, 0.3)
-            // Prima i menu: ci sono sempre, anche con la finestra nascosta. Quelli del browser non parlano della chiamata.
+            // Menus first: they're always there, even with the window hidden. The browser's menus aren't about the call.
             var punti: [AXUIElement] = []
             if !Self.browser.contains(id), let menu = Self.attributo(radice, kAXMenuBarAttribute), CFGetTypeID(menu) == AXUIElementGetTypeID() {
                 punti.append(unsafeDowncast(menu, to: AXUIElement.self))
@@ -133,7 +133,7 @@ public final class LettoreMutoAccessibilita: LettoreMuto, @unchecked Sendable {
             var pagine = false
             for punto in punti {
                 if let (e, v) = Self.cerca(da: punto, generico: generico, entro: inizio + Self.durataMassima, pagine: &pagine) {
-                    // Solo il nome del comando dell'app, mai contenuti: serve a capire una lettura sbagliata.
+                    // Only the name of the app's command, never content: it helps understand a wrong reading.
                     let ruolo = Self.attributo(e, kAXRoleAttribute) as? String ?? "", titolo = Self.attributo(e, kAXTitleAttribute) as? String ?? ""
                     let descrizione = Self.attributo(e, kAXDescriptionAttribute) as? String ?? "", segno = Self.attributo(e, kAXMenuItemMarkCharAttribute) as? String ?? ""
                     registroMuto.notice("comando del microfono in \(id, privacy: .public): \(ruolo, privacy: .public) «\(titolo, privacy: .public)» «\(descrizione, privacy: .public)» segno «\(segno, privacy: .public)» letto muto=\(v)")
@@ -141,7 +141,7 @@ public final class LettoreMutoAccessibilita: LettoreMuto, @unchecked Sendable {
                     return v
                 }
             }
-            // Chrome risponde con un errore ma lo accende lo stesso, dopo un paio di secondi: l'esito non si guarda.
+            // Chrome answers with an error but turns it on anyway, after a couple of seconds: the outcome is ignored.
             let pid = processo.processIdentifier
             if !pagine, svegliate[pid] == nil, Self.browser.contains(id) || Self.soloAudio.contains(id),
                Self.attributo(radice, Self.mostraPagine) as? Bool != true {
@@ -149,13 +149,13 @@ public final class LettoreMutoAccessibilita: LettoreMuto, @unchecked Sendable {
                 AXUIElementSetAttributeValue(radice, Self.mostraPagine as CFString, kCFBooleanTrue)
             }
         }
-        // In muto si cerca piu' spesso: quando riprende a parlare non deve perdere parole.
+        // While muted, look more often: when speaking resumes no words must be lost.
         let durata = ContinuousClock.now - inizio
         prossimaRicerca = .now + max(ultimo == true ? .seconds(1) : .seconds(3), durata * 5)
         return nil
     }
 
-    /// In ampiezza: i comandi della chiamata stanno piu' in alto dei contenuti.
+    /// Breadth-first: call controls sit higher up than content.
     private static func cerca(da radice: AXUIElement, generico: Bool, entro limite: ContinuousClock.Instant,
                               pagine: inout Bool) -> (AXUIElement, Bool)? {
         var fila = [radice], i = 0
@@ -174,11 +174,11 @@ public final class LettoreMutoAccessibilita: LettoreMuto, @unchecked Sendable {
     }
 
     private static func stato(_ e: AXUIElement, generico: Bool) -> Bool? {
-        // Fuori dalla chiamata la voce di menu c'e' ma e' spenta.
+        // Outside the call the menu item exists but is disabled.
         if let attivo = attributo(e, kAXEnabledAttribute) as? Bool, !attivo { return nil }
         for chiave in [kAXTitleAttribute, kAXDescriptionAttribute] {
             guard let testo = attributo(e, chiave) as? String, let v = EtichettaMuto.leggi(testo, generico: generico) else { continue }
-            // «Disattiva il microfono ✓»: il segno di spunta dice che e' gia' disattivato.
+            // «Disattiva il microfono ✓»: the check mark says it's already muted.
             if !v, let segno = attributo(e, kAXMenuItemMarkCharAttribute) as? String, !segno.isEmpty { return true }
             return v
         }

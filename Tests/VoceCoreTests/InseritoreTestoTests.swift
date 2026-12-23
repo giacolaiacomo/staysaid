@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import VoceCore
 
-// MARK: - Appunti
+// MARK: - Clipboard
 
 private func appuntiPrivati() -> NSPasteboard { NSPasteboard.withUniqueName() }
 
@@ -60,12 +60,12 @@ private func riempi(_ appunti: NSPasteboard) {
     let esito = await InseritoreTesto(appunti: appunti).inserisci("")
     #expect(esito == .inserito)
     #expect(appunti.changeCount == conteggio)
-    // `string(forType:)` unisce gli elementi con un a capo: si guarda il primo elemento.
+    // `string(forType:)` joins the items with a newline: look at the first item.
     #expect(appunti.pasteboardItems?.count == 2)
     #expect(appunti.pasteboardItems?.first?.string(forType: .string) == "primo")
 }
 
-// MARK: - Dizionario
+// MARK: - Dictionary
 
 private func dizionario(_ coppie: (String, String)...) -> Dizionario {
     Dizionario(voci: coppie.map { VoceDizionario(sentito: $0.0, scritto: $0.1) })

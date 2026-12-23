@@ -20,7 +20,7 @@ private func scrivi(_ s: ScrittoreAllineato, _ valore: Int16, secondi: Double, a
     let o = OrigineTempo()
     let s = try ScrittoreAllineato(url: url, origine: o)
     try scrivi(s, 1, secondi: 1, a: host(o, 2))
-    try scrivi(s, 2, secondi: 1, a: host(o, 3.05)) // entro la tolleranza: attaccato
+    try scrivi(s, 2, secondi: 1, a: host(o, 3.05)) // within tolerance: appended
     try s.chiudi(a: host(o, 5))
     let c = try leggi(url)
     #expect(abs(c.count - 80_000) <= 2)

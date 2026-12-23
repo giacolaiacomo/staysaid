@@ -20,12 +20,12 @@ private func testo(_ d: Data, _ o: Int) -> String {
 
 private func silenzio(_ secondi: Double) -> [Int16] { Array(repeating: 0, count: Int((secondi * 16_000).rounded())) }
 
-/// Sinusoide a 440 Hz con ampiezza metà del fondo scala: circa -9 dBFS.
+/// 440 Hz sine wave at half of full scale amplitude: about -9 dBFS.
 private func voce(_ secondi: Double) -> [Int16] {
     (0..<Int((secondi * 16_000).rounded())).map { Int16(16_384 * sin(2 * Double.pi * 440 * Double($0) / 16_000)) }
 }
 
-/// Passa i campioni al rilevatore a pezzi di 1000, non allineati alle finestre; conta gli scatti.
+/// Feeds the samples to the detector in chunks of 1000, not aligned to the windows; counts the triggers.
 private func alimenta(_ r: inout RilevatoreSilenzio, _ campioni: [Int16]) -> (scatti: Int, livelli: [Float]) {
     var scatti = 0
     var livelli: [Float] = []

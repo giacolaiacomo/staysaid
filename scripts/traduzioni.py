@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Scrive risorse/en.lproj e risorse/it.lproj dalle traduzioni qui sotto.
-Le chiavi sono le frasi italiane del codice; l'inglese e' la lingua di base dell'app."""
+"""Writes risorse/en.lproj and risorse/it.lproj from the translations below.
+Keys are the Italian phrases in the code; English is the app's base language."""
 import os, sys
 
 EN = {
-# voci tra riunioni
+# voices across meetings
 "Voci": "Voices",
 "Voci riconosciute": "Recognised voices",
 "Da confermare": "To confirm",
@@ -31,7 +31,7 @@ EN = {
 "Sì, è %@": "Yes, it's %@",
 "Non è %@": "Not %@",
 "Modello delle voci: WeSpeaker, pyannote e Fluid Inference, licenza CC-BY-4.0, convertito in Core ML.": "Voice model: WeSpeaker, pyannote and Fluid Inference, CC-BY-4.0 licence, converted to Core ML.",
-# barra laterale e finestra
+# sidebar and window
 "Assistenti AI": "AI assistants",
 "Copia il comando": "Copy the command",
 "Copia la configurazione": "Copy the config",
@@ -224,7 +224,7 @@ EN = {
 "Command destro per dettare": "Right Command to dictate",
 "Copia": "Copy", "Trascrivi di nuovo e copia": "Transcribe again and copy", "Elimina": "Delete",
 "Non trascritta": "Not transcribed",
-# riunioni
+# meetings
 "Riunioni non disponibili": "Meetings unavailable",
 "Staysaid non riesce a usare la cartella delle riunioni in Application Support.": "Staysaid can't use the meetings folder in Application Support.",
 "Importa audio…": "Import audio…",
@@ -247,12 +247,12 @@ EN = {
 "In attesa": "Waiting", "Testo spostato": "Text moved", "Trascritta": "Transcribed", "Non riuscita": "Failed",
 "Trascrizione in corso": "Transcribing",
 "Audio importato": "Imported audio", "Riunione": "Meeting",
-# dizionario
+# dictionary
 "Dopo ogni trascrizione le parole a sinistra si scrivono come a destra.": "After each transcription, the words on the left are written as on the right.",
 "Dizionario vuoto": "Empty dictionary",
 "Aggiungi i nomi e le parole che la trascrizione sbaglia.": "Add the names and words the transcription gets wrong.",
 "Sentito": "Heard", "Scritto": "Written", "Aggiungi parola": "Add word",
-# impostazioni
+# settings
 "Permessi": "Permissions", "Microfono": "Microphone", "Consenti": "Allow", "Apri Impostazioni": "Open Settings",
 "Accessibilità": "Accessibility", "Consentita": "Allowed", "Consentito": "Allowed", "Da consentire": "Not allowed yet",
 "Calendario, per i nomi delle riunioni": "Calendar, for meeting names",
@@ -274,7 +274,7 @@ EN = {
 "Da chiedere": "Not asked yet", "Negato": "Denied", "Scegli": "Choose", "Aggiungi": "Add",
 "Non riesco ad attivare l'avvio all'accesso.": "Couldn't turn on open at login.",
 "Non riesco a togliere l'avvio all'accesso.": "Couldn't turn off open at login.",
-# pannello della barra dei menu
+# menu bar panel
 "Trascrivo una riunione…": "Transcribing a meeting…", "Apri Staysaid": "Open Staysaid", "Esci": "Quit",
 "Registro la riunione": "Recording the meeting",
 "Ferma dettatura": "Stop dictation", "Avvia dettatura": "Start dictation", "Command destro": "Right Command",
@@ -283,7 +283,7 @@ EN = {
 "Sei in muto: la tua voce non viene registrata": "You're muted: your voice isn't being recorded",
 "Microfono acceso: registro anche te": "Microphone on: recording you too",
 "Registro sempre la tua voce": "Always recording your voice", "Copiata": "Copied",
-# pillola e domanda
+# pill and prompt
 "Eliminare?": "Delete?", "Salvata": "Saved", "Come la chiamo?": "What should I call it?",
 "Salva il nome": "Save name", "Lascia così": "Leave as is", "Riprendi": "Resume", "Pausa": "Pause",
 "Segna questo momento": "Mark this moment", "Elimina la registrazione": "Delete the recording", "Segnato": "Marked",
@@ -291,7 +291,7 @@ EN = {
 "Registrazione in pausa": "Recording paused", "Registrazione in corso": "Recording",
 "Chiamata in corso su %@": "Call in progress on %@", "La chiamata sembra finita": "The call seems to be over",
 "Continua": "Continue", "Non ora": "Not now", "Registra": "Record",
-# avvisi
+# warnings
 "Se il testo non compare, premi ⌘V": "If the text doesn't appear, press ⌘V", "Testo copiato: premi ⌘V": "Text copied: press ⌘V",
 "Staysaid non può partire": "Staysaid can't start",
 "Staysaid non riesce a usare la cartella dei dati in Application Support.": "Staysaid can't use its data folder in Application Support.",
@@ -327,7 +327,7 @@ EN = {
 "Staysaid non è riuscito a scrivere il file. Riprova, o scegli un'altra cartella.": "Staysaid couldn't write the file. Try again, or pick another folder.", "Maiuscole e un tocco": "Shift and a tap",
 "Riscrive l'ultima dettatura dove hai il cursore.": "Types your last dictation again at the cursor.", "Chi parla": "Speaker", "Audio mancante": "Audio missing",
 "Non riesco a scrivere nella cartella dei testi": "Can't write to the transcripts folder",
-# primo avvio
+# first launch
 "Parla. Staysaid scrive.": "You talk. Staysaid types.",
 "Dettatura ovunque": "Dictation anywhere",
 "Premi Command destro, parla, ripremi: il testo compare dove hai il cursore.": "Press Right Command, talk, press again: the text appears where your cursor is.",
