@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import VoceCore
 
 /// What the meeting reader shows under the audio bar.
@@ -17,4 +18,24 @@ enum ProntoRecap: Equatable {
     case senzaMotore
     /// The person asks a connected assistant: nothing runs here.
     case assistente
+}
+
+/// What the views need from the app to show and ask for recaps. Shared through the SwiftUI environment.
+@MainActor @Observable
+final class PorteRecap {
+    let coordinatore: CoordinatoreRecap
+    /// What the recap tab can offer right now: it follows the Settings and the models on disk.
+    @ObservationIgnored var pronto: () -> ProntoRecap = { .senzaModello }
+    /// Brings the window to Settings › Meetings.
+    @ObservationIgnored var apriImpostazioni: () -> Void = {}
+
+    init(coordinatore: CoordinatoreRecap) { self.coordinatore = coordinatore }
+}
+
+extension TitoliRecap {
+    /// The titles in the language of the app.
+    static var locali: TitoliRecap {
+        TitoliRecap(recap: "Recap".loc, decisioni: "Decisioni".loc, compiti: "Cose da fare".loc, domande: "Domande aperte".loc,
+                    daControllare: "da controllare".loc)
+    }
 }

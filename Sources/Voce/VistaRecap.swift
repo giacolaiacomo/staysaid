@@ -12,8 +12,7 @@ struct SelettoreLettore: View {
 struct VistaRecap: View {
     let riunione: Riunione
     let testo: TestoRiunione
-    let recap: CoordinatoreRecap
-    let pronto: ProntoRecap
+    let porte: PorteRecap
     /// Plays the audio from this second.
     let ascolta: (TimeInterval) -> Void
     /// The colour of a speaker, from the label written in the transcript.

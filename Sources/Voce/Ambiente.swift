@@ -38,6 +38,25 @@ final class Ambiente {
                       destinazione: modelloVoci.appendingPathComponent(file), byte: Int64(byte), sha256: sha)
     }
     static var modelloVociPresente: Bool { modelliVoci.allSatisfy(\.presente) }
+    /// The recap engine: llama.cpp's server, next to the app's own program. Missing in a build made without `scripts/prepara-recap.sh`.
+    static let motoreRecap = motore.deletingLastPathComponent().appendingPathComponent("staysaid-recap")
+    /// The models a recap can be written with: optional, downloaded only from Settings.
+    static let modelliRecap = ModelliRecap.tutti(in: cartellaDati.appendingPathComponent("modelli", isDirectory: true))
+    /// While the recap engine runs its process id is here: a launch after a crash finds it and ends it.
+    static let registroRecap = cartellaDati.appendingPathComponent("recap.pid")
+    /// Memory of this Mac, in GB.
+    static let ramGB = Int((Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824).rounded())
+    /// The model picked in Settings, or the one proposed for this Mac.
+    static var modelloRecapScelto: ModelloLocaleRecap {
+        let id = Scelte.recapModello ?? ModelliRecap.proposto(ramGB: ramGB)
+        return modelliRecap.first { $0.id == id } ?? modelliRecap[0]
+    }
+    /// What the recap tab can offer right now.
+    static func prontoRecap() -> ProntoRecap {
+        if Scelte.recapAutore == .assistente { return .assistente }
+        guard FileManager.default.isExecutableFile(atPath: motoreRecap.path) else { return .senzaMotore }
+        return modelloRecapScelto.file.presente ? .mac : .senzaModello
+    }
     /// Here another program (Capo's watchdog) leaves the title and people's names, one file per meeting.
     static let esiti = cartellaDati.appendingPathComponent("esiti", isDirectory: true)
     static let silenzio = cartellaDati.appendingPathComponent("silenzio.wav")
@@ -52,6 +71,11 @@ final class Ambiente {
     let riunioni: CoordinatoreRiunioni?
     /// Present when there are meetings.
     let trascrizione: TrascrizioneRiunioni?
+    /// The recap of meetings: nil when there are no meetings.
+    let porteRecap: PorteRecap?
+    /// One download per recap model, by model id.
+    let scarichiRecap: [String: ScaricoRecap] = Dictionary(uniqueKeysWithValues: Ambiente.modelliRecap.map { ($0.id, ScaricoRecap(modello: $0)) })
+    private var segnaleRecap: (any NSObjectProtocol)?
     private let rilevatore: RilevatoreChiamate?
     /// Pauses what is playing while a dictation is recorded. While another app holds the microphone
     /// there is a call: what plays is the call, and the key would start the music.
@@ -135,7 +159,42 @@ final class Ambiente {
             pillola = PillolaRiunione(riunioni: riunioni) { [trascrizione] id, nome in
                 Task { await trascrizione.rinomina(id, nome: nome) }
             }
+            // The recap model is the heaviest thing Staysaid runs: it waits for recording and transcription to be over,
+            // asks the transcription engines for their memory back, and exists only while it writes.
+            let motoreRecap = Self.motoreRecap, registroRecap = Self.registroRecap
+            let recap = CoordinatoreRecap(agganci: .init(
+                cartella: { id in
+                    guard await archivioRiunioni.riunioni().contains(where: { $0.id == id }) else { return nil }
+                    return await archivioRiunioni.cartella(per: id)
+                },
+                testo: { id in
+                    guard let r = await archivioRiunioni.riunioni().first(where: { $0.id == id }), r.trascrizione == .fatta,
+                          let percorso = r.testo, let contenuto = try? String(contentsOfFile: percorso, encoding: .utf8) else { return nil }
+                    return TestoRiunione.leggi(contenuto)
+                },
+                libero: { [weak riunioni, weak trascrizione] in
+                    guard let riunioni, let trascrizione, trascrizione.inCorso == nil else { return false }
+                    switch riunioni.stato {
+                    case .nessuna, .chiede: return true
+                    default: return false
+                    }
+                },
+                prepara: { [supervisore, motoreRiunioni] in
+                    await motoreRiunioni.rilascia()
+                    await supervisore.rilascia(seFermoDa: .seconds(10))
+                },
+                apri: {
+                    let modello = await Ambiente.modelloRecapScelto
+                    let server = ServerRecap(eseguibile: motoreRecap, modello: modello.file.destinazione, registro: registroRecap)
+                    try await server.avvia()
+                    return (server, .mac(modello: modello.nome))
+                },
+                conRiassunto: { Scelte.recapRiassunto }))
+            let porte = PorteRecap(coordinatore: recap)
+            porte.pronto = { Ambiente.prontoRecap() }
+            porteRecap = porte
         } else {
+            porteRecap = nil
             riunioni = nil
             trascrizione = nil
             motoreRiunioni = nil
@@ -147,6 +206,7 @@ final class Ambiente {
 
     /// On quit: stops the engines, so no child process outlives the app.
     func chiudiMotori() async {
+        await porteRecap?.coordinatore.chiudi()
         await motoreRiunioni?.chiudi()
         await supervisore.chiudi()
     }
@@ -247,7 +307,9 @@ final class Ambiente {
             pillola?.chiediNomeDopoLaRegistrazione()
         }
         // Once the text is ready, ask for a name again if the meeting has none yet: applies to imported audio too.
-        trascrizione.suTrascritta = { [riunioni, pillola] id in
+        trascrizione.suTrascritta = { [riunioni, pillola, porteRecap] id in
+            // «Dopo ogni riunione»: queued here, it starts once the transcription is really over.
+            if Scelte.recap, Scelte.recapDopoRiunione, Ambiente.prontoRecap() == .mac { porteRecap?.coordinatore.chiedi(id) }
             Task {
                 await riunioni.ricarica()
                 guard let r = riunioni.riunioni.first(where: { $0.id == id }), r.nome == nil else { return }
@@ -266,6 +328,13 @@ final class Ambiente {
                 await trascrizione.leggiEsiti(in: Self.esiti)
                 try? await Task.sleep(for: .seconds(30))
             }
+        }
+        // An engine left behind by a crash would keep gigabytes of memory: end it. Off the main thread, it can wait two seconds.
+        let registroRecap = Self.registroRecap, motoreRecap = Self.motoreRecap
+        Task.detached { ServerRecap.spegniRimasto(registro: registroRecap, eseguibile: motoreRecap) }
+        // An assistant saved a recap, or a speaker got a name: the views read the file again.
+        if let porteRecap {
+            segnaleRecap = SegnaleRecap.ascolta { _ in Task { @MainActor in porteRecap.coordinatore.segnala() } }
         }
         trascrizione.controlla()
         osservaRiunioni()

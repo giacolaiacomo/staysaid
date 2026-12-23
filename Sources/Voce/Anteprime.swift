@@ -11,6 +11,9 @@ enum Anteprime {
         return URL(fileURLWithPath: CommandLine.arguments[i + 1], isDirectory: true)
     }
 
+    /// True while the preview of the recap is rendered: the meeting reader then opens on its recap tab.
+    static var apreRecap = false
+
     static func rendi(in cartella: URL) async {
         try? FileManager.default.createDirectory(at: cartella, withIntermediateDirectories: true)
         seminaRiunioni(testi: cartella)

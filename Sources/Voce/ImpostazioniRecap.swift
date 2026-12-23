@@ -5,7 +5,7 @@ import VoceCore
 struct ImpostazioniRecap: View {
     let modelli: [ModelloLocaleRecap]
     /// One download per model, by model id.
-    let scarichi: [String: Preparazione]
+    let scarichi: [String: ScaricoRecap]
     /// Memory of this Mac, in GB.
     let ramGB: Int
     /// False in a build made without the engine.
