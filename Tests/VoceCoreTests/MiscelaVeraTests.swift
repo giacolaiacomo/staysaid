@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import VoceCore
 
-/// Solo a mano, con VOCELY_PROVA_MISCELA=<cartella di una riunione>: stampa numeri, mai contenuti.
+/// Manual only, with VOCELY_PROVA_MISCELA=<meeting folder>: prints numbers, never content.
 @Suite struct MiscelaVeraTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["VOCELY_PROVA_MISCELA"] != nil))
     func numeri() throws {
@@ -19,7 +19,7 @@ import Testing
         try? FileManager.default.removeItem(at: uscita)
         print("MISCELA mescola in \(Date().timeIntervalSince(t)) s, finestre \(v.count), picco \(v.max() ?? 0)")
         }
-        // Gli inizi delle battute «Tu» (solo i tempi, dal file passato a parte): quante cadono a microfono aperto.
+        // Starts of the «Tu» lines (times only, from the file passed separately): how many fall with the microphone open.
         if let tempi = ProcessInfo.processInfo.environment["VOCELY_PROVA_TEMPI"] {
             let inizi = tempi.split(separator: ",").compactMap { Double($0) }
             let dentro = inizi.filter { t in

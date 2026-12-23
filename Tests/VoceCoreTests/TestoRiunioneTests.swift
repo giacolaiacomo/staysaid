@@ -42,7 +42,7 @@ import Testing
         let prima = "[00:03] **Persona 1:** Uno.\n[00:09] **Persona 1:** Due.\n[00:12] — Segno —\n[00:15] **Tu:** Tre."
         let dopo = try #require(TestoRiunione.corretto(prima, riga: 1, chi: "Persona 2"))
         #expect(dopo == "[00:03] **Persona 1:** Uno.\n[00:09] **Persona 2:** Due.\n[00:12] — Segno —\n[00:15] **Tu:** Tre.")
-        // Le righe si contano come in `leggi`: il segno e' la 2, l'ultima battuta la 3.
+        // Lines are counted as in `leggi`: the mark is 2, the last transcript line 3.
         #expect(TestoRiunione.corretto(prima, riga: 3, testo: "Quattro.")?.hasSuffix("[00:15] **Tu:** Quattro.") == true)
     }
 
@@ -50,7 +50,7 @@ import Testing
         let prima = "[00:01] **Tu:** Prima riga.\nseconda riga a mano\n\n[00:05] **Altri:** Ok.\n"
         let dopo = try #require(TestoRiunione.corretto(prima, riga: 0, testo: "Prima riga,\nseconda riga."))
         #expect(dopo == "[00:01] **Tu:** Prima riga, seconda riga.\n\n[00:05] **Altri:** Ok.\n")
-        // Un nome non puo' rompere l'etichetta.
+        // A name cannot break the label.
         let nome = try #require(TestoRiunione.corretto(prima, riga: 1, chi: "Sara: **capo**"))
         #expect(TestoRiunione.leggi(nome).righe[1].chi == "Sara capo")
     }

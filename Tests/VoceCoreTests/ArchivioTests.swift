@@ -99,7 +99,7 @@ private func giorniFa(_ n: Double, da adesso: Date) -> Date { adesso.addingTimeI
     #expect(try Data(contentsOf: cartella.appendingPathComponent(dettatureRotto[0])) == rotto)
     #expect(!FileManager.default.fileExists(atPath: cartella.appendingPathComponent("dettature.json").path))
 
-    // Si riparte vuoti ma si puo' scrivere.
+    // Restarts empty but can be written to.
     try await archivio.salva(Dettatura(data: Date(), durata: 1, testo: "ok"))
     #expect(await archivio.dettature().count == 1)
 }
@@ -129,7 +129,7 @@ private func giorniFa(_ n: Double, da adesso: Date) -> Date { adesso.addingTimeI
     #expect(v.audio == nil)
     #expect(lette.first { $0.id == recente.id }?.audio == "y")
 
-    // Anche dopo la riapertura.
+    // Also after reopening.
     let altra = try Archivio(cartella: cartella)
     #expect(await altra.dettature().first { $0.id == vecchia.id }?.audio == nil)
     #expect(try await altra.pulisciAudio(oltre: 7, adesso: adesso) == 0)

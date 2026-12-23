@@ -32,10 +32,10 @@ private func evento(_ titolo: String, _ da: Double, _ a: Double, giorno: Bool = 
     }
 
     @Test func traDueVinceQuelloCheCominciaAdesso() {
-        // Un blocco lungo e una riunione che comincia ora.
+        // A long block and a meeting starting now.
         let eventi = [evento("Lavoro concentrato", -90, 60), evento("Cliente", 0, 30)]
         #expect(NomeDaCalendario.scegli(eventi, adesso: minuti(1)) == "Cliente")
-        // La riunione di prima sfora, si entra in quella dopo due minuti prima.
+        // The previous meeting overruns, the next one is joined two minutes early.
         let diFila = [evento("Prima", -30, 0.5), evento("Seconda", 2, 30)]
         #expect(NomeDaCalendario.scegli(diFila, adesso: minuti(0)) == "Seconda")
     }

@@ -6,7 +6,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import VoceCore
 
-/// Finestra classica: barra laterale con il marchio, a destra la sezione su fondo carta.
+/// Classic window: sidebar with the logo, the section on a paper background to the right.
 struct FinestraVoce: View {
     let ambiente: Ambiente
 
@@ -32,18 +32,18 @@ struct FinestraVoce: View {
     }
 
     @State private var sezione: Sezione
-    /// Solo per le anteprime: la sezione Riunioni si apre sulla riunione piu' recente.
+    /// Previews only: the Meetings section opens on the most recent meeting.
     private let apriRiunione: Bool
     private let correggiBattuta: Bool
     private let apriAvanzate: Bool
     private let apriVoci: Bool
-    /// Solo per le anteprime: il testo gia' scritto nella ricerca delle riunioni.
+    /// Previews only: text already typed in the meeting search.
     private let cercaRiunioni: String
     private let apriRevisione: Bool
     private let apriParola: String?
-    /// Le Impostazioni si aprono sulla scheda Aiuto.
+    /// Settings opens on the Help tab.
     @State private var aiuto: Bool
-    /// `apri` serve alle anteprime: il nome della sezione da mostrare.
+    /// `apri` is for previews: the name of the section to show.
     init(ambiente: Ambiente, apri: String? = nil) {
         self.ambiente = ambiente
         let scelta: Sezione = switch apri {
@@ -84,7 +84,7 @@ struct FinestraVoce: View {
         }
         .background {
             Group {
-            // Comando+1…4 cambia sezione, Comando+virgola apre le Impostazioni.
+            // Command+1…4 switches section, Command+comma opens Settings.
             ForEach(Array(Sezione.allCases.enumerated()), id: \.offset) { n, s in
                 Button("") { sezione = s }.keyboardShortcut(KeyEquivalent(Character("\(n + 1)")), modifiers: .command)
             }
@@ -108,7 +108,7 @@ struct FinestraVoce: View {
         .background(Color.carta)
     }
 
-    /// Binario scuro a sinistra: il segno, le sezioni come icone, in fondo le impostazioni.
+    /// Dark rail on the left: the mark, the sections as icons, settings at the bottom.
     private var binario: some View {
         VStack(spacing: 8) {
             LogoVoce().fill(Color.brace).frame(width: 20, height: 27).padding(.bottom, 14)
@@ -143,7 +143,7 @@ struct FinestraVoce: View {
     }
 }
 
-/// La colonna di mezzo, uguale in ogni sezione: il titolo e sotto cio' che guida il contenuto a destra.
+/// The middle column, the same in every section: the title and, below, what drives the content on the right.
 struct Colonna<Contenuto: View>: View {
     let titolo: String
     @ViewBuilder let contenuto: Contenuto
@@ -165,7 +165,7 @@ struct Colonna<Contenuto: View>: View {
     }
 }
 
-/// Titoletto di un gruppo dentro la colonna.
+/// Small heading for a group inside the column.
 struct TitolettoColonna: View {
     let testo: String
 
@@ -176,13 +176,13 @@ struct TitolettoColonna: View {
     }
 }
 
-/// Una riga della colonna che si sceglie: a sinistra il nome, a destra un numero o un valore.
+/// A selectable column row: name on the left, a number or value on the right.
 struct RigaColonna: View {
     let nome: String
     var valore: String? = nil
     var simbolo: String? = nil
     var scelta = false
-    /// Un pallino di stato al posto del simbolo: verde se va, rosso se manca.
+    /// A status dot instead of the symbol: green if it works, red if missing.
     var pallino: Bool? = nil
     var azione: (() -> Void)? = nil
 
@@ -212,7 +212,7 @@ struct RigaColonna: View {
     }
 }
 
-/// Le dettature: a sinistra lo stato e i gesti del tasto, a destra la cronologia.
+/// Dictations: status and key gestures on the left, history on the right.
 private struct VistaDettature: View {
     let coordinatore: Coordinatore
     @State private var ricerca = ""
@@ -226,7 +226,7 @@ private struct VistaDettature: View {
         }
     }
 
-    /// Dettature, parole e minuti risparmiati da `inizio` a oggi. A scrivere si fanno circa 40 parole al minuto.
+    /// Dictations, words and minutes saved from `inizio` to today. Typing runs at about 40 words per minute.
     private func numeri(da inizio: Date) -> (dettature: Int, parole: Int, risparmiati: Int) {
         let voci = coordinatore.ultime.filter { $0.data >= inizio }
         let parole = voci.reduce(0) { $0 + ($1.testo ?? "").split(separator: " ").count }
@@ -234,7 +234,7 @@ private struct VistaDettature: View {
         return (voci.count, parole, max(0, Int(minuti.rounded())))
     }
 
-    /// Un numero con il suo nome sotto, sempre su una riga: l'unita' di misura sta accanto al numero.
+    /// A number with its label below, always on one line: the unit sits next to the number.
     private func numero(_ valore: Int, _ nome: String, unita: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             HStack(alignment: .firstTextBaseline, spacing: 3) {
@@ -257,7 +257,7 @@ private struct VistaDettature: View {
                         Spacer()
                         Tasto(nome: Scelte.tasto.nome, scuro: true, piccolo: true)
                     }
-                    // Le tre righe della voce: ferme da pronta, vive mentre ascolta.
+                    // The three lines of the voice: still when ready, alive while listening.
                     TimelineView(.animation(paused: !stato.acceso)) { orologio in
                         SegnoVivo(forma: 0, traccia: 1, centro: CGPoint(x: 104, y: 17), larghezza: 13,
                                   battito: stato.acceso ? orologio.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 600) : 1.3,
@@ -343,10 +343,10 @@ private struct VistaDettature: View {
     }
 }
 
-// MARK: stile
+// MARK: style
 
 extension View {
-    /// Il contenuto che scorre sfuma verso i bordi invece di finire tagliato.
+    /// Scrolling content fades toward the edges instead of being cut off.
     func sfumaBordi() -> some View {
         mask {
             VStack(spacing: 0) {
@@ -357,7 +357,7 @@ extension View {
         }
     }
 
-    /// Scheda bianca con angoli morbidi e ombra leggera.
+    /// White card with soft corners and a light shadow.
     func scheda(margine: CGFloat = 14) -> some View {
         padding(margine)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -367,11 +367,11 @@ extension View {
     }
 }
 
-/// Pulsante pieno, vermiglio salvo diversa indicazione.
+/// Filled button, vermilion unless stated otherwise.
 struct PulsantePieno: ButtonStyle {
     var colore: Color = .vermiglio
     var largo = false
-    /// Piu' basso e stretto, per i comandi secondari.
+    /// Shorter and narrower, for secondary commands.
     var basso = false
 
     func makeBody(configuration: Configuration) -> some View {
@@ -387,7 +387,7 @@ struct PulsantePieno: ButtonStyle {
     }
 }
 
-/// Etichetta piccola di stato.
+/// Small status label.
 struct Chip: View {
     let testo: String
     var colore: Color? = nil
@@ -403,11 +403,11 @@ struct Chip: View {
     }
 }
 
-/// Icona d'azione senza bordo, grigia.
+/// Borderless action icon, grey.
 struct Azione: View {
     let simbolo: String
     let nome: String
-    /// Vero per le azioni senza effetto visibile (copia): dopo il clic l'icona diventa una spunta per un attimo.
+    /// True for actions with no visible effect (copy): after the click the icon briefly turns into a checkmark.
     var conferma = false
     let azione: () -> Void
     @State private var fatta = false
@@ -434,7 +434,7 @@ struct Azione: View {
     }
 }
 
-/// Campo di ricerca a pillola bianca.
+/// White pill search field.
 struct CampoRicerca: View {
     @Binding var testo: String
     let invito: String
@@ -457,7 +457,7 @@ struct CampoRicerca: View {
     }
 }
 
-/// Elenco vuoto.
+/// Empty list.
 struct Vuoto: View {
     let titolo: String
     let simbolo: String
@@ -479,7 +479,7 @@ struct Vuoto: View {
     }
 }
 
-/// «Oggi 18:42», «Ieri 17:03», «15 dic 10:15».
+/// «Today 18:42», «Yesterday 17:03», «15 Dec 10:15».
 private func quando(_ data: Date) -> String {
     let ora = data.formatted(.dateTime.hour().minute())
     let calendario = Calendar.current
@@ -488,7 +488,7 @@ private func quando(_ data: Date) -> String {
     return "\(data.formatted(.dateTime.day().month(.abbreviated))) \(ora)"
 }
 
-// MARK: dettature
+// MARK: dictations
 
 private struct Cronologia: View {
     let coordinatore: Coordinatore
@@ -500,7 +500,7 @@ private struct Cronologia: View {
         return coordinatore.ultime.filter { ($0.testo ?? "").localizedCaseInsensitiveContains(r) }
     }
 
-    /// Le dettature raggruppate per giorno, dal piu' recente.
+    /// Dictations grouped by day, newest first.
     private var giorni: [(giorno: Date, voci: [Dettatura])] {
         let calendario = Calendar.current
         let gruppi = Dictionary(grouping: filtrate) { calendario.startOfDay(for: $0.data) }
@@ -556,7 +556,7 @@ private struct Cronologia: View {
         return testo.prefix(1).uppercased() + testo.dropFirst()
     }
 
-    /// «4 dettature · 1:06 di voce».
+    /// «4 dictations · 1:06 of voice».
     private func riassunto(_ voci: [Dettatura]) -> String {
         let durata = Duration.seconds(voci.reduce(0) { $0 + $1.durata }).formatted(.time(pattern: .minuteSecond))
         return voci.count == 1 ? "1 dettatura · %@ di voce".loc(durata) : "%d dettature · %@ di voce".loc(voci.count, durata)
@@ -593,7 +593,7 @@ private struct RigaDettatura: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                // Senza testo e senza errore mentre il motore lavora: e' in trascrizione, non fallita.
+                // No text and no error while the engine works: it is being transcribed, not failed.
                 let inLavoro = dettatura.errore == nil && coordinatore.stato == .trascrive
                 Text((inLavoro ? "Trascrivo…" : dettatura.errore ?? "Non trascritta").loc)
                     .font(.system(size: 14))
@@ -620,9 +620,9 @@ private struct RigaDettatura: View {
     }
 }
 
-// MARK: riunioni
+// MARK: meetings
 
-/// Barra che scorre mentre si trascrive: la trascrizione non sa a che punto e'.
+/// Running bar while transcribing: transcription does not know how far along it is.
 struct BarraLavoro: View {
     @State private var posizione: CGFloat = 0
 
@@ -644,11 +644,11 @@ struct BarraLavoro: View {
     }
 }
 
-// MARK: dizionario
+// MARK: dictionary
 
-// MARK: impostazioni
+// MARK: settings
 
-/// Gruppo di impostazioni: titolo in grassetto e righe in una scheda bianca.
+/// Settings group: bold title and rows in a white card.
 private struct Gruppo<Contenuto: View>: View {
     let titolo: String
     @ViewBuilder let contenuto: Contenuto
@@ -664,7 +664,7 @@ private struct Gruppo<Contenuto: View>: View {
     }
 }
 
-/// Riga con il nome a sinistra e lo stato o i comandi a destra.
+/// Row with the name on the left and status or controls on the right.
 private struct Riga<Destra: View>: View {
     let nome: String
     @ViewBuilder let destra: Destra
@@ -681,7 +681,7 @@ private struct Riga<Destra: View>: View {
     }
 }
 
-/// Nota piccola e grigia sotto una riga.
+/// Small grey note under a row.
 private struct Nota: View {
     let testo: String
     var colore: Color = .grigio
@@ -698,17 +698,17 @@ private struct Nota: View {
 
 private struct Impostazioni: View {
     let preparazione: Preparazione
-    /// Lo scaricamento del modello delle voci.
+    /// The download of the speaker model.
     let preparazioneVoci: Preparazione
-    /// Nil senza riunioni.
+    /// Nil without meetings.
     let trascrizione: TrascrizioneRiunioni?
-    /// Chiesta da fuori la scheda Aiuto: si apre e la richiesta si spegne.
+    /// Help tab requested from outside: it opens and the request is cleared.
     @Binding var aiuto: Bool
-    /// Solo per le anteprime.
+    /// Previews only.
     var avanzateSubito = false
-    /// Solo per le anteprime: la scheda Riunioni, dove stanno le voci.
+    /// Previews only: the Meetings tab, where the voices are.
     var vociSubito = false
-    /// Da chiamare dopo ogni cambio di una scelta sulla dettatura.
+    /// Call after every change to a dictation setting.
     let applica: () -> Void
     @State private var linguaDettatura = Scelte.codiceLingua
     @State private var stile = Scelte.stile
@@ -724,7 +724,7 @@ private struct Impostazioni: View {
     @State private var lingua = LinguaApp.scelta
     @State private var linguaNuova: LinguaApp?
     @State private var copiatoPer: String?
-    /// Il server MCP sta accanto all'eseguibile, dentro l'app.
+    /// The MCP server sits next to the executable, inside the app.
     private static let serverAssistenti = (Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0]))
         .deletingLastPathComponent().appendingPathComponent("vocely-mcp").path
     private func copia(_ testo: String, per chi: String) {
@@ -861,7 +861,7 @@ private struct Impostazioni: View {
                                 Text("Quello di sistema").tag("")
                                 Divider()
                                 ForEach(microfoni) { Text(verbatim: $0.nome).tag($0.id) }
-                                // Scelto e ora scollegato: resta in lista, cosi' si capisce cosa e' impostato.
+                                // Selected and now disconnected: it stays in the list, so you can see what is set.
                                 if !microfonoScelto.isEmpty, !microfoni.contains(where: { $0.id == microfonoScelto }) {
                                     Text("Non collegato").tag(microfonoScelto)
                                 }
@@ -1029,7 +1029,7 @@ private struct Impostazioni: View {
                     }
 
                     Gruppo(titolo: "Avvio") {
-                        // Chiusura e non `set: cambiaLogin`: il riferimento al metodo manda in crash il compilatore (Swift 6.2.4).
+                        // A closure and not `set: cambiaLogin`: the method reference crashes the compiler (Swift 6.2.4).
                         Toggle(isOn: Binding(get: { login == .enabled }, set: { attivo in cambiaLogin(attivo) })) {
                             Text("Apri Staysaid all'accesso").frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -1070,7 +1070,7 @@ private struct Impostazioni: View {
                             Stato(attivo: parlantiPresente, testo: parlantiPresente ? "Presente" : "Mancante")
                         }
                         if !parlantiPresente {
-                            // Il motore delle riunioni lo cerca solo all'avvio.
+                            // The meeting engine only looks for it at launch.
                             Nota(testo: "Senza questo modello le riunioni non distinguono le persone. Chiudi e riapri Staysaid: lo scarica al primo avvio.")
                         }
                     }
@@ -1120,7 +1120,7 @@ private struct Impostazioni: View {
         .sfumaBordi()
         }
         .onChange(of: aiuto, initial: true) { if aiuto { scheda = .aiuto; aiuto = false } else if avanzateSubito, scheda == .dettatura { scheda = .avanzate } else if vociSubito, scheda == .dettatura { scheda = .riunioni } }
-        // Qui e non sul gruppo, e anche all'apertura: lo scaricamento puo' finire mentre si guarda altrove.
+        // Here and not on the group, and also on appear: the download can finish while you are looking elsewhere.
         .onChange(of: preparazioneVoci.stato, initial: true) { seguiScaricamentoVoci() }
         .confirmationDialog("Cancello tutte le impronte delle voci?", isPresented: $chiedeCancellaVoci, titleVisibility: .visible) {
             Button("Cancella le impronte", role: .destructive) {
@@ -1155,7 +1155,7 @@ private struct Impostazioni: View {
         }
     }
 
-    /// Spegnere ferma solo lo scaricamento: impronte e modello restano.
+    /// Turning it off only stops the download: voice prints and model stay.
     private func cambiaRiconosciVoci() {
         Scelte.riconosciVoci = riconosciVoci
         if !riconosciVoci {
@@ -1175,7 +1175,7 @@ private struct Impostazioni: View {
             riconosciVoci = false
             Scelte.riconosciVoci = false
         case .daFare:
-            // Chiusa l'app o fermato a metà con l'interruttore di nuovo acceso: riprende dal file parziale.
+            // App quit or stopped halfway with the switch back on: resumes from the partial file.
             if riconosciVoci, !Ambiente.modelloVociPresente { preparazioneVoci.scarica() }
         case .inCorso:
             break
@@ -1230,7 +1230,7 @@ private struct Impostazioni: View {
         cambiaProgrammi(programmiInvio + [identificativo])
     }
 
-    /// Se la cartella non c'e' ancora, si crea qui.
+    /// If the folder does not exist yet, it is created here.
     private func mostraCartella() {
         do {
             try FileManager.default.createDirectory(at: cartellaTesti, withIntermediateDirectories: true)

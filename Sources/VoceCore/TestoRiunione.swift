@@ -1,13 +1,13 @@
 import Foundation
 
-/// Il testo di una riunione riletto dal suo file: serve al lettore dentro l'app.
-/// Su disco resta solo il Markdown scritto da `ComponiRiunione.markdown`, che la persona puo' anche correggere a mano.
+/// The text of a meeting read back from its file: used by the in-app reader.
+/// Only the Markdown written by `ComponiRiunione.markdown` stays on disk, and the user can also edit it by hand.
 public struct TestoRiunione: Equatable, Sendable {
     public struct Riga: Identifiable, Equatable, Sendable {
         public let id: Int
-        /// Secondi dall'inizio della registrazione: gli stessi dell'audio.
+        /// Seconds from the start of the recording: same as the audio.
         public let tempo: TimeInterval
-        /// Chi parla; nil per un segno o una pausa.
+        /// Who speaks; nil for a mark or a pause.
         public let chi: String?
         public var testo: String
     }
@@ -16,15 +16,15 @@ public struct TestoRiunione: Equatable, Sendable {
 
     public init(righe: [Riga]) { self.righe = righe }
 
-    /// Le persone che parlano, nell'ordine in cui compaiono.
+    /// The people who speak, in order of appearance.
     public var persone: [String] {
         var viste: [String] = []
         for riga in righe { if let chi = riga.chi, !viste.contains(chi) { viste.append(chi) } }
         return viste
     }
 
-    /// Legge le righe `[mm:ss] **Nome:** testo` e `[mm:ss] — Segno —`. Una riga senza tempo, aggiunta a mano,
-    /// continua la battuta di prima; l'intestazione (titolo, durata, codice) si salta.
+    /// Reads the lines `[mm:ss] **Name:** text` and `[mm:ss] — Segno —`. A line without a time, added by hand,
+    /// continues the previous line; the header (title, duration, code) is skipped.
     public static func leggi(_ markdown: String) -> TestoRiunione {
         var righe: [Riga] = []
         for grezza in markdown.split(separator: "\n", omittingEmptySubsequences: true) {
@@ -45,8 +45,8 @@ public struct TestoRiunione: Equatable, Sendable {
         return TestoRiunione(righe: righe)
     }
 
-    /// Lo stesso Markdown con una battuta corretta: il testo, chi parla, o tutti e due. Il minuto resta com'e'.
-    /// `riga` e' l'`id` dato da `leggi`. Nil se la riga non c'e', non e' una battuta, o non cambia niente.
+    /// The same Markdown with one line corrected: the text, the speaker, or both. The minute stays as is.
+    /// `riga` is the `id` given by `leggi`. Nil if the line does not exist, is not a transcript line, or nothing changes.
     public static func corretto(_ markdown: String, riga: Int, testo nuovoTesto: String? = nil, chi nuovoChi: String? = nil) -> String? {
         guard let attuale = leggi(markdown).righe.first(where: { $0.id == riga }), let chiPrima = attuale.chi else { return nil }
         var linee = markdown.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
@@ -56,10 +56,10 @@ public struct TestoRiunione: Equatable, Sendable {
             if numero == riga { inizio = n } else if numero > riga { fine = n; break }
         }
         guard let inizio else { return nil }
-        // Le righe vuote in fondo non sono della battuta: restano dove sono.
+        // Trailing empty lines do not belong to the transcript line: they stay where they are.
         while fine > inizio + 1, linee[fine - 1].trimmingCharacters(in: .whitespaces).isEmpty { fine -= 1 }
 
-        // Una battuta sta su una riga sola: gli a capo diventano spazi, e il nome non puo' chiudere l'etichetta.
+        // A transcript line stays on one row: line breaks become spaces, and the name cannot close the label.
         let testo = (nuovoTesto ?? attuale.testo).split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }.joined(separator: " ")
         let nome = (nuovoChi ?? chiPrima).replacingOccurrences(of: "*", with: "").replacingOccurrences(of: ":", with: "")
@@ -71,7 +71,7 @@ public struct TestoRiunione: Equatable, Sendable {
         return linee.joined(separator: "\n")
     }
 
-    /// `[mm:ss] resto`, con i minuti che possono superare 59.
+    /// `[mm:ss] rest`, with minutes that can go past 59.
     private static func conTempo(_ riga: String) -> (TimeInterval, String)? {
         guard riga.hasPrefix("["), let chiude = riga.firstIndex(of: "]") else { return nil }
         let pezzi = riga[riga.index(after: riga.startIndex)..<chiude].split(separator: ":")

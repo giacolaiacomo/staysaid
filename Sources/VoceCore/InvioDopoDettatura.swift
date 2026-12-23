@@ -2,9 +2,9 @@ import AppKit
 import ApplicationServices
 import Foundation
 
-/// Dove stava il cursore: programma, finestra e campo attivi.
+/// Where the cursor was: active app, window and field.
 public struct PuntoInserimento: @unchecked Sendable {
-    /// Identificativo del programma in primo piano.
+    /// Identifier of the frontmost app.
     public let programma: String?
     let processo: pid_t
     let finestra: AXUIElement?
@@ -33,8 +33,8 @@ public struct PuntoInserimento: @unchecked Sendable {
         return unsafeDowncast(valore, to: AXUIElement.self)
     }
 
-    /// Stesso programma, stessa finestra, stesso campo. Una finestra che non si legge non vale come uguale;
-    /// il campo si confronta solo se si legge da tutte e due le parti.
+    /// Same app, same window, same field. A window that cannot be read does not count as equal;
+    /// the field is compared only if it can be read on both sides.
     public func stesso(di altro: PuntoInserimento) -> Bool {
         guard processo == altro.processo, programma == altro.programma,
               let finestra, let altra = altro.finestra, CFEqual(finestra, altra) else { return false }
@@ -46,10 +46,10 @@ public struct PuntoInserimento: @unchecked Sendable {
     }
 }
 
-/// Invio dopo l'incolla, solo nei programmi scelti e solo se il cursore non si e' mosso.
+/// Return after paste, only in the chosen apps and only if the cursor has not moved.
 public struct InvioDopoDettatura: Sendable {
     public var punto: @MainActor @Sendable () -> PuntoInserimento?
-    /// Identificativi dei programmi dove si manda Invio.
+    /// Identifiers of the apps that get Return.
     public var programmi: @MainActor @Sendable () -> Set<String>
     public var premi: @MainActor @Sendable () -> Void
 
@@ -61,7 +61,7 @@ public struct InvioDopoDettatura: Sendable {
         self.premi = premi
     }
 
-    /// Quello vero: accessibilita' e tasto Invio di sistema.
+    /// The real one: accessibility and the system Return key.
     public static func diSistema(programmi: @escaping @MainActor @Sendable () -> Set<String>) -> InvioDopoDettatura {
         InvioDopoDettatura(
             punto: { PuntoInserimento.leggi() },
@@ -77,7 +77,7 @@ public struct InvioDopoDettatura: Sendable {
         return inizio.stesso(di: fine)
     }
 
-    /// Invio senza modificatori: un Command ancora giu' non deve cambiarne il senso.
+    /// Return without modifiers: a Command still held down must not change its meaning.
     private static func premiInvio() {
         let sorgente = CGEventSource(stateID: .hidSystemState)
         for giu in [true, false] {

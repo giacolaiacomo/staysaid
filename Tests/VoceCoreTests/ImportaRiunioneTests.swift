@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import VoceCore
 
-/// Cartella temporanea per i file da importare e per l'archivio.
+/// Temporary folder for the files to import and for the store.
 private struct Banco {
     let radice = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("importa-\(UUID().uuidString)", isDirectory: true)
     var archivio: URL { radice.appendingPathComponent("archivio", isDirectory: true) }
@@ -22,7 +22,7 @@ private struct Banco {
         return url
     }
 
-    /// Un tono in un WAV float a `frequenza` con `canali` canali.
+    /// A tone in a float WAV at `frequenza` with `canali` channels.
     @discardableResult
     func audio(_ nome: String, in cartella: URL? = nil, secondi: Double = 1, frequenza: Double = 44_100, canali: AVAudioChannelCount = 2) throws -> URL {
         let url = (cartella ?? radice).appendingPathComponent(nome)
@@ -159,10 +159,10 @@ struct ImportaArchivioTests {
         let fileSis = await archivio.audio(per: r.id, traccia: .sistema)
         #expect(fileMic?.lastPathComponent == "microfono.wav")
         #expect(fileSis?.lastPathComponent == "sistema.wav")
-        // Gli originali restano.
+        // The originals stay.
         #expect(FileManager.default.fileExists(atPath: mic.path))
         #expect(FileManager.default.fileExists(atPath: sis.path))
-        // Riletta dal disco resta importata.
+        // Read back from disk it stays imported.
         let riaperto = try ArchivioRiunioni(cartella: b.archivio)
         #expect(await riaperto.riunioni().first?.importata == true)
     }
@@ -196,7 +196,7 @@ struct ImportaArchivioTests {
         let modifica = Date(timeIntervalSince1970: 1_000_600)
         try FileManager.default.setAttributes([.creationDate: creazione, .modificationDate: modifica], ofItemAtPath: a.path)
         #expect(ImportaRiunione.inizio(di: [a], durata: 600) == creazione)
-        // Una copia: creata dopo la registrazione.
+        // A copy: created after the recording.
         try FileManager.default.setAttributes([.creationDate: Date(timeIntervalSince1970: 2_000_000)], ofItemAtPath: a.path)
         #expect(ImportaRiunione.inizio(di: [a], durata: 600) == creazione)
     }

@@ -5,31 +5,31 @@ import VoceCore
 
 @MainActor @Observable
 final class ModelloPillola {
-    /// La riunione che si sta registrando; nil se la pillola e' nascosta.
+    /// The meeting being recorded; nil if the pill is hidden.
     var riunione: Riunione?
-    /// Il puntatore e' sopra: si vedono i pulsanti.
+    /// The pointer is over it: the buttons show.
     var aperta = false
-    /// Primo clic su Elimina: si chiede conferma.
+    /// First click on Delete: ask for confirmation.
     var confermaElimina = false
-    /// Un segno appena messo: lo si dice per un attimo al posto del tempo.
+    /// A mark just added: shown for a moment in place of the time.
     var segnato = false
-    /// Registrazione finita o testo pronto: si chiede il nome. Nil se non si sta chiedendo.
+    /// Recording finished or text ready: ask for the name. Nil if not asking.
     var domanda: DomandaNome?
     var testoNome = ""
-    /// Il cursore e' nel campo del nome.
+    /// The cursor is in the name field.
     var scrive = false
 }
 
 struct DomandaNome: Equatable {
     let id: UUID
-    /// Vero se si chiede a testo pronto, falso appena fermata la registrazione.
+    /// True when asking once the text is ready, false right after recording stops.
     let trascritta: Bool
 }
 
-/// Pillola in alto a destra mentre si registra una riunione: tempo, voci, muto e pausa.
-/// Piccola; col puntatore sopra si allarga verso sinistra e mostra i comandi. Si trascina, e ricorda dove.
-/// Non prende mai il fuoco: la chiamata resta l'app attiva.
-/// A registrazione finita chiede il nome: li' prende la tastiera solo se ci si clicca dentro.
+/// Pill at the top right while a meeting is recorded: time, voice levels, mute and pause.
+/// Small; with the pointer over it, it widens to the left and shows the controls. Can be dragged, and remembers where.
+/// Never takes focus: the call stays the active app.
+/// Once recording ends it asks for the name: it takes the keyboard only if you click into it.
 @MainActor
 final class PillolaRiunione {
     let modello = ModelloPillola()
@@ -37,22 +37,22 @@ final class PillolaRiunione {
     private let rinomina: (UUID, String) -> Void
     private let pannello: PannelloPillola
     private var chiusura: Task<Void, Never>?
-    /// L'ultima riunione registrata: a quella si chiede il nome quando si ferma.
+    /// The last recorded meeting: the one to ask the name for when it stops.
     private var ultima: UUID?
     private var sopra = false
     private var scadenza: Task<Void, Never>?
-    /// Senza puntatore sopra e senza cursore nel campo, la domanda del nome se ne va da sola.
+    /// With no pointer over it and no cursor in the field, the name question goes away on its own.
     private static let attesaDomanda: Duration = .seconds(20)
     private var spostamento: (any NSObjectProtocol)?
-    /// Vero mentre la pillola cambia misura: lo spostamento non e' della persona e non si salva.
+    /// True while the pill changes size: the move is not the user's and is not saved.
     private var ridimensiona = false
 
     static let altezza: CGFloat = 40
-    /// Prima che il contenuto dica la sua misura.
+    /// Before the content reports its size.
     static let larghezzaIniziale: CGFloat = 130
     static let margine: CGFloat = 12
     private static let chiaveAngolo = "pillolaRiunione.angolo"
-    /// Dopo l'uscita del puntatore resta aperta ancora un attimo: chi passa per sbaglio non la vede richiudersi a scatti.
+    /// After the pointer leaves it stays open a moment longer: passing by by mistake does not make it snap shut.
     private static let attesaChiusura: Duration = .milliseconds(700)
 
     init(riunioni: CoordinatoreRiunioni, rinomina: @escaping (UUID, String) -> Void) {
@@ -130,15 +130,15 @@ final class PillolaRiunione {
         }
     }
 
-    // MARK: nome
+    // MARK: name
 
-    /// Appena salvata la riunione che si stava registrando. Se e' stata scartata o era troppo corta non c'e' piu', e non si chiede.
+    /// Right after the meeting being recorded is saved. If it was discarded or too short it is gone, and nothing is asked.
     func chiediNomeDopoLaRegistrazione() {
         guard let ultima, let r = riunioni.riunioni.first(where: { $0.id == ultima }) else { return }
         chiediNome(r, trascritta: false)
     }
 
-    /// Mostra il campo del nome, gia' riempito se il calendario ne ha proposto uno. Mentre si registra non si chiede.
+    /// Shows the name field, prefilled if the calendar suggested one. Not asked while recording.
     func chiediNome(_ riunione: Riunione, trascritta: Bool) {
         guard modello.riunione == nil else { return }
         modello.domanda = DomandaNome(id: riunione.id, trascritta: trascritta)
@@ -169,7 +169,7 @@ final class PillolaRiunione {
         if modello.riunione == nil { pannello.orderOut(nil) }
     }
 
-    // MARK: pannello
+    // MARK: panel
 
     private func mostra() {
         modello.aperta = false
@@ -183,7 +183,7 @@ final class PillolaRiunione {
         modello.riunione = nil
         modello.aperta = false
         modello.confermaElimina = false
-        // La domanda del nome usa lo stesso pannello: se c'e', resta.
+        // The name question uses the same panel: if it is there, it stays.
         if modello.domanda == nil { pannello.orderOut(nil) }
     }
 
@@ -203,8 +203,8 @@ final class PillolaRiunione {
         }
     }
 
-    /// Il pannello prende la larghezza della pillola: niente zone vuote che aprono i comandi o tagliano il tempo.
-    /// Il bordo destro resta fermo; se a sinistra manca spazio la pillola rientra nello schermo.
+    /// The panel takes the width of the pill: no empty areas that open the controls or cut off the time.
+    /// The right edge stays put; if there is no room on the left the pill moves back into the screen.
     private func cambiaLarghezza(_ misura: CGFloat) {
         let larghezza = ceil(misura)
         guard larghezza > 0, abs(larghezza - pannello.frame.width) >= 0.5 else { return }
@@ -221,7 +221,7 @@ final class PillolaRiunione {
         ridimensiona = false
     }
 
-    /// L'angolo in alto a destra salvato, se sta ancora su uno schermo; altrimenti in alto a destra dello schermo principale.
+    /// The saved top right corner, if still on a screen; otherwise the top right of the main screen.
     private func posiziona() {
         var angolo: NSPoint?
         if let salvato = UserDefaults.standard.array(forKey: Self.chiaveAngolo) as? [Double], salvato.count == 2 {
@@ -248,15 +248,15 @@ final class PillolaRiunione {
     }
 }
 
-/// Mentre si registra non diventa mai finestra chiave: il fuoco resta all'app della chiamata.
-/// Per scrivere il nome puo' prendere la tastiera, senza attivare Voce.
+/// While recording it never becomes the key window: focus stays with the call app.
+/// To type the name it can take the keyboard, without activating Staysaid.
 private final class PannelloPillola: NSPanel {
     var puoPrendereLaTastiera = false
     override var canBecomeKey: Bool { puoPrendereLaTastiera }
     override var canBecomeMain: Bool { false }
 }
 
-/// Clic validi anche senza fuoco, e avvisi di entrata e uscita del puntatore anche con un'altra app attiva.
+/// Clicks work even without focus, and pointer enter and exit events fire even with another app active.
 private final class VistaPillolaHost<Contenuto: View>: NSHostingView<Contenuto> {
     var suEntrata: (() -> Void)?
     var suUscita: (() -> Void)?
@@ -314,7 +314,7 @@ private struct VistaPillola: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // Il pannello non e' mai attivo: senza questo i pulsanti sembrerebbero spenti.
+        // The panel is never active: without this the buttons would look disabled.
         .environment(\.appearsActive, true)
     }
 
@@ -336,7 +336,7 @@ private struct VistaPillola: View {
         .buttonStyle(.plain)
     }
 
-    /// «Come la chiamo?»: Invio salva, Esc o la croce lasciano il nome com'e'.
+    /// «What should I call it?»: Return saves, Esc or the cross leave the name as is.
     private func campoNome(_ domanda: DomandaNome) -> some View {
         HStack(spacing: 8) {
             LogoVoce().fill(Color.vermiglio).frame(width: 11, height: 15)
@@ -379,7 +379,7 @@ private struct VistaPillola: View {
         .accessibilityLabel(nome.loc)
     }
 
-    /// Pallino o pausa, voci, tempo, muto. Si aggiorna dieci volte al secondo solo mentre si vede.
+    /// Dot or pause, voice levels, time, mute. Updates ten times a second only while visible.
     private func stato(_ riunione: Riunione) -> some View {
         TimelineView(.periodic(from: .now, by: 0.1)) { contesto in
             HStack(spacing: 8) {

@@ -1,8 +1,8 @@
 import Foundation
 import VoceCore
 
-// Il server MCP di Staysaid, sullo standard input e output: lo avvia l'assistente (Claude, Cursor…), non Staysaid.
-// Legge soltanto le riunioni gia' trascritte. Vedi ServerAssistenti.
+// The Staysaid MCP server, over standard input and output: started by the assistant (Claude, Cursor…), not by Staysaid.
+// Only reads already transcribed meetings. See ServerAssistenti.
 let info = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
     ?? Bundle(url: URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent())?
         .infoDictionary?["CFBundleShortVersionString"] as? String

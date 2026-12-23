@@ -4,7 +4,7 @@ import os
 
 /// WAV 16 kHz mono 16 bit ↔ m4a AAC.
 public enum AudioCompresso {
-    /// Scrive `m4a` e controlla che si rilegga con la stessa durata. Non tocca il WAV. Se fallisce non lascia `m4a`.
+    /// Writes `m4a` and checks it reads back with the same duration. Does not touch the WAV. On failure no `m4a` is left.
     public static func comprimi(_ wav: URL, in m4a: URL) async throws {
         try await inDisparte { annullamento in try comprimiOra(wav, in: m4a, annullamento: annullamento) }
     }
@@ -13,7 +13,7 @@ public enum AudioCompresso {
         try await inDisparte { annullamento in try espandiOra(m4a, in: wav, annullamento: annullamento) }
     }
 
-    /// Durata di un m4a letta dall'intestazione; nil se non si apre.
+    /// Duration of an m4a read from the header; nil if it does not open.
     static func durata(m4a: URL) -> TimeInterval? {
         autoreleasepool { () -> TimeInterval? in
             guard let file = try? AVAudioFile(forReading: m4a), file.fileFormat.sampleRate > 0 else { return nil }
@@ -23,15 +23,15 @@ public enum AudioCompresso {
 
     static let frequenza = Double(ScrittoreWAV.frequenza)
     static let bitrate = 48_000
-    /// Campioni in memoria alla volta (circa 4 s): la memoria non cresce con la durata.
+    /// Samples in memory at a time (about 4 s): memory does not grow with duration.
     static let campioniPerTratto: AVAudioFrameCount = 65_536
     static let scartoDurata: TimeInterval = 0.2
-    /// Sotto questo picco l'originale conta come muto (circa -54 dBFS): l'AAC puo' azzerare un fruscio cosi' basso.
+    /// Below this peak the original counts as silent (about -54 dBFS): AAC can zero out a hiss that low.
     static let piccoMuto: UInt16 = 64
 
-    // MARK: - Lavoro fuori dal pool
+    // MARK: - Work outside the pool
 
-    /// Il lavoro e' bloccante: gira su una coda sua, non sul main ne' sui thread della concorrenza.
+    /// The work is blocking: it runs on its own queue, not on main nor on the concurrency threads.
     private static let coda = DispatchQueue(label: "voce.audio-compresso", qos: .utility, attributes: .concurrent)
 
     private static func inDisparte(_ lavoro: @escaping @Sendable (Annullamento) throws -> Void) async throws {
@@ -53,7 +53,7 @@ public enum AudioCompresso {
         }
     }
 
-    // MARK: - Compressione
+    // MARK: - Compression
 
     private static func comprimiOra(_ wav: URL, in m4a: URL, annullamento: Annullamento) throws {
         try annullamento.controlla()
@@ -83,7 +83,7 @@ public enum AudioCompresso {
         }
     }
 
-    /// Restituisce il picco dell'originale.
+    /// Returns the peak of the original.
     private static func scriviAAC(da sorgente: LettoreWAVCompresso, in url: URL, annullamento: Annullamento) throws -> UInt16 {
         let impostazioni: [String: Any] = [
             AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
@@ -98,7 +98,7 @@ public enum AudioCompresso {
             } catch {
                 throw ErroreAudio.conversioneNonRiuscita
             }
-            // Chiuso qui: la rilettura deve vedere il file completo, con le informazioni sul ritardo di codifica.
+            // Closed here: the read-back must see the complete file, with the encoder delay information.
             defer { file.close() }
             guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: campioniPerTratto) else {
                 throw ErroreAudio.conversioneNonRiuscita
@@ -114,7 +114,7 @@ public enum AudioCompresso {
         }
     }
 
-    // MARK: - Espansione
+    // MARK: - Expansion
 
     private static func espandiOra(_ m4a: URL, in wav: URL, annullamento: Annullamento) throws {
         try annullamento.controlla()
@@ -136,18 +136,18 @@ public enum AudioCompresso {
         }
     }
 
-    // MARK: - Decodifica
+    // MARK: - Decoding
 
     private struct Decodificato {
         var campioni = 0
         var picco: UInt16 = 0
-        /// Durata scritta nel contenitore, ritardo di codifica escluso.
+        /// Duration written in the container, encoder delay excluded.
         var dichiarata: TimeInterval = 0
         var durata: TimeInterval { Double(campioni) / AudioCompresso.frequenza }
     }
 
-    /// Decodifica tutto il file a tratti. AVAudioFile (ExtAudioFile) toglie da solo i campioni di innesco
-    /// dell'AAC grazie alle informazioni che scrive alla chiusura: il primo campione letto e' il primo dell'originale.
+    /// Decodes the whole file in chunks. AVAudioFile (ExtAudioFile) strips the AAC priming samples
+    /// by itself thanks to the information it writes on close: the first sample read is the first of the original.
     private static func decodifica(
         _ url: URL,
         annullamento: Annullamento,
@@ -184,16 +184,16 @@ public enum AudioCompresso {
         }
     }
 
-    // MARK: - File
+    // MARK: - Files
 
-    /// File nascosto nella stessa cartella della destinazione, cosi' la rinomina finale e' atomica.
+    /// Hidden file in the same folder as the destination, so the final rename is atomic.
     private static func accanto(_ destinazione: URL, estensione: String) -> URL {
         let base = destinazione.deletingPathExtension().lastPathComponent
         return destinazione.deletingLastPathComponent()
             .appendingPathComponent(".\(base)-\(UUID().uuidString).parziale.\(estensione)")
     }
 
-    /// Porta su disco il provvisorio e lo mette al posto della destinazione in un colpo solo.
+    /// Flushes the temporary file to disk and puts it in place of the destination in one step.
     private static func consolida(_ provvisorio: URL, in destinazione: URL) throws {
         do {
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: provvisorio.path)
@@ -212,7 +212,7 @@ public enum AudioCompresso {
     }
 }
 
-// MARK: - Annullamento
+// MARK: - Cancellation
 
 private final class Annullamento: Sendable {
     private let annullato = OSAllocatedUnfairLock(initialState: false)
@@ -222,10 +222,10 @@ private final class Annullamento: Sendable {
     }
 }
 
-// MARK: - Lettura del WAV a tratti
+// MARK: - Chunked WAV reading
 
-/// Legge i campioni di un WAV 16 kHz mono 16 bit. La lunghezza e' quella del file, non quella in testa,
-/// che resta a zero se l'app e' morta mentre registrava.
+/// Reads the samples of a 16 kHz mono 16 bit WAV. The length is that of the file, not the one in the header,
+/// which stays zero if the app died while recording.
 private final class LettoreWAVCompresso {
     private let handle: FileHandle
     let campioni: Int
@@ -251,7 +251,7 @@ private final class LettoreWAVCompresso {
 
     func chiudi() { try? handle.close() }
 
-    /// Riempie `buffer` con il tratto successivo e aggiorna `picco`. 0 alla fine.
+    /// Fills `buffer` with the next chunk and updates `picco`. 0 at the end.
     func leggi(in buffer: AVAudioPCMBuffer, picco: inout UInt16) throws -> Int {
         let quanti = min(Int(buffer.frameCapacity), campioni - letti)
         guard quanti > 0, let destinazione = buffer.int16ChannelData?[0] else {
@@ -262,7 +262,7 @@ private final class LettoreWAVCompresso {
             throw ErroreAudio.illeggibile
         }
         dati.withUnsafeBytes { grezzi in
-            // Mac Intel e Apple Silicon sono little endian come il WAV.
+            // Intel and Apple Silicon Macs are little endian like WAV.
             for i in 0..<quanti {
                 let c = grezzi.loadUnaligned(fromByteOffset: i * 2, as: Int16.self)
                 destinazione[i] = c
@@ -274,7 +274,7 @@ private final class LettoreWAVCompresso {
         return quanti
     }
 
-    /// Controlla il formato e restituisce dove cominciano i campioni.
+    /// Checks the format and returns where the samples start.
     private static func cercaDati(_ h: FileHandle, fine: UInt64) throws -> UInt64 {
         try h.seek(toOffset: 0)
         let testa = try leggiEsatti(h, 12)

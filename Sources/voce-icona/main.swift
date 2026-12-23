@@ -4,8 +4,8 @@ import ImageIO
 import UniformTypeIdentifiers
 import VoceCore
 
-// Scrive <cartella>/Voce.iconset con tutte le misure di macOS. Lo usa scripts/pacchetto.sh.
-// Icona flat: fondo vermiglio, segno color carta, niente ombre.
+// Writes <folder>/Voce.iconset with all macOS sizes. Used by scripts/pacchetto.sh.
+// Flat icon: vermilion background, paper colored mark, no shadows.
 
 guard CommandLine.arguments.count == 2 else {
     FileHandle.standardError.write(Data("uso: voce-icona <cartella>\n".utf8))
@@ -24,10 +24,10 @@ func disegna(lato: Int) throws -> CGImage {
                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
         throw NSError(domain: "voce-icona", code: 1)
     }
-    // y verso il basso, come il segno.
+    // y downward, like the mark.
     ctx.translateBy(x: 0, y: CGFloat(lato))
     ctx.scaleBy(x: 1, y: -1)
-    // Griglia delle icone macOS: corpo di 824 su 1024, angoli di 185.
+    // macOS icon grid: 824 body on 1024, 185 corners.
     let corpo = CGRect(x: 100 * s, y: 100 * s, width: 824 * s, height: 824 * s)
     ctx.addPath(CGPath(roundedRect: corpo, cornerWidth: 185 * s, cornerHeight: 185 * s, transform: nil))
     ctx.setFillColor(vermiglio)

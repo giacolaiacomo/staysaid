@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// Un modello che Voce scarica al primo avvio. Dimensione e impronta sono fisse: un file diverso si butta.
+/// A model Staysaid downloads on first launch. Size and hash are fixed: a different file is thrown away.
 public struct ModelloRemoto: Sendable, Identifiable {
     public let nome: String
     public let indirizzo: URL
@@ -15,21 +15,21 @@ public struct ModelloRemoto: Sendable, Identifiable {
 
     public var id: String { destinazione.lastPathComponent }
     public var presente: Bool { FileManager.default.fileExists(atPath: destinazione.path) }
-    /// Qui si scrive mentre si scarica: se la rete cade si riparte da dove si era.
+    /// Written here while downloading: if the network drops it resumes from where it was.
     public var parziale: URL { destinazione.appendingPathExtension("parziale") }
 }
 
 public enum ErroreScaricamento: Error, Equatable {
-    /// La rete e' caduta: il pezzo scaricato resta, si puo' riprendere.
+    /// The network dropped: the downloaded part stays, it can be resumed.
     case interrotto
     case risposta(Int)
     case spazio
-    /// Il file arrivato non e' quello atteso.
+    /// The file received is not the expected one.
     case contenutoDiverso
 }
 
 public enum ScaricaModelli {
-    /// Scarica il modello, lo controlla e lo mette al suo posto. `avanzamento` riceve i byte gia' sul disco.
+    /// Downloads the model, checks it and puts it in place. `avanzamento` receives the bytes already on disk.
     public static func scarica(_ modello: ModelloRemoto, avanzamento: @escaping @Sendable (Int64) -> Void) async throws {
         let fm = FileManager.default
         guard !modello.presente else { return avanzamento(modello.byte) }
@@ -93,7 +93,7 @@ public enum ScaricaModelli {
     }
 }
 
-/// Scrive sul disco i pezzi man mano che arrivano. Tutti i metodi girano sulla coda seriale della sessione.
+/// Writes chunks to disk as they arrive. All methods run on the session's serial queue.
 private final class Ricevitore: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private let file: URL
     private var scritti: Int64

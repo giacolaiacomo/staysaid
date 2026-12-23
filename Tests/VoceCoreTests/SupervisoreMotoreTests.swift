@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import VoceCore
 
-/// Motore finto: `/bin/sh -c '<script>'`. Ogni test ha la sua cartella per segni e contatori.
+/// Fake engine: `/bin/sh -c '<script>'`. Each test has its own folder for markers and counters.
 struct SupervisoreMotoreTests {
     let cartella: URL
 
@@ -11,11 +11,11 @@ struct SupervisoreMotoreTests {
         try FileManager.default.createDirectory(at: cartella, withIntermediateDirectories: true)
     }
 
-    // MARK: - Aiuti
+    // MARK: - Helpers
 
-    /// Legge l'id della richiesta dalla riga `$l`.
+    /// Reads the request id from the line `$l`.
     static let leggiId = #"id=$(printf '%s' "$l" | sed 's/.*"id":"\([^"]*\)".*/\1/')"#
-    /// Risponde a ogni riga con il testo in `$T`.
+    /// Answers each line with the text in `$T`.
     static let eco = #"while read -r l; do \#(leggiId); printf '{"id":"%s","testo":"%s","millisecondi":1}\n' "$id" "$T"; done"#
 
     func percorso(_ nome: String) -> String { cartella.appendingPathComponent(nome).path }
@@ -30,7 +30,7 @@ struct SupervisoreMotoreTests {
         SupervisoreMotore(eseguibile: URL(fileURLWithPath: "/bin/sh"), argomenti: ["-c", script], margine: margine, inattivita: inattivita)
     }
 
-    /// Quante volte il motore è partito: lo script scrive una riga in `avvii` a ogni avvio.
+    /// How many times the engine started: the script writes a line to `avvii` on every start.
     var contaAvvii: String { #"echo x >> "\#(percorso("avvii"))"; "# }
     func avvii() -> Int {
         ((try? String(contentsOfFile: percorso("avvii"), encoding: .utf8)) ?? "").split(separator: "\n").count
@@ -41,7 +41,7 @@ struct SupervisoreMotoreTests {
         return try #require(pid_t(s.trimmingCharacters(in: .whitespacesAndNewlines)))
     }
 
-    /// Aspetta che il processo sparisca (ucciso e raccolto), al massimo cinque secondi.
+    /// Waits for the process to disappear (killed and reaped), five seconds at most.
     func morto(_ pid: pid_t) async -> Bool {
         for _ in 0..<50 {
             if kill(pid, 0) != 0 { return true }
@@ -50,7 +50,7 @@ struct SupervisoreMotoreTests {
         return false
     }
 
-    // MARK: - Casi
+    // MARK: - Cases
 
     @Test func rispostaNormale() async throws {
         let s = motore("T=ciao; " + Self.eco)
@@ -109,7 +109,7 @@ struct SupervisoreMotoreTests {
     }
 
     @Test func dueRichiesteInParalleloRicevonoLaLoro() async throws {
-        // Risponde con il percorso dell'audio così come arriva (già con l'escape JSON), dopo una breve attesa.
+        // Answers with the audio path as it arrives (already JSON escaped), after a short wait.
         let s = motore(contaAvvii + #"while read -r l; do \#(Self.leggiId); a=$(printf '%s' "$l" | sed 's/.*"audio":"\([^"]*\)".*/\1/'); sleep 0.2; printf '{"id":"%s","testo":"%s","millisecondi":1}\n' "$id" "$a"; done"#)
         let a = try wav("a.wav"), b = try wav("b.wav"), c = try wav("c.wav")
         async let ta = s.trascrivi(a, stile: .pulito)
@@ -159,7 +159,7 @@ struct SupervisoreMotoreTests {
         #expect(avvii() == 1)
     }
 
-    // MARK: - Parole e turni
+    // MARK: - Words and turns
 
     static let rispostaParole = #"printf '{"id":"%s","parole":[{"inizio":1.5,"fine":2,"testo":"ciao"},{"inizio":2,"fine":2.5,"testo":"mondo"}],"millisecondi":1}\n' "$id""#
     static let rispostaTurni = #"printf '{"id":"%s","turni":[{"inizio":0,"fine":3,"persona":0},{"inizio":3,"fine":5,"persona":1}],"millisecondi":1}\n' "$id""#
@@ -179,7 +179,7 @@ struct SupervisoreMotoreTests {
     }
 
     @Test func ilCompitoArrivaAlMotore() async throws {
-        // Risponde con le parole solo se la riga porta `compito: parole`, con i turni solo per `turni`.
+        // Answers with words only if the line carries `compito: parole`, with turns only for `turni`.
         let s = motore(#"""
         while read -r l; do \#(Self.leggiId)
           case "$l" in
@@ -198,7 +198,7 @@ struct SupervisoreMotoreTests {
     }
 
     @Test func rispostaSenzaIlCampoAtteso() async throws {
-        // Il motore risponde solo con `testo`: per parole e turni è una risposta rifiutata, senza nuovo tentativo.
+        // The engine answers with `testo` only: for words and turns that is a rejected answer, with no retry.
         let s = motore(contaAvvii + "T=ciao; " + Self.eco)
         await #expect(throws: ErroreMotore.rifiutata("risposta senza parole")) { try await s.parole(try wav()) }
         await #expect(throws: ErroreMotore.rifiutata("risposta senza turni")) { try await s.turni(try wav()) }
@@ -238,7 +238,7 @@ struct SupervisoreMotoreTests {
         await s.chiudi()
     }
 
-    // MARK: - Codifica
+    // MARK: - Encoding
 
     @Test func richiestaSenzaCompitoSiDecodificaAncora() throws {
         let json = #"{"id":"8D0C5D2E-3A64-4E0B-9A7C-0B6B4E8F1A11","audio":"/tmp/a.wav","stile":"pulito"}"#

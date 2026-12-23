@@ -3,7 +3,7 @@ import AVFoundation
 import SwiftUI
 import VoceCore
 
-/// Impostazioni, scheda «Aiuto»: chi trova un problema o ha un'idea la scrive e preme «Invia». Senza account.
+/// Settings, «Help» tab: whoever finds a problem or has an idea writes it and presses «Send». No account.
 struct SchedaAiuto: View {
     @State private var tipo = Segnalazione.Tipo.problema
     @State private var parole = ""
@@ -98,7 +98,7 @@ struct SchedaAiuto: View {
         }
     }
 
-    /// Solo versioni, permessi e modelli. Niente nomi di microfoni: spesso portano il nome di una persona.
+    /// Only versions, permissions and models. No microphone names: they often carry a person's name.
     static var dati: [String] {
         let info = Bundle.main.infoDictionary
         let v = ProcessInfo.processInfo.operatingSystemVersion

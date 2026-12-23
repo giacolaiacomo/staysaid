@@ -1,19 +1,19 @@
 import Foundation
 
-/// Dalle parole e dai turni alle battute, e dalle battute al file Markdown.
+/// From words and turns to transcript lines, and from lines to the Markdown file.
 public enum ComponiRiunione {
-    /// Una parola già ripulita, con la forma normalizzata per i confronti.
+    /// A word already cleaned, with its normalized form for comparisons.
     private struct Voce {
         var parola: Parola
         var norma: String
-        /// Parti normalizzate: «non-disclosure» vale «non» e «disclosure».
+        /// Normalized parts: «non-disclosure» counts as «non» and «disclosure».
         var parti: [String]
         var chiudeFrase: Bool { parola.testo.last.map { ".?!".contains($0) } ?? false }
     }
 
-    // MARK: Battute
+    // MARK: Lines
 
-    /// `turni` nil: separazione delle voci non disponibile, gli altri diventano `.altri`.
+    /// `turni` nil: speaker separation not available, the others become `.altri`.
     public static func battute(tu: [Parola], altri: [Parola], turni: [Turno]?) -> [Battuta] {
         let vociAltri = prepara(altri)
         let vociTu = senzaEco(prepara(tu), altri: vociAltri)
@@ -24,7 +24,7 @@ public enum ComponiRiunione {
         let delTu = spezza(gruppiTu, dove: gruppiAltri.map(battuta))
         let degliAltri = spezza(gruppiAltri, dove: gruppiTu.map(battuta))
 
-        // Ordine per inizio (o per ripresa dopo un intervento); a parità prima gli altri.
+        // Order by start (or by resumption after an interjection); on ties the others come first.
         let tutte = degliAltri.map { ($0.0, $0.1, 0) } + delTu.map { ($0.0, $0.1, 1) }
         return tutte.enumerated()
             .sorted { a, b in
@@ -39,7 +39,7 @@ public enum ComponiRiunione {
         String(testo.lowercased().filter { $0.isLetter || $0.isNumber })
     }
 
-    /// Toglie le parole vuote e ordina per inizio.
+    /// Removes empty words and sorts by start.
     private static func prepara(_ parole: [Parola]) -> [Voce] {
         parole.enumerated()
             .filter { !$0.element.testo.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -51,14 +51,14 @@ public enum ComponiRiunione {
             }
     }
 
-    // MARK: Eco
+    // MARK: Echo
 
-    /// Toglie dal microfono i gruppi che ripetono ciò che dicono gli altri.
+    /// Removes from the microphone the groups that repeat what the others say.
     private static func senzaEco(_ tu: [Voce], altri: [Voce]) -> [Voce] {
         guard !tu.isEmpty, !altri.isEmpty else { return tu }
         let inizi = altri.map(\.parola.inizio)
 
-        // C'è una parola uguale di `altri` che comincia entro `margine` secondi?
+        // Is there an identical word from `altri` starting within `margine` seconds?
         func corrisponde(_ voce: Voce, margine: TimeInterval) -> Bool {
             var basso = 0, alto = inizi.count
             let da = voce.parola.inizio - margine
@@ -91,8 +91,8 @@ public enum ComponiRiunione {
                 eco = conTesto.allSatisfy { corrisponde($0, margine: 0.4) }
             }
             if !eco {
-                // Dentro un gruppo vero può esserci un pezzo di eco attaccato senza pausa: 4 o più parole di fila
-                // uguali a quelle degli altri entro 1,2 s si tolgono.
+                // Inside a real group there can be a bit of echo attached without a pause: 4 or more words in a row
+                // equal to the others' within 1.2 s are removed.
                 var tratto: [Voce] = []
                 for voce in gruppo {
                     if !voce.norma.isEmpty, corrisponde(voce, margine: 1.2) {
@@ -110,7 +110,7 @@ public enum ComponiRiunione {
         return risultato
     }
 
-    // MARK: Persone
+    // MARK: Speakers
 
     private static func assegnaParlanti(_ voci: [Voce], turni: [Turno]?) -> [Parlante] {
         guard let turni, !turni.isEmpty, !voci.isEmpty else { return Array(repeating: .altri, count: voci.count) }
@@ -118,7 +118,7 @@ public enum ComponiRiunione {
         let trovate = persone(voci, turni: validi)
         guard trovate.contains(where: { $0 != nil }) else { return Array(repeating: .altri, count: voci.count) }
 
-        // Senza turno: la persona della parola precedente, altrimenti della successiva.
+        // No turn: the speaker of the previous word, otherwise of the next one.
         var risolte = trovate
         var ultima: Int?
         for i in risolte.indices {
@@ -130,8 +130,8 @@ public enum ComponiRiunione {
         }
         var finali = risolte.map { $0 ?? 0 }
         senzaSfarfallio(voci, &finali)
-        // Prima i pezzetti in mezzo alla frase di una persona sola: lasciati lì sposterebbero il cambio di voce
-        // dalla parte sbagliata. Dopo lo spostamento, tutti.
+        // First the fragments in the middle of a single person's sentence: left there they would move the speaker change
+        // the wrong way. After the shift, all of them.
         senzaFrammenti(voci, &finali, soloInMezzo: true)
         accostaAlleFrasi(voci, &finali)
         senzaFrammenti(voci, &finali, soloInMezzo: false)
@@ -146,7 +146,7 @@ public enum ComponiRiunione {
         }
     }
 
-    /// Chi parla meno di 5 secondi e meno del 2% del parlato si toglie, salvo che resti una persona sola o nessuna.
+    /// Whoever speaks less than 5 seconds and less than 2% of the speech is removed, unless one person or none would remain.
     private static func senzaFantasmi(_ turni: [Turno]) -> [Turno] {
         var totali: [Int: TimeInterval] = [:]
         for t in turni { totali[t.persona, default: 0] += max(0, t.fine - t.inizio) }
@@ -156,7 +156,7 @@ public enum ComponiRiunione {
         return turni.filter { !fantasmi.contains($0.persona) }
     }
 
-    /// Per ogni parola, la persona del turno che ne contiene il punto medio (tolleranza 0,3 s).
+    /// For each word, the speaker of the turn containing its midpoint (tolerance 0.3 s).
     private static func persone(_ voci: [Voce], turni: [Turno]) -> [Int?] {
         let tolleranza = 0.3
         var massimoFine: [TimeInterval] = []
@@ -165,7 +165,7 @@ public enum ComponiRiunione {
 
         return voci.map { voce in
             let medio = (voce.parola.inizio + voce.parola.fine) / 2
-            // Primo turno che comincia troppo tardi per contenere il punto medio.
+            // First turn that starts too late to contain the midpoint.
             var basso = 0, alto = turni.count
             while basso < alto {
                 let m = (basso + alto) / 2
@@ -178,8 +178,8 @@ public enum ComponiRiunione {
             while j >= 0, massimoFine[j] + tolleranza >= medio {
                 let t = turni[j]
                 if t.fine + tolleranza >= medio {
-                    // Prima il turno che contiene davvero la parola, poi il centro piu' vicino: altrimenti al confine
-                    // un turno breve ruberebbe parole a uno lungo.
+                    // First the turn that actually contains the word, then the nearest center: otherwise at the boundary
+                    // a short turn would steal words from a long one.
                     let f = max(0, t.inizio - medio, medio - t.fine)
                     let d = abs(medio - (t.inizio + t.fine) / 2)
                     if f < fuori || (f == fuori && d <= distanza) { fuori = f; distanza = d; migliore = t.persona }
@@ -190,10 +190,10 @@ public enum ComponiRiunione {
         }
     }
 
-    /// Una o due parole di B tra parole di A, con meno di 0,3 s di pausa da entrambi i lati, tornano ad A.
+    /// One or two words of B between words of A, with less than 0.3 s of pause on both sides, go back to A.
     private static func senzaSfarfallio(_ voci: [Voce], _ persone: inout [Int]) {
         guard persone.count >= 3 else { return }
-        // Sequenze consecutive della stessa persona: (persona, primo, ultimo).
+        // Consecutive runs of the same speaker: (person, first, last).
         var tratti: [(persona: Int, primo: Int, ultimo: Int)] = []
         for i in persone.indices {
             if let l = tratti.last, l.persona == persone[i] { tratti[tratti.count - 1].ultimo = i } else { tratti.append((persone[i], i, i)) }
@@ -219,8 +219,8 @@ public enum ComponiRiunione {
         for t in unito { for i in t.primo...t.ultimo { persone[i] = t.persona } }
     }
 
-    /// Il cambio di voce e' preciso a qualche decimo: se cade dentro una frase detta senza pause e la frase finisce o comincia
-    /// entro tre parole, il cambio si sposta li'.
+    /// The speaker change is accurate to a few tenths: if it falls inside a sentence said without pauses and the sentence
+    /// ends or starts within three words, the change moves there.
     private static func accostaAlleFrasi(_ voci: [Voce], _ persone: inout [Int]) {
         let massimo = 3, pausa = 0.5
         func attaccate(_ a: Int, _ b: Int) -> Bool { voci[b].parola.inizio - voci[a].parola.fine < pausa }
@@ -229,7 +229,7 @@ public enum ComponiRiunione {
             let prima = persone[i - 1], dopo = persone[i]
             guard prima != dopo, !voci[i - 1].chiudeFrase, attaccate(i - 1, i) else { i += 1; continue }
 
-            // Indietro: le ultime parole di `prima` aprono la frase di `dopo`. Non toglie mai tutto il tratto.
+            // Backward: the last words of `prima` open the sentence of `dopo`. Never removes the whole stretch.
             var indietro: Int?
             for n in 1...massimo {
                 let j = i - n
@@ -237,7 +237,7 @@ public enum ComponiRiunione {
                 if voci[j - 1].chiudeFrase { indietro = n; break }
                 guard attaccate(j - 1, j) else { break }
             }
-            // Avanti: le prime parole di `dopo` chiudono la frase di `prima`.
+            // Forward: the first words of `dopo` close the sentence of `prima`.
             var avanti: Int?
             for n in 1...massimo {
                 let k = i + n - 1
@@ -257,10 +257,10 @@ public enum ComponiRiunione {
         }
     }
 
-    /// Un pezzetto di frase di un'altra persona, attaccato senza pausa a una frase che continua, fa parte di quella frase.
-    /// Pezzetto: fino a 6 parole e 2,5 s, senza fine frase al suo interno. Va a chi ha la frase prima se la continua
-    /// (comincia in minuscolo, dopo una parola che non chiude la frase), a chi ha la frase dopo se questa lo continua.
-    /// Se lo continuano tutte e due e sono persone diverse resta com'è. `soloInMezzo`: solo se prima e dopo c'è la stessa persona.
+    /// A sentence fragment from another person, attached without a pause to a sentence that goes on, is part of that sentence.
+    /// Fragment: up to 6 words and 2.5 s, with no sentence end inside. It goes to whoever has the sentence before if it continues it
+    /// (starts in lowercase, after a word that does not close the sentence), to whoever has the sentence after if that continues it.
+    /// If both continue it and they are different people it stays as is. `soloInMezzo`: only if the same person is before and after.
     private static func senzaFrammenti(_ voci: [Voce], _ persone: inout [Int], soloInMezzo: Bool) {
         let pausa = 0.5, parole = 6, durata = 2.5
         func minuscola(_ i: Int) -> Bool { voci[i].parola.testo.first(where: \.isLetter)?.isLowercase ?? false }
@@ -293,8 +293,8 @@ public enum ComponiRiunione {
         }
     }
 
-    /// Dopo le correzioni, chi ha parole per meno di 5 secondi e meno del 2% del parlato non è una persona in più:
-    /// ogni suo tratto va alla persona più vicina nel tempo, prima o dopo. Resta se rimarrebbe una persona sola.
+    /// After the corrections, whoever has words for less than 5 seconds and less than 2% of the speech is not an extra person:
+    /// each of their stretches goes to the person nearest in time, before or after. Stays if only one person would remain.
     private static func senzaPocheParole(_ voci: [Voce], _ persone: inout [Int]) {
         var totali: [Int: TimeInterval] = [:]
         for (v, p) in zip(voci, persone) { totali[p, default: 0] += max(0, v.parola.fine - v.parola.inizio) }
@@ -307,7 +307,7 @@ public enum ComponiRiunione {
             var b = a
             while b + 1 < originali.count, originali[b + 1] == originali[a] { b += 1 }
             if poche.contains(originali[a]) {
-                // Il vicino più prossimo che non è a sua volta da togliere.
+                // The nearest neighbor that is not itself being removed.
                 var prima: (Int, TimeInterval)?
                 var j = a - 1
                 while j >= 0, poche.contains(originali[j]) { j -= 1 }
@@ -328,11 +328,11 @@ public enum ComponiRiunione {
         }
     }
 
-    // MARK: Sottofondo
+    // MARK: Background
 
-    /// Toglie l'audio di sottofondo che il modello ha trascritto, per esempio una pubblicità in un'altra scheda.
-    /// `livelli[i]` è il volume di `parole[i]`. Si toglie un tratto di parole di fila sotto il 10% del volume tipico
-    /// (la mediana) se ha almeno 5 parole e almeno metà sono sotto il 5%. Le parole basse isolate restano.
+    /// Removes background audio the model transcribed, for example an ad in another tab.
+    /// `livelli[i]` is the volume of `parole[i]`. A run of consecutive words below 10% of the typical volume
+    /// (the median) is removed if it has at least 5 words and at least half are below 5%. Isolated quiet words stay.
     public static func senzaSottofondo(_ parole: [Parola], livelli: [Float]) -> [Parola] {
         guard parole.count == livelli.count, !parole.isEmpty else { return parole }
         let mediana = livelli.sorted()[livelli.count / 2]
@@ -353,11 +353,11 @@ public enum ComponiRiunione {
         return parole.indices.filter { !togli.contains($0) }.map { parole[$0] }
     }
 
-    // MARK: Battute da parole
+    // MARK: Lines from words
 
     private typealias Gruppo = [(Parola, Parlante)]
 
-    /// Parole consecutive della stessa persona con pausa sotto 2 s; oltre 60 s si chiude alla prima fine di frase.
+    /// Consecutive words of the same speaker with a pause under 2 s; past 60 s it closes at the first sentence end.
     private static func gruppi(_ parole: Gruppo) -> [Gruppo] {
         var esito: [Gruppo] = []
         var corrente: Gruppo = []
@@ -389,7 +389,7 @@ public enum ComponiRiunione {
             b.testo += conTesto ? " " + parola.testo : parola.testo
             b.fine = max(b.fine, parola.fine)
         }
-        // Un tempo per ogni pezzo del testo separato da uno spazio: la punteggiatura sta con la parola di prima.
+        // One time for each space separated piece of text: punctuation goes with the preceding word.
         for (n, (parola, _)) in gruppo.enumerated() {
             let pezzi = parola.testo.split(separator: " ").count
             let nuovi = n == 0 || parola.testo.contains { $0.isLetter || $0.isNumber } ? pezzi : pezzi - 1
@@ -398,11 +398,11 @@ public enum ComponiRiunione {
         return b
     }
 
-    /// Un intervento dell'altra traccia, di almeno 3 parole, detto mentre una battuta lunga continua,
-    /// spezza la battuta: così si legge nell'ordine in cui è stato detto.
-    /// I cenni di 1 o 2 parole («Sì.», «Certo.») non la spezzano.
-    /// Ogni battuta esce con il momento da cui va messa in ordine: la ripresa dopo un intervento
-    /// va dopo l'intervento anche quando la prima parola comincia un attimo prima.
+    /// An interjection from the other track, at least 3 words long, said while a long line goes on,
+    /// splits the line: that way it reads in the order it was said.
+    /// Nods of 1 or 2 words («Yes.», «Sure.») do not split it.
+    /// Each line comes out with the moment to sort it by: the resumption after an interjection
+    /// goes after the interjection even when its first word starts a moment earlier.
     private static func spezza(_ gruppi: [Gruppo], dove interventi: [Battuta]) -> [(Battuta, TimeInterval)] {
         let veri = interventi
             .filter { $0.testo.split(separator: " ").filter { $0.contains { $0.isLetter || $0.isNumber } }.count >= 3 }
@@ -411,7 +411,7 @@ public enum ComponiRiunione {
         for gruppo in gruppi {
             var da = 0
             var ordine = gruppo[0].0.inizio
-            // Solo gli interventi che cominciano dentro la battuta.
+            // Only interjections that start inside the line.
             var k = primo(veri.count) { veri[$0].inizio > gruppo[0].0.inizio }
             let fineGruppo = gruppo.last!.0.inizio
             while k < veri.count, veri[k].inizio < fineGruppo {
@@ -427,7 +427,7 @@ public enum ComponiRiunione {
         return esito
     }
 
-    /// Il primo indice in `0..<n` per cui `vale` è vero; `vale` deve essere falso e poi sempre vero.
+    /// The first index in `0..<n` for which `vale` is true; `vale` must be false and then always true.
     private static func primo(_ n: Int, _ vale: (Int) -> Bool) -> Int {
         var basso = 0, alto = n
         while basso < alto {
@@ -437,13 +437,13 @@ public enum ComponiRiunione {
         return basso
     }
 
-    /// Dove spezzare `gruppo[da...]` per far posto a `intervento`: dopo la parola all'indice restituito.
-    /// Si preferisce la prima fine di frase dopo cui la battuta riprende al massimo 1,5 s prima
-    /// dell'intervento (chi interrompe di solito risponde alla frase appena finita, e i tempi delle
-    /// parole sono approssimati), ed entro 10 s dalla fine dell'intervento. Se non c'è, la pausa più
-    /// lunga, con la ripresa non prima dell'intervento ed entro 2 s dalla sua fine.
-    /// Nil se l'intervento non cade dentro la battuta o se la battuta finisce mentre l'altro parla.
-    /// Le parole sono ordinate per inizio: si cerca solo intorno all'intervento.
+    /// Where to split `gruppo[da...]` to make room for `intervento`: after the word at the returned index.
+    /// Preferred is the first sentence end after which the line resumes at most 1.5 s before
+    /// the interjection (whoever interrupts usually answers the sentence just finished, and word
+    /// times are approximate), and within 10 s of the end of the interjection. Failing that, the longest
+    /// pause, resuming no earlier than the interjection and within 2 s of its end.
+    /// Nil if the interjection does not fall inside the line or if the line ends while the other is speaking.
+    /// Words are sorted by start: only the area around the interjection is searched.
     private static func taglio(_ gruppo: Gruppo, da: Int, _ intervento: Battuta) -> Int? {
         let ultimo = gruppo.count - 1
         guard ultimo - da >= 1, gruppo[da].0.inizio < intervento.inizio,
@@ -478,13 +478,13 @@ public enum ComponiRiunione {
 
         var testo = "# \(titolo)\n\n"
         testo += "Inizio: \(formatta(riunione.inizio, "yyyy-MM-dd HH:mm", fuso)). Durata: \(durata). Parlanti: \(parlanti).\n"
-        // Il codice non cambia mai: chi legge il file riconosce la riunione anche dopo un nome nuovo.
+        // The code never changes: whoever reads the file recognizes the meeting even after a new name.
         testo += "Riunione: \(riunione.codice)\n\n"
         if riunione.stato == .interrotta {
             testo += "Registrazione interrotta: la parte finale può mancare.\n\n"
         }
-        // Le battute restano nel loro ordine (chi interviene puo' venire prima di una ripresa cominciata un attimo dopo):
-        // segni e pause si infilano prima della prima battuta che comincia dopo di loro.
+        // Lines keep their order (an interjection can come before a resumption that started a moment later):
+        // marks and pauses slot in before the first line that starts after them.
         var extra: [(tempo: TimeInterval, testo: String)] = (riunione.pause ?? []).map {
             ($0.inizio, "[\(orologio($0.inizio))] — Pausa fino a \(orologio($0.fine)) —")
         }
@@ -510,14 +510,14 @@ public enum ComponiRiunione {
         return testo
     }
 
-    /// La prima riga del testo, senza il cancelletto: il nome se c'e', altrimenti «Riunione su Zoom».
+    /// The first line of the text, without the hash: the name if there is one, otherwise «Riunione su Zoom».
     static func titolo(_ riunione: Riunione) -> String {
         if let nome = riunione.nome { return senzaControlli(nome) }
         return riunione.app.map { "Riunione su " + senzaControlli($0) } ?? "Riunione"
     }
 
-    /// Lo stesso testo con il titolo di `riunione` nella prima riga. Se la prima riga non e' un titolo non cambia niente:
-    /// qualcuno l'ha riscritta a mano.
+    /// The same text with the title of `riunione` on the first line. If the first line is not a title nothing changes:
+    /// someone rewrote it by hand.
     public static func conTitolo(_ markdown: String, _ riunione: Riunione) -> String {
         guard markdown.hasPrefix("# ") else { return markdown }
         let resto = markdown.firstIndex(of: "\n").map { markdown[$0...] } ?? ""
@@ -536,8 +536,8 @@ public enum ComponiRiunione {
         persone?[numero].map(senzaControlli) ?? "Persona \(numero)"
     }
 
-    /// Lo stesso testo con le etichette delle persone passate dai nomi `vecchie` ai nomi `nuove`.
-    /// Tocca solo l'etichetta in testa a una battuta (`[mm:ss] **Persona 1:**`); il resto della riga resta com'e'.
+    /// The same text with speaker labels switched from the `vecchie` names to the `nuove` names.
+    /// Only touches the label at the head of a line (`[mm:ss] **Persona 1:**`); the rest of the line stays as is.
     public static func conPersone(_ markdown: String, da vecchie: [String: String]?, a nuove: [String: String]?) -> String {
         var cambi: [String: String] = [:]
         for numero in Set((vecchie ?? [:]).keys).union((nuove ?? [:]).keys) {
@@ -554,7 +554,7 @@ public enum ComponiRiunione {
         return righe.joined(separator: "\n")
     }
 
-    /// `mm:ss`, con i minuti che superano 59.
+    /// `mm:ss`, with minutes going past 59.
     private static func orologio(_ secondi: TimeInterval) -> String {
         let totale = max(0, Int(secondi.rounded(.down)))
         return String(format: "%02d:%02d", totale / 60, totale % 60)
@@ -573,9 +573,9 @@ public enum ComponiRiunione {
         String(String.UnicodeScalarView(testo.unicodeScalars.filter { $0.properties.generalCategory != .control }))
     }
 
-    // MARK: Nome del file
+    // MARK: File name
 
-    /// Senza estensione: `2026-12-16 15.04 Zoom`, o con il nome della riunione al posto dell'app.
+    /// No extension: `2026-12-16 15.04 Zoom`, or with the meeting name instead of the app.
     public static func nomeFile(_ riunione: Riunione, fuso: TimeZone = .current) -> String {
         var app = senzaControlli(riunione.nome ?? riunione.app ?? "")
             .replacingOccurrences(of: "/", with: "")
