@@ -5,7 +5,8 @@
 # Staysaid
 
 **Talk instead of typing. Keep every meeting, word for word.**<br>
-Dictation anywhere on your Mac and meeting transcripts with who said what, all on your Mac.
+Dictation in any app and meeting transcripts with who said what.<br>
+Free, open source, and nothing you say leaves your Mac.
 
 <a href="https://github.com/giacolaiacomo/staysaid/releases/latest/download/Staysaid.dmg"><img src="docs/download.svg" width="280" height="60" alt="Download for macOS"></a>
 
@@ -37,10 +38,39 @@ Staysaid lives in the menu bar and does two things.
 
 **Meetings.** When a call starts, Staysaid asks whether to record it. Afterwards you get the transcript with one line per speaker, and you can listen back with the text following the audio word by word.
 
-Both run on your Mac with [Cohere Transcribe 2](https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf). There is no account and no subscription, and nothing you say is uploaded.
+Both run on your Mac with [Cohere Transcribe 2](https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf).
+
+## Why Staysaid
+
+There are a lot of dictation apps and a lot of meeting notetakers. These are the reasons to pick this one.
+
+- **It is free, with no catch.** No subscription, no weekly word limit, no trial, no account. The licence is MIT.
+- **What you say stays on your Mac.** Dictations and meetings are transcribed by a local process. The code is open, so you don't have to take my word for it: [SECURITY.md](SECURITY.md) lists every network request the app makes.
+- **One app for both jobs.** The key you dictate with and the meeting recorder share the same model and the same dictionary. Teach it a name once and it is right everywhere.
+- **No bot joins your call.** Staysaid records on your Mac, asks before it starts, and stops recording your microphone while you are muted.
+- **It keeps the audio, so you can check.** Every line of a transcript can be played back. When you quote someone, you can send the audio of that sentence with it.
+- **It remembers voices.** Name a person once. When the same voice turns up in another meeting, Staysaid suggests the name, plays you a sentence, and you say yes or no. The voice prints never leave your Mac.
+- **Your meetings are files.** Each transcript is a Markdown file in a folder you choose. Claude, Cursor and other assistants can read them through a read-only MCP server.
+
+### How it compares
+
+| | Staysaid | Cloud dictation apps | Cloud meeting notetakers |
+|---|---|---|---|
+| Price | Free | Usually a subscription after a free limit | Usually a subscription after a free limit |
+| Account | None | Usually required | Required |
+| Where your audio goes | Nowhere | Their servers | Their servers |
+| Joins the call as a bot | No | – | Often |
+| Keeps the audio to listen back | Yes, on your Mac | – | Varies |
+| Recognises a speaker in a later meeting | Yes, on your Mac | – | Some, in the cloud |
+| Dictation and meetings in one app | Yes | Some | Rarely |
+| Open source | Yes, MIT | Rarely | Rarely |
+
+Staysaid is not the only app that works locally. [Handy](https://github.com/cjpais/Handy) is a good free dictation app, [anarlog](https://github.com/fastrepl/anarlog) and [Meetily](https://github.com/Zackriya-Solutions/meetily) are open-source meeting notetakers, and MacWhisper and superwhisper are polished commercial apps that run local models. What I could not find in one place is this combination: free and open source, dictation and meetings together, and speakers remembered across meetings without anything leaving the Mac. If you know an app that does all three, [tell me](https://github.com/giacolaiacomo/staysaid/issues/new).
+
+The trade-off: Staysaid runs only on a Mac with Apple Silicon, and it does not write summaries itself. It hands the transcript to the assistant you already use.
 
 <p align="center">
-  <img src="docs/opening.gif" width="720" alt="Staysaid's opening animation: three voice lines become the V mark">
+  <img src="docs/opening.gif" width="720" alt="Staysaid's opening animation: three voice lines become the S mark">
 </p>
 
 ## Dictation
@@ -61,23 +91,44 @@ Both run on your Mac with [Cohere Transcribe 2](https://huggingface.co/handy-com
 - A **dictionary** fixes the names and words the model gets wrong, every time.
 - For the apps you choose, Staysaid presses Return after typing: handy in chats and terminals.
 - Follows the system microphone, or one you pick. Plug in AirPods mid-sentence and it carries on.
+- Every dictation is kept in a history with its audio, for as many days as you choose.
 
 ## Meetings
 
 <img src="docs/meetings.png" alt="The Meetings section: filters, today's calendar, people, and the list of meetings with their waveforms">
 
+### Recording
+
 - **Asks, never assumes.** Staysaid notices when an app starts a call (Meet in the browser, Zoom, Teams, WhatsApp, FaceTime…) and asks whether to record.
 - **Two tracks.** Your microphone and the other people's audio are recorded separately, so your voice is always "You".
 - **Muted means muted.** While you are muted in the call, your microphone is not recorded.
+- **Import audio.** Drop a recording made elsewhere and it is transcribed the same way.
+
+### Reading and listening
+
+<img src="docs/search.png" alt="Searching every meeting for a word: the lines where it was said, with who said it and when">
+
 - **Who said what.** The other speakers are told apart automatically. Give them a name once and it applies to the whole transcript.
-- **Recognises a voice it has heard.** Optional, off by default: once you name someone, Staysaid suggests that name when the same voice shows up in another meeting. It only suggests; you confirm, from one list with a line of that voice you can play. Voice prints stay on your Mac and you can delete them.
-- **Quote with proof.** Copy any line as a quote with who said it, the minute and the meeting, and save the audio of just that line to send along.
-- **Fix it in place.** Hover a line and click the pencil to rewrite the text or change who said it. A new transcription never overwrites your fixes.
 - **Read and listen.** The waveform shows who talks when. Click any line to listen from there; the current word is highlighted. 1×, 1.5× and 2×.
+- **Fix it in place.** Hover a line and click the pencil to rewrite the text or change who said it. A new transcription never overwrites your fixes.
 - **Search everything.** Type a word and see who said it and when, across all your meetings. Click to listen from there.
+
+### People and voices
+
+<img src="docs/voices.png" alt="Voices to confirm: for each meeting, a sentence said by the voice Staysaid thinks it knows, a play button, and yes or no">
+
+Optional, and off until you turn it on.
+
+- **Name someone once.** Staysaid keeps a print of that voice on your Mac.
+- **It suggests, you decide.** When the same voice shows up in another meeting, it appears under "To confirm" with a sentence that person said. Press play to hear it, then answer yes or no. Staysaid never writes a name by itself.
+- **One click for all.** "Yes, in all" confirms the same person across every meeting where the voice was found.
+- **You stay in control.** Settings lists the voices Staysaid knows. Forget one, or delete them all.
+
+### Getting it out
+
+- **Quote with proof.** Copy any line as a quote with who said it, the minute and the meeting, and save the audio of just that line to send along.
 - **Summaries, your way.** "Copy for ChatGPT or Claude" puts the transcript and a summary request on the clipboard. Staysaid sends nothing.
 - **Ask your assistant.** A built-in MCP server lets Claude, Cursor and others search and read your meetings: "what did we decide with Sara?". Read-only, set up from Settings, Advanced.
-- **Import audio.** Drop a recording made elsewhere and it is transcribed the same way.
 - **Plain files.** Every transcript is a Markdown file in `~/Staysaid`, ready for your notes or your own tools.
 
 ## Dictionary
@@ -122,7 +173,7 @@ scripts/verifica.sh         # builds and runs the tests
 scripts/pacchetto.sh        # makes prodotti/Staysaid.app
 ```
 
-The code and its comments are written in Italian.
+Comments are in English. Type and function names are in Italian, the language the app was first written in.
 
 ## Known limits
 
