@@ -204,7 +204,12 @@ public final class CoordinatoreRecap {
         let nuove = Dictionary(adesso.righe.map { ($0.id, $0.chi) }, uniquingKeysWith: { primo, _ in primo })
         var cambi: [String: String] = [:], incerti: Set<String> = []
         for riga in prima.righe {
-            guard let vecchia = riga.chi, let nuova = nuove[riga.id] ?? nil, nuova != vecchia else { continue }
+            guard let vecchia = riga.chi else { continue }
+            // One line corrected is not a person renamed: the points move only when every line of a label moved, and to the same name.
+            guard let nuova = nuove[riga.id] ?? nil, nuova != vecchia else {
+                incerti.insert(vecchia)
+                continue
+            }
             if let gia = cambi[vecchia], gia != nuova { incerti.insert(vecchia) }
             cambi[vecchia] = nuova
         }
@@ -231,10 +236,18 @@ public final class CoordinatoreRecap {
 
         var trovati: [PuntoRecap] = []
         for (i, pezzo) in pezzi.enumerated() {
-            guard agganci.libero() else { return nil }
-            let domanda = ComponiRecap.domanda(pezzo: pezzo, parte: i + 1, di: pezzi.count, nomi: nomi, lingua: lingua)
-            let risposta = try await sessione.rispondi(domanda)
+            var domanda = ComponiRecap.domanda(pezzo: pezzo, parte: i + 1, di: pezzi.count, nomi: nomi, lingua: lingua)
+            guard var risposta = try await manda(domanda, a: sessione) else { return nil }
             try Task.checkCancellation()
+            if !ComponiRecap.siLegge(risposta) {
+                // At temperature zero the model would write the same thing again: the second try gets a little freedom.
+                domanda.temperatura = 0.4
+                guard let seconda = try await manda(domanda, a: sessione) else { return nil }
+                try Task.checkCancellation()
+                // Better no recap than an empty one over the recap that was there.
+                guard ComponiRecap.siLegge(seconda) else { throw ErroreRecap.illeggibile }
+                risposta = seconda
+            }
             trovati += ComponiRecap.punti(dalla: risposta, pezzo: pezzo, lingua: lingua)
             stati[id] = .inCorso(Double(i + 1) / Double(pezzi.count) * (conRiassunto ? 0.9 : 1))
         }
@@ -245,12 +258,42 @@ public final class CoordinatoreRecap {
             let domanda = ComponiRecap.domandaRiassunto(punti, lingua: lingua)
             // An empty answer gets a second chance, not a third.
             for _ in 0..<2 where riassunto == nil {
-                let risposta = try await sessione.rispondi(domanda).trimmingCharacters(in: .whitespacesAndNewlines)
+                guard let risposta = try await manda(domanda, a: sessione) else { return nil }
                 try Task.checkCancellation()
-                if !risposta.isEmpty { riassunto = risposta }
+                let pulita = risposta.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !pulita.isEmpty { riassunto = pulita }
             }
         }
         return RecapRiunione(autore: autore, punti: punti, riassunto: riassunto, impronta: RecapRiunione.impronta(di: testo))
+    }
+
+    /// The model's answer, or nil if a recording or a transcription began while it was writing: the request is dropped
+    /// there, not left to finish, so that the model gives its memory back at once.
+    private func manda(_ domanda: DomandaRecap, a sessione: any SessioneRecap) async throws -> String? {
+        guard agganci.libero() else { return nil }
+        let richiesta = Task { try await sessione.rispondi(domanda) }
+        let libero = agganci.libero, attesa = attesa
+        let guardia = Task { @MainActor in
+            while !Task.isCancelled {
+                _ = try? await Task.sleep(for: attesa)
+                guard !Task.isCancelled else { break }
+                if !libero() {
+                    richiesta.cancel()
+                    return true
+                }
+            }
+            return false
+        }
+        do {
+            let risposta = try await withTaskCancellationHandler { try await richiesta.value } onCancel: { richiesta.cancel() }
+            guardia.cancel()
+            return risposta
+        } catch {
+            guardia.cancel()
+            // Stopped by the guard, not by the person: the meeting goes back in the queue.
+            if await guardia.value, !Task.isCancelled { return nil }
+            throw error
+        }
     }
 
     /// Closes the model from a task of its own: the work around it may be cancelled, and closing must not be cut short by that.

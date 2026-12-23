@@ -9,7 +9,9 @@ H=14bbc8c4fb70ce519b6c3b6483284b8b55bf2faafe376ef278155960573b4fb7
 D=terze/llama
 mkdir -p "$D"
 if [ ! -f "$D/$A" ]; then
-    curl -sL --fail -o "$D/$A" "https://github.com/ggml-org/llama.cpp/releases/download/$V/$A"
+    # Under another name until it is whole: a download cut short must not pass for the archive at the next run.
+    curl -sL --fail -o "$D/$A.part" "https://github.com/ggml-org/llama.cpp/releases/download/$V/$A"
+    mv "$D/$A.part" "$D/$A"
 fi
 if [ "$(shasum -a 256 "$D/$A" | cut -c1-64)" != "$H" ]; then
     echo "prepara-recap: $A is not the file that was tested" >&2

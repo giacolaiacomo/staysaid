@@ -132,6 +132,8 @@ public enum ErroreRecap: Error, Equatable, Sendable {
     case annullato
     /// The meeting has no transcript to read.
     case senzaTesto
+    /// The model answered twice with something that holds no list of points.
+    case illeggibile
 }
 
 /// The language the request to the model is written in: the meeting's own, because the model follows it.

@@ -33,6 +33,8 @@ private actor TestoCheCambia {
 
     [00:09] **Persona 2:** Va bene, la tipografia la chiamo io entro venerdì.
 
+    [00:15] **Persona 2:** Poi vi mando il preventivo.
+
     """
 
     private func cartella() throws -> URL {
@@ -71,6 +73,12 @@ private actor TestoCheCambia {
             await $0.sostituisci("Scambio", con: "Persona 2")
         }
         #expect(recap.punti.first?.chi == "Persona 1")
+    }
+
+    @Test @MainActor func unaSolaBattutaCorrettaNonSpostaIPuntiDellaPersona() async throws {
+        let recap = try await recap { await $0.sostituisci("**Persona 2:** Poi", con: "**Marta:** Poi") }
+        #expect(recap.punti.first?.chi == "Persona 2")
+        #expect(recap.punti.first?.testo == "Persona 2 chiama la tipografia entro venerdì.")
     }
 
     @Test @MainActor func seLeParoleCambianoLeEtichetteRestanoQuelleLette() async throws {

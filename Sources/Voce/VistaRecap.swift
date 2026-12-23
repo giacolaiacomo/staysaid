@@ -160,7 +160,7 @@ struct VistaRecap: View {
         case .motoreAssente: "Questa copia di Staysaid non ha il motore del recap."
         case .senzaTesto: "In questa riunione non c'è niente da riassumere."
         case .tempoScaduto: "Il modello ci ha messo troppo. Riprova."
-        case .nonParte, .rifiutata, .annullato: "Il recap non è riuscito. Riprova."
+        case .nonParte, .rifiutata, .annullato, .illeggibile: "Il recap non è riuscito. Riprova."
         }
     }
 

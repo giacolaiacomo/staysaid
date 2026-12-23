@@ -39,7 +39,11 @@ struct ImpostazioniRecap: View {
                 Task { await porte?.coordinatore.chiudi() }
             }
         }
-        .onChange(of: autore) { Scelte.recapAutore = autore }
+        .onChange(of: autore) {
+            Scelte.recapAutore = autore
+            // With an assistant writing, nothing runs on this Mac: a recap queued here would overwrite the assistant's.
+            if autore == .assistente { Task { await porte?.coordinatore.chiudi() } }
+        }
         .onChange(of: modelloScelto) { Scelte.recapModello = modelloScelto }
         .onChange(of: dopoRiunione) { Scelte.recapDopoRiunione = dopoRiunione }
         .onChange(of: tipi) { Scelte.recapTipi = tipi }

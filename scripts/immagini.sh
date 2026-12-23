@@ -1,8 +1,11 @@
 #!/bin/bash
-# Rebuilds the README images in docs/ from the English screenshots with fake data: scripts/immagini.sh <--anteprima folder>
+# Rebuilds the README images in docs/ from the English screenshots with fake data: scripts/immagini.sh <--anteprima folder> [image…]
+# With names after the folder (recap, hero, …) only those images are rebuilt.
 # Needs Google Chrome. The screenshots: STAYSAID_DATI=<test folder> Staysaid --anteprima <folder> -AppleLanguages "(en)"
 set -euo pipefail
-A="$(cd "${1:?uso: immagini.sh <cartella delle anteprime>}" && pwd)"
+A="$(cd "${1:?uso: immagini.sh <cartella delle anteprime> [immagine…]}" && pwd)"
+shift
+SOLO=" $* "
 cd "$(dirname "$0")/.."
 B="$(mktemp -d)"
 trap 'rm -rf "$B"' EXIT
@@ -18,5 +21,8 @@ HTML
     cp "$B/$2.png" "docs/$2.png"
 }
 P=()
-for c in lettore:hero riunioni:meetings dettature:dictations impostazioni:settings dizionario:dictionary cerca:search revisione:voices; do una "${c%%:*}" "${c##*:}" & P+=($!); done
+for c in lettore:hero riunioni:meetings dettature:dictations impostazioni:settings dizionario:dictionary cerca:search revisione:voices recap:recap; do
+    [ "$SOLO" = "  " ] || [[ "$SOLO" == *" ${c##*:} "* ]] || continue
+    una "${c%%:*}" "${c##*:}" & P+=($!)
+done
 for p in "${P[@]}"; do wait "$p"; done

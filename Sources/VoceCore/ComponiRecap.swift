@@ -54,8 +54,12 @@ public enum ComponiRecap {
         let righe = parlate(pezzo)
         guard !righe.isEmpty else { return [] }
         // Both sets of keys are accepted whatever the language: the model doesn't always follow the one of the request.
-        return oggetti(in: risposta).compactMap { punto(da: $0, righe: righe) }
+        return (oggetti(in: risposta) ?? []).compactMap { punto(da: $0, righe: righe) }
     }
+
+    /// False when an answer holds neither a list of points, even an empty one, nor a single whole point: the model
+    /// lost its way, which is not the same as a meeting with nothing to note.
+    public static func siLegge(_ risposta: String) -> Bool { oggetti(in: risposta) != nil }
 
     /// The points of every chunk in time order, without the repeats the overlap brings.
     public static func unisci(_ punti: [PuntoRecap]) -> [PuntoRecap] {
@@ -105,19 +109,20 @@ public enum ComponiRecap {
 
     // MARK: answers
 
-    /// The point objects of an answer, whole, wrapped in other words, or cut short.
-    private static func oggetti(in risposta: String) -> [[String: Any]] {
+    /// The point objects of an answer, whole, wrapped in other words, or cut short. Nil if there is nothing to read.
+    private static func oggetti(in risposta: String) -> [[String: Any]]? {
         var letto = oggetto(risposta)
         if letto == nil, let apre = risposta.firstIndex(of: "{"), let chiude = risposta.lastIndex(of: "}"), apre < chiude {
             letto = oggetto(String(risposta[apre...chiude]))
         }
         if let letto {
-            let elenco = (letto["punti"] ?? letto["points"]) as? [Any] ?? []
+            guard let elenco = (letto["punti"] ?? letto["points"]) as? [Any] else { return nil }
             return elenco.compactMap { $0 as? [String: Any] }
         }
         // An answer cut in half: keep the objects that were closed.
-        guard let inizio = risposta.firstIndex(of: "[") else { return [] }
-        return risposta[inizio...].matches(of: #/\{[^{}]*\}/#).compactMap { oggetto(String($0.output)) }
+        guard let inizio = risposta.firstIndex(of: "[") else { return nil }
+        let chiusi = risposta[inizio...].matches(of: #/\{[^{}]*\}/#).compactMap { oggetto(String($0.output)) }
+        return chiusi.isEmpty ? nil : chiusi
     }
 
     private static func oggetto(_ testo: String) -> [String: Any]? {

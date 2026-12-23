@@ -107,7 +107,7 @@ enum Anteprime {
         }
     }
 
-    /// The recap of the first made-up meeting: each point is tied to the line that says it.
+    /// The recap of the first made-up meeting, in the language of its transcript: each point is tied to the line that says it.
     private static func recapFinto(_ testo: TestoRiunione) -> RecapRiunione {
         func punto(_ tipo: PuntoRecap.Tipo, _ frase: String, chi: String? = nil, riga: Int, daControllare: Bool? = nil) -> PuntoRecap {
             PuntoRecap(tipo: tipo, testo: frase, chi: chi, riga: testo.righe[riga].id, secondi: testo.righe[riga].tempo, daControllare: daControllare)
@@ -115,14 +115,14 @@ enum Anteprime {
         return RecapRiunione(
             autore: .mac(modello: "Gemma 4 E4B"),
             punti: [
-                punto(.decisione, "La consegna resta fissata per il venti.", riga: 1),
-                punto(.decisione, "Il rischio sulla consegna esce dalla lista.", riga: 2),
-                punto(.compito, "Avvisare il cliente che la data è confermata", chi: "Tu", riga: 2),
-                punto(.compito, "Controllare la conferma scritta prima che si avvisi il cliente", chi: "Persona 3", riga: 3, daControllare: true),
-                punto(.compito, "Far arrivare entro oggi la conferma scritta del fornitore", chi: "Sara", riga: 4),
-                punto(.domanda, "Il cliente si avvisa oggi o si aspetta domani?", riga: 3),
+                punto(.decisione, "Delivery stays on the twentieth.", riga: 1),
+                punto(.decisione, "The delivery risk comes off the list.", riga: 2),
+                punto(.compito, "Tell the client the date is confirmed", chi: "Tu", riga: 2),
+                punto(.compito, "Check the written confirmation before the client is told", chi: "Persona 3", riga: 3, daControllare: true),
+                punto(.compito, "Get the supplier's written confirmation in today", chi: "Sara", riga: 4),
+                punto(.domanda, "Tell the client today, or wait until tomorrow?", riga: 3),
             ],
-            riassunto: "Il fornitore ha confermato la data, quindi la consegna resta al venti. La conferma scritta arriva oggi, e poi si passa ai numeri del trimestre.",
+            riassunto: "The supplier confirmed the date, so delivery stays on the twentieth. The written confirmation arrives today, then the numbers for the quarter.",
             impronta: RecapRiunione.impronta(di: testo))
     }
 

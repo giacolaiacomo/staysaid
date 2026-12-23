@@ -129,10 +129,20 @@ Optional, and off until you turn it on.
 - **One click for all.** "Yes, in all" confirms the same person across every meeting where the voice was found.
 - **You stay in control.** Settings lists the voices Staysaid knows. Forget one, or delete them all.
 
+### Recap
+
+<img src="docs/recap.png" alt="The recap of a meeting: a short summary, then the decisions, the to-dos with who owns them and the open questions, each with its minute">
+
+Optional, and off until you turn it on in Settings, Meetings.
+
+- **Decisions, to-dos, open questions.** A model on your Mac lists them, each with its minute. Click a point and you hear that moment.
+- **On your Mac.** Pick one of two models (2.7 GB or 5 GB to download). The model loads only while it writes, never during a recording or a transcription, and quits when it is done.
+- **Or your assistant writes it.** Claude, Cursor and the others connected to Staysaid can save the recap of a meeting into the app.
+- **It is a draft.** On five scripted test meetings it found about 85 facts out of 100 and named the wrong person for about one task in seven. A point Staysaid could not tie to what was said is marked "to check", and you can remove any point or write the recap again.
+
 ### Getting it out
 
 - **Quote with proof.** Copy any line as a quote with who said it, the minute and the meeting, and save the audio of just that line to send along.
-- **A recap, if you want one.** Off by default. Turn it on in Settings, Meetings, and a model on your Mac lists the decisions, the to-dos and the open questions of a meeting, each with its minute: click a point and you hear that moment. It is a draft. On five scripted test meetings it found about 85 facts out of 100 and named the wrong person for about one task in seven.
 - **Summaries, your way.** "Copy for ChatGPT or Claude" puts the transcript and a summary request on the clipboard. Staysaid sends nothing.
 - **Ask your assistant.** A built-in MCP server lets Claude, Cursor and others search and read your meetings: "what did we decide with Sara?". They can also save the recap of a meeting into Staysaid, and that is the only thing they can write. Set up from Settings, Advanced.
 - **Subtitles and PDF.** Export a meeting as an SRT file, or as a PDF with who spoke and when. The PDF carries the recap when there is one.
@@ -183,7 +193,7 @@ Measured on a MacBook with an M5 chip and 24 GB of memory, macOS 27.2. The audio
 
 The model is the heavy part. While it is loaded it takes about 2.3 GB of memory that Activity Monitor does not list under Staysaid, because the system holds it for the GPU. Staysaid loads it when you start dictating and keeps it for ten minutes after your last dictation (one minute or one hour if you prefer, in Settings, Advanced). When the Mac runs short on memory it gives the model back within half a minute. A meeting is transcribed after it ends, so the model is not working during your call.
 
-The recap is heavier, which is why it is off until you ask for it. Its model is a separate download (2.7 GB, or 5 GB for the larger one) and takes 3.4 or 5.3 GB of memory while it writes. It runs in its own process, waits until nothing is being recorded or transcribed, and quits as soon as the recap is saved: an hour of meeting takes about one minute with the lighter model and two with the larger.
+The recap is heavier, which is why it is off until you ask for it. Its model is a separate download (2.7 GB, or 5 GB for the larger one) and takes 3.4 or 5.3 GB of memory while it writes. It runs in its own process, waits until nothing is being recorded or transcribed, and quits as soon as the recap is saved: an hour of meeting takes about one minute with the lighter model and two with the larger. These numbers come from the same Mac with 24 GB; the recap has not been measured on a Mac with 8 GB.
 
 ## Install
 
