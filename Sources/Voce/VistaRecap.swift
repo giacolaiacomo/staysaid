@@ -181,7 +181,9 @@ struct VistaRecap: View {
         let sezioni = [PuntoRecap.Tipo.decisione, .compito, .domanda].filter { tipo in
             tipi.contains(tipo) && recap.punti.contains { $0.tipo == tipo }
         }
-        let riassunto = Scelte.recapRiassunto ? (recap.riassunto?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") : ""
+        // A summary that was saved is always shown: the Settings choice decides whether the model on this Mac writes one,
+        // and what is copied or exported must be what is on screen.
+        let riassunto = recap.riassunto?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         // An empty transcript is one not read yet, not one that changed.
         let superato = !testo.righe.isEmpty && recap.impronta != RecapRiunione.impronta(di: testo)
 

@@ -1158,7 +1158,7 @@ private struct Impostazioni: View {
                         Riga(nome: "Claude Code") {
                             Button((copiatoPer == "code" ? "Copiato" : "Copia il comando").loc) { copia("claude mcp add staysaid -- \"\(Self.serverAssistenti)\"", per: "code") }
                         }
-                        Nota(testo: "Incollalo nel Terminale: da quel momento Claude Code può cercare e leggere le tue riunioni. Possono salvare il recap di una riunione, e nient'altro.")
+                        Nota(testo: "Incollalo nel Terminale: da quel momento Claude Code può cercare e leggere le tue riunioni e salvarne il recap. Non può cambiare altro.")
                         Divider().opacity(0.5)
                         Riga(nome: "Claude, Cursor e gli altri") {
                             Button((copiatoPer == "json" ? "Copiata" : "Copia la configurazione").loc) {

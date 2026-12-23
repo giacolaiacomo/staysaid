@@ -188,10 +188,34 @@ public final class CoordinatoreRecap {
         }
         await rilascia(sessione)
 
-        guard let recap = esito else { return .interrotto }
+        guard var recap = esito else { return .interrotto }
+        try Task.checkCancellation()
+        // A speaker may have got a name while the model was writing: the recap takes the labels the text has now.
+        if let adesso = await agganci.testo(id), RecapRiunione.impronta(di: adesso) == recap.impronta {
+            recap = Self.conEtichette(recap, prima: testo, adesso: adesso)
+        }
         try Task.checkCancellation()
         try await archivio.scrivi(recap, in: cartella)
         return .scritto
+    }
+
+    /// The recap with every speaker label that changed between two readings of the same text.
+    static func conEtichette(_ recap: RecapRiunione, prima: TestoRiunione, adesso: TestoRiunione) -> RecapRiunione {
+        let nuove = Dictionary(adesso.righe.map { ($0.id, $0.chi) }, uniquingKeysWith: { primo, _ in primo })
+        var cambi: [String: String] = [:], incerti: Set<String> = []
+        for riga in prima.righe {
+            guard let vecchia = riga.chi, let nuova = nuove[riga.id] ?? nil, nuova != vecchia else { continue }
+            if let gia = cambi[vecchia], gia != nuova { incerti.insert(vecchia) }
+            cambi[vecchia] = nuova
+        }
+        for etichetta in incerti { cambi[etichetta] = nil }
+        guard !cambi.isEmpty else { return recap }
+        // Through placeholders, so that two people who swap names don't end up as one.
+        var copia = recap
+        let ordinati = cambi.sorted { $0.key < $1.key }
+        for (i, cambio) in ordinati.enumerated() { copia = copia.rinominato(da: cambio.key, a: "\u{1}\(i)\u{1}") }
+        for (i, cambio) in ordinati.enumerated() { copia = copia.rinominato(da: "\u{1}\(i)\u{1}", a: cambio.value) }
+        return copia
     }
 
     /// Asks the model everything there is to ask. Nil if the Mac stopped being free halfway.

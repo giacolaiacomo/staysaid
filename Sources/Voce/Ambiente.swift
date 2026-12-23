@@ -336,9 +336,26 @@ final class Ambiente {
         if let porteRecap {
             segnaleRecap = SegnaleRecap.ascolta { _ in Task { @MainActor in porteRecap.coordinatore.segnala() } }
         }
+        osservaScarichiRecap()
         trascrizione.controlla()
         osservaRiunioni()
         rilevatore.avvia()
+    }
+
+    /// The models on disk, to notice when one arrives or goes.
+    private var modelliRecapPronti: Set<String> = []
+
+    /// A model that finishes downloading, or is deleted, changes what the recap tab can offer: the views look again.
+    private func osservaScarichiRecap() {
+        let pronti = withObservationTracking {
+            Set(scarichiRecap.filter { $0.value.stato == .pronto }.keys)
+        } onChange: {
+            Task { @MainActor in self.osservaScarichiRecap() }
+        }
+        if pronti != modelliRecapPronti {
+            modelliRecapPronti = pronti
+            porteRecap?.coordinatore.segnala()
+        }
     }
 
     private func osservaRiunioni() {

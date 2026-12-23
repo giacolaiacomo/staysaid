@@ -18,6 +18,8 @@ struct ImpostazioniRecap: View {
     @State private var tipi = Scelte.recapTipi
     @State private var riassunto = Scelte.recapRiassunto
 
+    @Environment(PorteRecap.self) private var porte: PorteRecap?
+
     var body: some View {
         Gruppo(titolo: "Recap") {
             Riga(nome: "Recap delle riunioni") { interruttore("Recap delle riunioni", $acceso) }
@@ -31,8 +33,11 @@ struct ImpostazioniRecap: View {
         }
         .onChange(of: acceso) {
             Scelte.recap = acceso
-            // Stopped, not removed: what is on disk stays.
-            if !acceso { scarichi.values.forEach { $0.ferma() } }
+            // Stopped, not removed: what is on disk stays. A recap queued or being written stops too: off means nothing runs.
+            if !acceso {
+                scarichi.values.forEach { $0.ferma() }
+                Task { await porte?.coordinatore.chiudi() }
+            }
         }
         .onChange(of: autore) { Scelte.recapAutore = autore }
         .onChange(of: modelloScelto) { Scelte.recapModello = modelloScelto }
