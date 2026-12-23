@@ -1,5 +1,5 @@
-"""Crea l'App GitHub che apre le segnalazioni nel repo privato e scrive APP, INSTALLAZIONE e CHIAVE in un file JSON.
-Usato da pubblica-servizio.command. La chiave non si stampa mai."""
+"""Creates the GitHub App that opens reports in the private repo and writes APP, INSTALLAZIONE and CHIAVE to a JSON file.
+Used by pubblica-servizio.command. The key is never printed."""
 import base64, http.server, json, os, secrets, subprocess, sys, time, urllib.parse, urllib.request, webbrowser
 
 uscita, padrone, repo = sys.argv[1], sys.argv[2], sys.argv[3]

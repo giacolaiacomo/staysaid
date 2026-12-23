@@ -2,14 +2,14 @@ import AppKit
 import SwiftUI
 import VoceCore
 
-/// Il pannello che si apre dalla barra dei menu, nello stile della finestra.
+/// The panel that opens from the menu bar, in the style of the window.
 struct PannelloMenu: View {
     let coordinatore: Coordinatore
     let riunioni: CoordinatoreRiunioni?
     let trascrizione: TrascrizioneRiunioni?
-    /// Apre la finestra; con un nome, su quella sezione.
+    /// Opens the window; with a name, on that section.
     let apri: (String?) -> Void
-    /// Da chiamare dopo il cambio di una scelta sulla dettatura.
+    /// Call after changing a dictation choice.
     var applica: () -> Void = {}
     @State private var copiata: UUID?
     @State private var microfoni: [Microfono] = []
@@ -80,8 +80,8 @@ struct PannelloMenu: View {
         .accessibilityLabel(nome.loc)
     }
 
-    /// La dettatura in una striscia scura: stato, tasto, e un clic per avviarla o fermarla.
-    /// Scrive nell'app davanti: il pannello si chiude prima e le rida' il fuoco.
+    /// Dictation in a dark strip: status, key, and one click to start or stop it.
+    /// It types into the frontmost app: the panel closes first and gives focus back to it.
     private var strisciaDettatura: some View {
         let stato: (testo: String, acceso: Bool, registra: Bool) = switch coordinatore.stato {
         case .ferma: ("Pronta", false, false)
@@ -117,7 +117,7 @@ struct PannelloMenu: View {
         .accessibilityLabel((stato.registra ? "Ferma dettatura" : "Avvia dettatura").loc)
     }
 
-    /// Le due scelte che si cambiano piu' spesso, senza aprire le Impostazioni.
+    /// The two choices changed most often, without opening Settings.
     private var scelteRapide: some View {
         VStack(spacing: 0) {
             sceltaRapida("mic", "Microfono", valore: microfoni.first { $0.id == microfono }?.nome ?? "Quello di sistema".loc) {
@@ -168,7 +168,7 @@ struct PannelloMenu: View {
         applica()
     }
 
-    /// Riunione che si sta registrando: tempo, muto e il comando per fermarla.
+    /// Meeting being recorded: time, mute and the command to stop it.
     private func inCorso(_ riunione: Riunione, _ riunioni: CoordinatoreRiunioni) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
@@ -268,14 +268,14 @@ struct PannelloMenu: View {
         }
     }
 
-    /// Chiude il pannello e ridà il fuoco all'app di prima.
+    /// Closes the panel and gives focus back to the previous app.
     private func chiudi() {
         NSApp.keyWindow?.close()
         NSApp.deactivate()
     }
 }
 
-/// Una dettatura recente: un clic la copia.
+/// A recent dictation: one click copies it.
 private struct RigaUltima: View {
     let dettatura: Dettatura
     let copiata: Bool
@@ -320,7 +320,7 @@ private struct RigaUltima: View {
     }
 }
 
-/// Pulsante bianco con il bordo, per l'azione che non e' la principale.
+/// White bordered button, for the action that isn't the primary one.
 struct PulsanteChiaro: ButtonStyle {
     var largo = true
     var basso = false

@@ -1,4 +1,4 @@
-# Finestra della DMG di Staysaid (dmgbuild, usato da scripts/rilascio.sh): -D app=<Staysaid.app> -D background=<background.png>
+# Staysaid DMG window (dmgbuild, used by scripts/rilascio.sh): -D app=<Staysaid.app> -D background=<background.png>
 import os.path
 
 app = defines["app"]

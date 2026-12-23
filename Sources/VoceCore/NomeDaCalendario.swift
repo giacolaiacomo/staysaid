@@ -1,12 +1,12 @@
 import Foundation
 
-/// Un evento del calendario, per quel che serve a dare un nome a una riunione.
+/// A calendar event, as far as needed to name a meeting.
 public struct EventoCalendario: Equatable, Sendable {
     public let titolo: String
     public let inizio: Date
     public let fine: Date
     public let tuttoIlGiorno: Bool
-    /// La persona ha risposto di no all'invito.
+    /// The person declined the invitation.
     public let rifiutato: Bool
     public init(titolo: String, inizio: Date, fine: Date, tuttoIlGiorno: Bool = false, rifiutato: Bool = false) {
         self.titolo = titolo; self.inizio = inizio; self.fine = fine
@@ -14,15 +14,15 @@ public struct EventoCalendario: Equatable, Sendable {
     }
 }
 
-/// Sceglie l'evento a cui appartiene una registrazione che comincia adesso.
+/// Picks the event that a recording starting now belongs to.
 public enum NomeDaCalendario {
-    /// Si entra in chiamata anche un po' prima dell'ora.
+    /// People also join a call a bit before the scheduled time.
     public static let anticipo: TimeInterval = 15 * 60
-    /// Due eventi che cominciano a meno di cosi' l'uno dall'altro non si distinguono.
+    /// Two events starting closer together than this can't be told apart.
     static let scartoMinimo: TimeInterval = 60
 
-    /// Il titolo dell'evento in corso, o che sta per cominciare. Con piu' eventi vince quello che comincia piu' vicino
-    /// ad adesso; se due cominciano insieme non si sceglie. Nil se non c'e' niente di sicuro.
+    /// The title of the event in progress, or about to start. With several events, the one starting closest
+    /// to now wins; if two start together, none is picked. Nil if nothing is certain.
     public static func scegli(_ eventi: [EventoCalendario], adesso: Date) -> String? {
         let candidati = eventi
             .filter { !$0.tuttoIlGiorno && !$0.rifiutato && Riunione.nomePulito($0.titolo) != nil }

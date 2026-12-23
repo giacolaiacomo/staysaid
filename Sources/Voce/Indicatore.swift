@@ -7,11 +7,11 @@ import VoceCore
 final class ModelloIndicatore {
     enum Modo: Equatable { case nascosto, registra(Date), trascrive, avviso(String, errore: Bool) }
     var modo: Modo = .nascosto
-    /// 0...1, dal registratore.
+    /// 0...1, from the recorder.
     var livello: Float = 0
 }
 
-/// Pannello in basso al centro dello schermo con il puntatore: non prende fuoco né clic.
+/// Panel at the bottom center of the screen with the pointer: takes neither focus nor clicks.
 @MainActor
 final class Indicatore {
     let modello = ModelloIndicatore()
@@ -40,7 +40,7 @@ final class Indicatore {
         pannello.contentView = vista
     }
 
-    /// Segue lo stato del coordinatore; un avviso in corso resta finché non scade, salvo una registrazione nuova.
+    /// Follows the coordinator's state; a notice on screen stays until it expires, unless a new recording starts.
     func segui(_ stato: StatoDettatura) {
         base = stato
         if case .registra = stato { gettoneAvviso = nil; modello.livello = 0 }

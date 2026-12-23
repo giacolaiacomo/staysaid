@@ -1,19 +1,19 @@
 import CoreGraphics
 
-/// Il segno di Staysaid: una S di tre righe parallele, con le punte tagliate dritte.
-/// Unica fonte del disegno: icona, barra dei menu, pillole e animazione di benvenuto.
+/// The Staysaid mark: an S made of three parallel lines, with straight-cut ends.
+/// Single source of the drawing: icon, menu bar, pills and welcome animation.
 public enum SegnoVoce {
-    /// Spessore di una riga, nelle unità del segno.
+    /// Thickness of one line, in the mark's units.
     public static let spessore: CGFloat = 6.4
 
-    /// Proporzione larghezza / altezza del segno.
+    /// Width / height ratio of the mark.
     public static var proporzione: CGFloat { riquadro.width / riquadro.height }
 
-    /// Il riquadro del segno nelle sue unità, con la y verso il basso.
+    /// The mark's bounding box in its own units, with y pointing down.
     public static var riquadro: CGRect { contorno.boundingBox }
 
-    /// Il segno pieno, centrato e scalato per stare dentro `rect` senza deformarsi.
-    /// Coordinate con la y verso il basso (SwiftUI, AppKit flipped); per CoreGraphics si capovolge il contesto.
+    /// The filled mark, centered and scaled to fit inside `rect` without distortion.
+    /// Coordinates with y pointing down (SwiftUI, flipped AppKit); for CoreGraphics, flip the context.
     public static func percorso(in rect: CGRect) -> CGPath {
         let b = contorno.boundingBox
         let scala = min(rect.width / b.width, rect.height / b.height)
@@ -23,8 +23,8 @@ public enum SegnoVoce {
         return contorno.copy(using: &t) ?? contorno
     }
 
-    /// Le tre righe come punti a passo costante, dalla punta in basso a sinistra a quella in alto a destra.
-    /// Stanno a distanza fissa l'una dall'altra lungo tutta la S.
+    /// The three lines as evenly spaced points, from the bottom-left end to the top-right one.
+    /// They keep a fixed distance from each other all along the S.
     public static func righe(punti: Int) -> [[CGPoint]] {
         let fitta = centro(campioni: 720)
         return [-1, 0, 1].map { lato in
@@ -33,10 +33,10 @@ public enum SegnoVoce {
         }
     }
 
-    private static let passo: CGFloat = spessore * 2  // riga più vuoto
+    private static let passo: CGFloat = spessore * 2  // line plus gap
 
-    /// La riga di mezzo: tre curve, dalla punta in alto a destra a quella in basso a sinistra.
-    /// Le punte finiscono in verticale, così il taglio è orizzontale e la S sta dritta.
+    /// The middle line: three curves, from the top-right end to the bottom-left one.
+    /// The ends finish vertically, so the cut is horizontal and the S stands upright.
     private static let curve: [[CGPoint]] = [
         [CGPoint(x: 26, y: -20), CGPoint(x: 26, y: -41), CGPoint(x: -26, y: -41), CGPoint(x: -26, y: -19)],
         [CGPoint(x: -26, y: -19), CGPoint(x: -26, y: 3), CGPoint(x: 26, y: -5), CGPoint(x: 26, y: 19)],
@@ -47,7 +47,7 @@ public enum SegnoVoce {
         let perCurva = campioni / curve.count
         return curve.enumerated().flatMap { indice, c -> [CGPoint] in
             (0..<perCurva).compactMap { n -> CGPoint? in
-                if indice > 0 && n == 0 { return nil }   // il primo punto è l'ultimo della curva prima
+                if indice > 0 && n == 0 { return nil }   // the first point is the last one of the previous curve
                 let t = CGFloat(n) / CGFloat(perCurva - 1), u = 1 - t
                 let k0 = u * u * u, k1 = 3 * u * u * t, k2 = 3 * u * t * t, k3 = t * t * t
                 return CGPoint(x: k0 * c[0].x + k1 * c[1].x + k2 * c[2].x + k3 * c[3].x,
@@ -84,7 +84,7 @@ public enum SegnoVoce {
         }
     }
 
-    /// CGPath è immutabile: leggerlo da più thread è sicuro.
+    /// CGPath is immutable: reading it from multiple threads is safe.
     nonisolated(unsafe) private static let contorno: CGPath = {
         var segno = CGMutablePath() as CGPath
         for riga in righe(punti: 240) {

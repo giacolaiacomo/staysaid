@@ -20,7 +20,7 @@ import Testing
         try "# Cliente\n[00:05] **Tu:** Partiamo dal preventivo.\n[02:10] **Sara:** Il preventivo è pronto.\n".write(to: file, atomically: true, encoding: .utf8)
         r.testo = file.path; r.trascrizione = .fatta; r.nome = "Cliente"; r.persone = ["1": "Sara"]
         try salva(r)
-        // Una riunione che sta registrando: non si mostra e, soprattutto, non si tocca.
+        // A meeting that is recording: it is not shown and, above all, not touched.
         try salva(Riunione(inizio: Date(), app: "Meet"))
         server = ServerAssistenti(cartella: cartella, versione: "9.9")
     }

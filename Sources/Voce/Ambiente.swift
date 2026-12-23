@@ -3,16 +3,16 @@ import Foundation
 import Observation
 import VoceCore
 
-/// Tutti i pezzi dell'app, montati una volta all'avvio.
+/// All the parts of the app, assembled once at launch.
 @MainActor
 final class Ambiente {
-    /// `VOCELY_DATI` porta altrove i dati: serve alle anteprime, che non devono toccare quelli veri.
+    /// `VOCELY_DATI` moves the data elsewhere: for previews, which must not touch the real data.
     static let cartellaDati = CartellaDati.url
     static let modello = cartellaDati.appendingPathComponent("modelli/cohere-transcribe-2.0-Q8_0.gguf")
     static let modelloParlanti = cartellaDati.appendingPathComponent("modelli/Nemotron-3-Diarization-Q8_0.gguf")
     static let motore = (Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0]))
         .deletingLastPathComponent().appendingPathComponent("voce-motore")
-    /// I file che Voce scarica al primo avvio, con dimensione e impronta attese.
+    /// The files Staysaid downloads on first launch, with expected size and hash.
     static let modelliRemoti = [
         ModelloRemoto(nome: "Cohere Transcribe 2",
                       indirizzo: URL(string: "https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf/resolve/main/cohere-transcribe-2.0-Q8_0.gguf")!,
@@ -23,8 +23,8 @@ final class Ambiente {
                       destinazione: modelloParlanti, byte: 108_664_384,
                       sha256: "8bb6dbb3de10c94f2b413e83e0219f6a7c4a86e3a9be3074e2b46e17b9770028"),
     ]
-    /// Il modello delle voci tra riunioni: facoltativo, si scarica solo accendendo la funzione nelle Impostazioni.
-    /// E' una cartella Core ML: un file remoto per ogni file che contiene.
+    /// The model for voices across meetings: optional, downloaded only when the feature is turned on in Settings.
+    /// It's a Core ML folder: one remote file for each file it contains.
     static let modelloVoci = cartellaDati.appendingPathComponent("modelli/\(ImpronteCoreML.nomeModello).mlmodelc", isDirectory: true)
     static let modelliVoci: [ModelloRemoto] = [
         ("coremldata.bin", 359, "6feb2472a71fa9d8a84020c85206138a4f6261c565c9884bf518d59dd5838da7"),
@@ -38,25 +38,25 @@ final class Ambiente {
                       destinazione: modelloVoci.appendingPathComponent(file), byte: Int64(byte), sha256: sha)
     }
     static var modelloVociPresente: Bool { modelliVoci.allSatisfy(\.presente) }
-    /// Qui un altro programma (il guardiano di Capo) lascia titolo e nomi delle persone, un file per riunione.
+    /// Here another program (Capo's watchdog) leaves the title and people's names, one file per meeting.
     static let esiti = cartellaDati.appendingPathComponent("esiti", isDirectory: true)
     static let silenzio = cartellaDati.appendingPathComponent("silenzio.wav")
 
     let archivio: Archivio
     let coordinatore: Coordinatore
     let preparazione = Preparazione(modelli: Ambiente.modelliRemoti)
-    /// Lo scaricamento del modello delle voci, avviato dall'interruttore nelle Impostazioni.
+    /// The voice model download, started by the toggle in Settings.
     let preparazioneVoci = Preparazione(modelli: Ambiente.modelliVoci)
     let indicatore: Indicatore
-    /// Nil se l'archivio delle riunioni non si apre: la dettatura funziona lo stesso.
+    /// Nil if the meeting store can't be opened: dictation works anyway.
     let riunioni: CoordinatoreRiunioni?
-    /// C'e' quando ci sono le riunioni.
+    /// Present when there are meetings.
     let trascrizione: TrascrizioneRiunioni?
     private let rilevatore: RilevatoreChiamate?
     private let domanda: DomandaRiunione?
     private let pillola: PillolaRiunione?
     private let supervisore: SupervisoreMotore
-    /// Tenuto qui per chiuderlo all'uscita: un figlio orfano resterebbe a trascrivere con il modello in memoria.
+    /// Kept here to close it on quit: an orphan child would keep transcribing with the model in memory.
     private let motoreRiunioni: SupervisoreMotore?
     private let tasto = AscoltoTasto()
     private let registratore: RegistratoreMicrofono
@@ -99,7 +99,7 @@ final class Ambiente {
             self.riunioni = riunioni
             rilevatore = RilevatoreChiamate { [weak riunioni] evento in riunioni?.ricevi(evento) }
             domanda = DomandaRiunione(riunioni: riunioni)
-            // Un motore a parte: una riunione lunga non deve fermare la dettatura.
+            // A separate engine: a long meeting must not stall dictation.
             let principale = Self.modello.path, parlanti = Self.modelloParlanti.path
             let motoreRiunioni = SupervisoreMotore(eseguibile: Self.motore, argomentiAllAvvio: {
                 var argomenti = [principale]
@@ -126,7 +126,7 @@ final class Ambiente {
         }
     }
 
-    /// All'uscita: ferma i motori, così nessun figlio resta vivo dopo l'app.
+    /// On quit: stops the engines, so no child process outlives the app.
     func chiudiMotori() async {
         await motoreRiunioni?.chiudi()
         await supervisore.chiudi()
@@ -142,14 +142,14 @@ final class Ambiente {
         }
     }
 
-    /// Da chiamare una volta, ad app avviata.
+    /// Call once, after the app has launched.
     func avvia() {
         Self.scriviSilenzio()
         let archivio = archivio, coordinatore = coordinatore
-        // Voce resta aperta per settimane: l'audio vecchio si pulisce all'avvio e poi ogni ora.
+        // Staysaid stays open for weeks: old audio is cleaned up at launch and then every hour.
         Task {
             while !Task.isCancelled {
-                // Zero giorni vuol dire «tieni sempre».
+                // Zero days means "keep forever".
                 if Scelte.giorniAudio > 0 { _ = try? await archivio.pulisciAudio(oltre: Scelte.giorniAudio) }
                 await coordinatore.ricarica()
                 try? await Task.sleep(for: .seconds(3600))
@@ -166,7 +166,7 @@ final class Ambiente {
             case .ripeti: coordinatore.ripeti()
             }
         }
-        // Senza il permesso Accessibilita' l'ascolto non parte: si riprova finche' arriva.
+        // Without the Accessibility permission listening doesn't start: retry until it's granted.
         Task { [tasto] in
             while !tasto.avvia() {
                 try? await Task.sleep(for: .seconds(2))
@@ -194,7 +194,7 @@ final class Ambiente {
         avviaRiunioni()
     }
 
-    /// Porta le scelte delle Impostazioni a chi registra e trascrive. Da richiamare a ogni cambio.
+    /// Passes the Settings choices to whoever records and transcribes. Call again on every change.
     func applicaScelte() {
         Microfoni.scelto = Scelte.microfono
         tasto.tasto = Scelte.tasto
@@ -211,7 +211,7 @@ final class Ambiente {
             trascrizione.controlla()
             pillola?.chiediNomeDopoLaRegistrazione()
         }
-        // A testo pronto, se la riunione non ha ancora un nome lo si richiede: vale anche per gli audio importati.
+        // Once the text is ready, ask for a name again if the meeting has none yet: applies to imported audio too.
         trascrizione.suTrascritta = { [riunioni, pillola] id in
             Task {
                 await riunioni.ricarica()
@@ -252,16 +252,16 @@ final class Ambiente {
         }
     }
 
-    /// L'ultima riunione per cui si e' guardato il calendario: una volta sola per riunione.
+    /// The last meeting the calendar was checked for: only once per meeting.
     private var nomeCercato: UUID?
 
-    /// Appena parte la registrazione: il titolo dell'evento in corso diventa il nome. Chi lo cambia a mano vince.
+    /// As soon as recording starts: the current event's title becomes the name. A manual change wins.
     private func proponiNome(_ riunione: Riunione) {
         guard riunione.nome == nil, let trascrizione else { return }
         Task {
             if CalendarioRiunioni.permesso == .notDetermined { await CalendarioRiunioni.chiedi() }
             guard let titolo = CalendarioRiunioni.titolo(adesso: riunione.inizio) else { return }
-            // Nel frattempo puo' averlo scritto la persona.
+            // The person may have typed one in the meantime.
             guard self.riunioni?.riunioni.first(where: { $0.id == riunione.id })?.nome == nil else { return }
             await trascrizione.rinomina(riunione.id, nome: titolo)
         }
@@ -294,7 +294,7 @@ final class Ambiente {
         indicatore.segui(stato)
     }
 
-    /// Una richiesta su un breve silenzio tiene il modello caricato prima che serva davvero.
+    /// A request on a short silence gets the model loaded before it's really needed.
     private func scalda() {
         guard !scaldaInCorso, FileManager.default.fileExists(atPath: Self.modello.path),
               FileManager.default.fileExists(atPath: Self.silenzio.path) else { return }
@@ -306,7 +306,7 @@ final class Ambiente {
         }
     }
 
-    /// Mezzo secondo di silenzio, WAV PCM 16 bit mono 16 kHz.
+    /// Half a second of silence, 16 kHz mono 16-bit PCM WAV.
     private static func scriviSilenzio() {
         guard !FileManager.default.fileExists(atPath: silenzio.path) else { return }
         let campioni = 8_000
@@ -322,19 +322,19 @@ final class Ambiente {
         try? d.write(to: silenzio, options: .atomic)
     }
 
-    /// Chiude Staysaid e la riapre appena il processo e' uscito davvero (la copia nuova esce se trova la vecchia).
+    /// Quits Staysaid and reopens it as soon as the process has really exited (the new copy quits if it finds the old one).
     static func riavvia() {
         let aiuto = Process()
         aiuto.executableURL = URL(fileURLWithPath: "/bin/sh")
         aiuto.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; open \"$2\"", "sh",
                            String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath]
         try? aiuto.run()
-        // Alla riapertura la finestra torna davanti, dove la persona stava lavorando.
+        // On reopen the window comes back to the front, where the person was working.
         UserDefaults.standard.set(true, forKey: "riapriFinestra")
         NSApp.terminate(nil)
     }
 
-    /// Toglie a Staysaid tutti i permessi di macOS, come su un Mac che non l'ha mai vista.
+    /// Revokes all of Staysaid's macOS permissions, as on a Mac that has never seen it.
     static func azzeraPermessi() {
         guard let id = Bundle.main.bundleIdentifier else { return }
         let comando = Process()
@@ -354,10 +354,10 @@ final class Ambiente {
     }
 }
 
-/// Dove si scrivono i testi delle riunioni; la sceglie l'utente nelle Impostazioni.
+/// Where meeting transcripts are written; the user picks it in Settings.
 enum CartellaTesti {
     private static let chiave = "cartellaTesti"
-    /// Chi usava l'app quando si chiamava Vocely tiene la sua cartella; chi arriva ora ne ha una con il nome nuovo.
+    /// Those who used the app when it was called Vocely keep their folder; new users get one with the new name.
     static let predefinita: URL = {
         let casa = FileManager.default.homeDirectoryForCurrentUser
         let vecchia = casa.appendingPathComponent("Vocely", isDirectory: true)
@@ -374,18 +374,18 @@ enum CartellaTesti {
     }
 }
 
-/// Le scelte dell'utente sulla dettatura, tenute nelle preferenze.
+/// The user's dictation choices, kept in preferences.
 enum Scelte {
     private static var d: UserDefaults { .standard }
 
-    /// Lingue della dettatura offerte nel menu, con il nome nella lingua stessa.
+    /// Dictation languages offered in the menu, each named in its own language.
     static let lingue: [(codice: String, nome: String)] = [
         ("it", "Italiano"), ("en", "English"), ("es", "Español"), ("fr", "Français"), ("de", "Deutsch"),
         ("pt", "Português"), ("nl", "Nederlands"), ("pl", "Polski"), ("el", "Ελληνικά"), ("ar", "العربية"),
         ("vi", "Tiếng Việt"), ("zh", "中文"), ("ja", "日本語"), ("ko", "한국어"),
     ]
 
-    /// «auto» oppure un codice. Di base la lingua del Mac, se e' tra quelle offerte.
+    /// "auto" or a code. Defaults to the Mac's language, if it's among those offered.
     static var codiceLingua: String {
         get {
             if let scelta = d.string(forKey: "linguaDettatura") { return scelta }
@@ -395,7 +395,7 @@ enum Scelte {
         set { d.set(newValue, forKey: "linguaDettatura") }
     }
 
-    /// Nil: la riconosce il modello.
+    /// Nil: the model detects it.
     static var lingua: String? { codiceLingua == "auto" ? nil : codiceLingua }
 
     static var stile: Stile {
@@ -403,13 +403,13 @@ enum Scelte {
         set { d.set(newValue.rawValue, forKey: "stileDettatura") }
     }
 
-    /// Identificativo del microfono scelto; nil: quello di sistema.
+    /// Identifier of the chosen microphone; nil: the system one.
     static var microfono: String? {
         get { d.string(forKey: "microfono") }
         set { d.set(newValue, forKey: "microfono") }
     }
 
-    /// Secondi di silenzio dopo cui la dettatura si ferma da sola; zero: mai.
+    /// Seconds of silence after which dictation stops by itself; zero: never.
     static var secondiSilenzio: Int {
         get { d.object(forKey: "secondiSilenzio") as? Int ?? 60 }
         set { d.set(newValue, forKey: "secondiSilenzio") }
@@ -417,7 +417,7 @@ enum Scelte {
 
     static var silenzioMassimo: TimeInterval { secondiSilenzio > 0 ? TimeInterval(secondiSilenzio) : 86_400 }
 
-    /// Giorni per cui si tiene l'audio delle dettature; zero: sempre.
+    /// Days to keep dictation audio; zero: forever.
     static var giorniAudio: Int {
         get { d.object(forKey: "giorniAudio") as? Int ?? 7 }
         set { d.set(newValue, forKey: "giorniAudio") }
@@ -433,14 +433,14 @@ enum Scelte {
         set { d.set(newValue, forKey: "suoniDettatura") }
     }
 
-    /// Riconoscere la stessa voce tra riunioni diverse: spento finche' l'utente non lo accende.
+    /// Recognizing the same voice across meetings: off until the user turns it on.
     static var riconosciVoci: Bool {
         get { d.bool(forKey: "riconosciVoci") }
         set { d.set(newValue, forKey: "riconosciVoci") }
     }
 }
 
-/// Programmi dove, dopo la dettatura, Voce preme anche Invio.
+/// Apps where, after dictation, Staysaid also presses Return.
 enum ProgrammiInvio {
     private static let chiave = "programmiInvio"
     static let predefiniti = ["com.apple.Terminal", "com.cmuxterm.app"]
@@ -458,15 +458,15 @@ enum ProgrammiInvio {
     }
 }
 
-/// Porta il silenzio del registratore al coordinatore, che nasce dopo.
+/// Forwards the recorder's silence to the coordinator, which is created later.
 @MainActor
 private final class Rimando {
     var silenzio: (() -> Void)?
 }
 
-/// Se Voce e' gia' aperta, questa seconda copia esce.
+/// If Staysaid is already running, this second copy quits.
 @MainActor
-/// Staysaid si chiamava Voce: al primo avvio porta con se' dati e impostazioni di prima.
+/// Staysaid used to be called Voce: on first launch it brings over the old data and settings.
 enum Trasloco {
     private static let vecchioId = "it.gianlucola.voce"
     private static var fatto = false
@@ -479,7 +479,7 @@ enum Trasloco {
         let vecchia = supporto.appendingPathComponent("Voce", isDirectory: true)
         let vecchiTesti = fm.homeDirectoryForCurrentUser.appendingPathComponent("Voce", isDirectory: true)
         let daPortare = fm.fileExists(atPath: vecchia.path) && !fm.fileExists(atPath: Ambiente.cartellaDati.path)
-        // La Voce di prima ancora aperta: due app sullo stesso tasto e sugli stessi file.
+        // The old Voce still running: two apps on the same key and the same files.
         if !NSRunningApplication.runningApplications(withBundleIdentifier: vecchioId).isEmpty {
             Ambiente.esciConErrore("Voce è ancora aperta. Esci da Voce (dalla sua icona nella barra dei menu), poi riapri Staysaid.")
         }
@@ -491,12 +491,12 @@ enum Trasloco {
         let preferenze = UserDefaults.standard
         guard !preferenze.bool(forKey: "traslocoFatto") else { return }
         preferenze.set(true, forKey: "traslocoFatto")
-        // I permessi di macOS non passano al nome nuovo: la prova dell'audio va rifatta.
+        // macOS permissions don't carry over to the new name: the audio test must be redone.
         for (chiave, valore) in preferenze.persistentDomain(forName: vecchioId) ?? [:]
         where chiave != "audioChiamateFunziona" && preferenze.object(forKey: chiave) == nil {
             preferenze.set(valore, forKey: chiave)
         }
-        // Chi aveva i testi in ~/Voce li tiene li'.
+        // Anyone who had their transcripts in ~/Voce keeps them there.
         if preferenze.string(forKey: "cartellaTesti") == nil, fm.fileExists(atPath: vecchiTesti.path) {
             preferenze.set(vecchiTesti.path, forKey: "cartellaTesti")
         }

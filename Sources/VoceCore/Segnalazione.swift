@@ -1,15 +1,15 @@
 import Foundation
 
-/// Una segnalazione scritta da chi usa Staysaid: le sue parole piu' i dati tecnici che si possono leggere sullo schermo.
-/// Parte solo quando si preme «Invia», e solo questo: arriva a servizio/segnala.js, che la mette in un repo privato.
+/// A report written by a Staysaid user: their words plus the technical data that can be read on screen.
+/// It is sent only when «Invia» is pressed, and only this: it reaches servizio/segnala.js, which files it in a private repo.
 public struct Segnalazione: Codable, Equatable, Sendable {
     public enum Tipo: String, Codable, CaseIterable, Sendable { case problema, idea }
 
     public var tipo: Tipo
     public var parole: String
-    /// Facoltativo: dove rispondere.
+    /// Optional: where to reply.
     public var contatto: String
-    /// Righe «nome: valore». Mai nomi di persone, titoli, testi dettati o nomi di dispositivi.
+    /// «name: value» lines. Never people's names, titles, dictated text or device names.
     public var dati: [String]
 
     public init(tipo: Tipo, parole: String, contatto: String = "", dati: [String]) {
@@ -19,7 +19,7 @@ public struct Segnalazione: Codable, Equatable, Sendable {
     public enum Errore: Error, Equatable { case troppe, nonConsegnata }
 
     public static let servizio = URL(string: "https://vocely.gianlucola.it/segnala")!
-    /// Il servizio rifiuta corpi piu' grandi.
+    /// The service rejects larger bodies.
     static let caratteriMassimi = 15_000
 
     var richiesta: URLRequest {
@@ -42,7 +42,7 @@ public struct Segnalazione: Codable, Equatable, Sendable {
     }
 
     public func manda() async throws(Errore) {
-        // Sessione senza cookie ne' cache: del passaggio non resta niente sul Mac.
+        // Session without cookies or cache: nothing of the exchange is left on the Mac.
         let sessione = URLSession(configuration: .ephemeral)
         defer { sessione.finishTasksAndInvalidate() }
         guard let (_, risposta) = try? await sessione.data(for: richiesta) else { throw .nonConsegnata }

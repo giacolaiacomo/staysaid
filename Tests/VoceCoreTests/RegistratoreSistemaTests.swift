@@ -4,9 +4,9 @@ import Foundation
 import Testing
 @testable import VoceCore
 
-/// Logica della traccia di sistema senza Core Audio: nessun test crea un tap.
+/// System track logic without Core Audio: no test creates a tap.
 struct RegistratoreSistemaTests {
-    // MARK: Guardiano
+    // MARK: Watchdog
 
     @Test func guardianoRiprovaConAtteseCrescenti() {
         var guardiano = GuardianoSistema()
@@ -28,7 +28,7 @@ struct RegistratoreSistemaTests {
         var scatti: [Double] = []
         for i in 0...40 {
             let t = Double(i) * 0.5
-            // Dopo il secondo riaggancio i buffer arrivano da 4 s a 10 s, poi smettono.
+            // After the second reattach buffers arrive from 4 s to 10 s, then stop.
             let buffer: Double? = t >= 4 ? min(t, 10) : nil
             if guardiano.controlla(adesso: t, altroSuonaDa: 0, ultimoBuffer: buffer, agganciatoDa: agganciatoDa) {
                 scatti.append(t)
@@ -63,7 +63,7 @@ struct RegistratoreSistemaTests {
         #expect(r4)
     }
 
-    // MARK: Muta
+    // MARK: Mute
 
     @Test func mutaSenzaBufferDopoCentoventiSecondi() {
         var muta = MutaSistema(inizio: 0)
@@ -80,7 +80,7 @@ struct RegistratoreSistemaTests {
     @Test func mutaConBufferSottoSoglia() {
         var muta = MutaSistema(inizio: 0)
         let zeri = [Int16](repeating: 0, count: 160)
-        // Sinusoide di ampiezza 10: circa -73 dBFS.
+        // Sine wave of amplitude 10: about -73 dBFS.
         let fruscio = (0..<160).map { Int16(10 * sin(Double($0) * 0.3)) }
         var scatti: [Int] = []
         for t in 0...200 {
@@ -117,18 +117,18 @@ struct RegistratoreSistemaTests {
 
     @Test func sogliaDiMenoSessantaDecibel() {
         #expect(!MutaSistema.sopraSoglia([Int16]()))
-        #expect(!MutaSistema.sopraSoglia([Int16](repeating: 20, count: 100)))   // circa -64 dBFS
-        #expect(MutaSistema.sopraSoglia([Int16](repeating: 50, count: 100)))    // circa -56 dBFS
+        #expect(!MutaSistema.sopraSoglia([Int16](repeating: 20, count: 100)))   // about -64 dBFS
+        #expect(MutaSistema.sopraSoglia([Int16](repeating: 50, count: 100)))    // about -56 dBFS
     }
 
-    // MARK: Perdita
+    // MARK: Loss
 
     @Test func persaDopoTreSecondiDiErroreERipresaAlPrimoBuffer() {
         var perdita = PerditaSistema()
         let r16 = perdita.buffer()
         #expect(!r16)
         perdita.errore(a: 10)
-        perdita.errore(a: 11)   // l'inizio resta il primo
+        perdita.errore(a: 11)   // the start stays the first one
         let r17 = perdita.controlla(adesso: 13)
         #expect(!r17)
         let r18 = perdita.controlla(adesso: 13.5)
@@ -152,14 +152,14 @@ struct RegistratoreSistemaTests {
         #expect(!r23)
     }
 
-    // MARK: Conversione
+    // MARK: Conversion
 
     @Test func conversioneDa48kFloatMonoA16kConDurataGiusta() throws {
         let formato = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000, channels: 1, interleaved: false))
         let convertitore = try #require(ConvertitoreSistema(da: formato))
         var uscita: [Int16] = []
         var fase = 0
-        // 2 s in buffer da 10 ms.
+        // 2 s in 10 ms buffers.
         for _ in 0..<200 {
             let buffer = try #require(AVAudioPCMBuffer(pcmFormat: formato, frameCapacity: 480))
             buffer.frameLength = 480
@@ -176,7 +176,7 @@ struct RegistratoreSistemaTests {
         #expect(convertitore.svuota().isEmpty)
     }
 
-    // MARK: Tempo
+    // MARK: Time
 
     @Test func hostDelPrimoCampione() {
         var tempo = AudioTimeStamp()
@@ -203,7 +203,7 @@ struct RegistratoreSistemaTests {
         #expect(!OrologioSistema.haDormito(deltaContinuo: 1.05, deltaAssoluto: 1))
     }
 
-    // MARK: Registratore
+    // MARK: Recorder
 
     @Test func fermaSenzaAvviaRestituisceZero() async {
         let registratore = RegistratoreSistema()

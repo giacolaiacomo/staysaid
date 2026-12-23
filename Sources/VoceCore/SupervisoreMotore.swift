@@ -2,23 +2,23 @@ import Foundation
 
 public enum ErroreMotore: Error, Equatable, Sendable { case tempoScaduto, terminato, rifiutata(String) }
 
-/// Tiene vivo il processo `voce-motore`, lo uccide se si blocca e riprova una volta.
+/// Keeps the `voce-motore` process alive, kills it if it hangs and retries once.
 public actor SupervisoreMotore: Trascrittore {
     private let eseguibile: URL
-    /// Calcolati a ogni avvio del motore: un modello scaricato dopo si usa senza riaprire Voce.
+    /// Computed at every engine start: a model downloaded later is used without reopening Staysaid.
     private let argomenti: @Sendable () -> [String]
     private let margine: Duration
     private let inattivita: Duration
-    /// Margine di parole e turni: sono lavori molto più lunghi della dettatura.
+    /// Margin for words and turns: these jobs are much longer than dictation.
     private let margineLungo: Duration
 
     private var processo: ProcessoMotore?
-    // L'actor è rientrante: il turno e la coda tengono una richiesta alla volta, in ordine di arrivo.
+    // The actor is reentrant: the turn and the queue allow one request at a time, in arrival order.
     private var occupato = false
     private var coda: [CheckedContinuation<Void, Error>] = []
-    /// Cresce a ogni `chiudi()`: una richiesta partita prima non riprova.
+    /// Grows with each `chiudi()`: a request started earlier does not retry.
     private var epoca = 0
-    /// Cresce a ogni richiesta: un timer di inattività vecchio non chiude niente.
+    /// Grows with each request: a stale idle timer closes nothing.
     private var generazione = 0
     private var timerInattivita: Task<Void, Never>?
 
@@ -54,7 +54,7 @@ public actor SupervisoreMotore: Trascrittore {
         return try await esegui(richiesta, scadenza: margineLungo + Self.durata(audio)) { $0.turni } mancante: { "risposta senza turni" }
     }
 
-    /// Un turno, la scadenza, un nuovo tentativo: uguale per ogni compito.
+    /// One turn, the timeout, one retry: the same for every task.
     private func esegui<T>(_ richiesta: Richiesta, scadenza: Duration, estrai: (Risposta) -> T?, mancante: () -> String) async throws -> T {
         let mia = epoca
         try await prendiTurno()
@@ -92,7 +92,7 @@ public actor SupervisoreMotore: Trascrittore {
         processo = nil
     }
 
-    // MARK: - Turno
+    // MARK: - Turn
 
     private func prendiTurno() async throws {
         guard occupato else { occupato = true; return }
@@ -104,12 +104,12 @@ public actor SupervisoreMotore: Trascrittore {
             occupato = false
             programmaInattivita()
         } else {
-            // Il turno passa direttamente al primo in coda: `occupato` resta vero.
+            // The turn passes straight to the first in the queue: `occupato` stays true.
             coda.removeFirst().resume()
         }
     }
 
-    // MARK: - Processo
+    // MARK: - Process
 
     private func tentativo(_ richiesta: Richiesta, scadenza: Duration) async throws -> Risposta {
         let p: ProcessoMotore
@@ -146,7 +146,7 @@ public actor SupervisoreMotore: Trascrittore {
         p.chiudiIngresso()
     }
 
-    /// WAV PCM 16 bit mono a 16 kHz: (byte - 44) / 32000 secondi, mai negativa.
+    /// 16 kHz 16-bit mono PCM WAV: (bytes - 44) / 32000 seconds, never negative.
     static func durata(_ audio: URL) -> Duration {
         let attributi = try? FileManager.default.attributesOfItem(atPath: audio.path)
         let byte = (attributi?[.size] as? NSNumber)?.int64Value ?? 44
@@ -154,7 +154,7 @@ public actor SupervisoreMotore: Trascrittore {
     }
 }
 
-/// Un processo del motore. Lo stato mutabile sta sotto `lock`; le continuation si riprendono sempre fuori dal lock.
+/// One engine process. Mutable state lives under `lock`; continuations are always resumed outside the lock.
 final class ProcessoMotore: @unchecked Sendable {
     private let processo = Process()
     private let entrata: FileHandle
@@ -162,15 +162,15 @@ final class ProcessoMotore: @unchecked Sendable {
     private let lock = NSLock()
     private var buffer = Data()
     private var attesa: (id: UUID, cont: CheckedContinuation<Risposta, Error>)?
-    /// Il processo è uscito (handler di terminazione).
+    /// The process has exited (termination handler).
     private var morto = false
-    /// Il processo non serve più richieste: stdout chiuso, ucciso o terminato.
+    /// The process takes no more requests: stdout closed, killed or terminated.
     private var finito = false
 
     init(eseguibile: URL, argomenti: [String]) throws {
         let ingresso = Pipe(), uscita = Pipe(), errori = Pipe()
         entrata = ingresso.fileHandleForWriting
-        // Scrivere su un processo morto deve dare EPIPE, non SIGPIPE che ucciderebbe l'app.
+        // Writing to a dead process must yield EPIPE, not a SIGPIPE that would kill the app.
         _ = fcntl(entrata.fileDescriptor, F_SETNOSIGPIPE, 1)
         processo.executableURL = eseguibile
         processo.arguments = argomenti
@@ -178,7 +178,7 @@ final class ProcessoMotore: @unchecked Sendable {
         processo.standardOutput = uscita
         processo.standardError = errori
 
-        // stderr si svuota sempre, altrimenti il motore si blocca a pipe piena.
+        // stderr is always drained, otherwise the engine blocks on a full pipe.
         errori.fileHandleForReading.readabilityHandler = { h in
             if h.availableData.isEmpty { h.readabilityHandler = nil }
         }
@@ -194,7 +194,7 @@ final class ProcessoMotore: @unchecked Sendable {
         processo.terminationHandler = { [weak self] _ in
             guard let self else { return }
             self.lock.withLock { self.morto = true }
-            // Le righe scritte prima di uscire possono arrivare dopo la terminazione: un attimo di grazia.
+            // Lines written before exiting can arrive after termination: a short grace period.
             DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(200)) { self.fine() }
         }
         do {
@@ -220,7 +220,7 @@ final class ProcessoMotore: @unchecked Sendable {
                 return true
             }
             guard accettata else { cont.resume(throwing: ErroreMotore.terminato); return }
-            // La scrittura va su una coda sua: una pipe piena non blocca i thread della concorrenza.
+            // Writes go on their own queue: a full pipe doesn't block the concurrency threads.
             scrittura.async { [entrata = self.entrata] in try? entrata.write(contentsOf: riga) }
             DispatchQueue.global().asyncAfter(deadline: .now() + Self.intervallo(scadenza)) { [weak self] in
                 self?.scaduto(id)
@@ -228,21 +228,21 @@ final class ProcessoMotore: @unchecked Sendable {
         }
     }
 
-    /// Chiude stdin: il motore esce da solo. Se dopo dieci secondi è ancora vivo, lo termina.
+    /// Closes stdin: the engine exits by itself. If still alive after ten seconds, terminates it.
     func chiudiIngresso() {
         lock.withLock { finito = true }
         scrittura.async { [entrata = self.entrata] in try? entrata.close() }
         DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(10)) { self.termina() }
     }
 
-    /// Fa fallire la richiesta in attesa con `terminato`, poi SIGTERM e, dopo due secondi, SIGKILL.
+    /// Fails the pending request with `terminato`, then SIGTERM and, after two seconds, SIGKILL.
     func termina() {
         fine()
         guard segnala(SIGTERM) else { return }
         DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(2)) { _ = self.segnala(SIGKILL) }
     }
 
-    // MARK: - Privati
+    // MARK: - Private
 
     private func ricevi(_ dati: Data) {
         var righe: [Data] = []
@@ -254,7 +254,7 @@ final class ProcessoMotore: @unchecked Sendable {
             }
         }
         for riga in righe {
-            // Righe non JSON o con un id diverso si ignorano.
+            // Non-JSON lines or lines with a different id are ignored.
             guard let risposta = try? JSONDecoder().decode(Risposta.self, from: riga) else { continue }
             let cont = lock.withLock { () -> CheckedContinuation<Risposta, Error>? in
                 guard let a = attesa, a.id == risposta.id else { return nil }
@@ -286,7 +286,7 @@ final class ProcessoMotore: @unchecked Sendable {
         cont.resume(throwing: ErroreMotore.tempoScaduto)
     }
 
-    /// Manda un segnale se il processo non è ancora uscito. Restituisce false se era già morto.
+    /// Sends a signal if the process hasn't exited yet. Returns false if it was already dead.
     @discardableResult
     private func segnala(_ segnale: Int32) -> Bool {
         lock.withLock {

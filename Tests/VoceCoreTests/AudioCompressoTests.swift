@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import VoceCore
 
-/// Cartella temporanea per un test.
+/// Temporary folder for a test.
 private struct Banco {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("audio-\(UUID().uuidString)", isDirectory: true)
 
@@ -35,7 +35,7 @@ private func leggiWAV(_ url: URL) throws -> [Int16] {
     }
 }
 
-/// Silenzio con 10 ms di tono a 1 kHz che parte a `istante`.
+/// Silence with 10 ms of 1 kHz tone starting at `istante`.
 private func conImpulso(secondi: Double, a istante: Double) -> [Int16] {
     var c = [Int16](repeating: 0, count: Int(secondi * Double(frequenza)))
     let inizio = Int(istante * Double(frequenza))
@@ -63,7 +63,7 @@ private func posizioneDelPicco(_ c: [Int16]) -> Int {
     let primaDelWAV = try Data(contentsOf: wav)
 
     try await AudioCompresso.comprimi(wav, in: m4a)
-    // Il WAV non si tocca.
+    // The WAV is left untouched.
     #expect(try Data(contentsOf: wav) == primaDelWAV)
     let durataM4A = try #require(AudioCompresso.durata(m4a: m4a))
     #expect(abs(durataM4A - 5) <= 0.2)
@@ -74,7 +74,7 @@ private func posizioneDelPicco(_ c: [Int16]) -> Int {
     let istante = Double(posizioneDelPicco(espanso)) / Double(frequenza)
     #expect(abs(istante - 2) <= 0.05)
     #expect(espanso.contains { $0 != 0 })
-    // Niente file provvisori rimasti.
+    // No temporary files left behind.
     #expect(try b.contenuto() == ["microfono.m4a", "microfono.wav", "ritorno.wav"])
 }
 
@@ -96,12 +96,12 @@ private func posizioneDelPicco(_ c: [Int16]) -> Int {
     try Data("non e' audio, solo testo qualsiasi".utf8).write(to: rotto)
     await #expect(throws: ErroreAudio.illeggibile) { try await AudioCompresso.comprimi(rotto, in: b.url("rotto.m4a")) }
 
-    // Solo intestazione: vuoto.
+    // Header only: empty.
     let vuoto = b.url("vuoto.wav")
     try scriviWAV(vuoto, campioni: [])
     await #expect(throws: ErroreAudio.illeggibile) { try await AudioCompresso.comprimi(vuoto, in: b.url("vuoto.m4a")) }
 
-    // Mancante.
+    // Missing.
     await #expect(throws: ErroreAudio.illeggibile) { try await AudioCompresso.comprimi(b.url("assente.wav"), in: b.url("assente.m4a")) }
 
     #expect(try b.contenuto() == ["rotto.wav", "vuoto.wav"])

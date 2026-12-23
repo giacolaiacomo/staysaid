@@ -11,8 +11,8 @@ public struct Dizionario: Sendable {
     public var voci: [VoceDizionario]
     public init(voci: [VoceDizionario]) { self.voci = voci }
 
-    /// Sostituisce `sentito` con `scritto` a parole intere, senza badare alle maiuscole.
-    /// Una sola passata: il risultato di una sostituzione non viene risostituito.
+    /// Replaces `sentito` with `scritto` on whole words, ignoring case.
+    /// A single pass: the result of a replacement is not replaced again.
     public func applica(a testo: String) -> String {
         struct Termine { let pattern: String; let lunghezza: Int; let scritto: String; let ordine: Int }
         let confine = #"[\p{L}\p{N}\p{M}_]"#
@@ -22,14 +22,14 @@ public struct Dizionario: Sendable {
             let parti = voce.sentito.split(whereSeparator: { $0.isWhitespace }).map(String.init)
             guard let prima = parti.first?.first, let ultima = parti.last?.last else { continue }
             var pattern = parti.map { Self.pattern(per: $0, solo: parti.count == 1) }.joined(separator: #"\s+"#)
-            // Il confine vale solo dove il termine comincia o finisce con una lettera o una cifra.
+            // The boundary applies only where the term starts or ends with a letter or digit.
             if prima.isLetter || prima.isNumber { pattern = "(?<!\(confine))" + pattern }
             if ultima.isLetter || ultima.isNumber { pattern += "(?!\(confine))" }
             termini.append(Termine(pattern: pattern, lunghezza: parti.joined(separator: " ").count, scritto: voce.scritto, ordine: ordine))
         }
         guard !termini.isEmpty, !testo.isEmpty else { return testo }
 
-        // I termini piu' lunghi prima; a parita' resta l'ordine del dizionario.
+        // Longer terms first; ties keep the dictionary order.
         termini.sort { $0.lunghezza != $1.lunghezza ? $0.lunghezza > $1.lunghezza : $0.ordine < $1.ordine }
         let complessivo = termini.map { "(" + $0.pattern + ")" }.joined(separator: "|")
         guard let regex = try? NSRegularExpression(pattern: complessivo, options: [.caseInsensitive]) else { return testo }
@@ -47,8 +47,8 @@ public struct Dizionario: Sendable {
         return risultato
     }
 
-    /// Una parola sola di almeno cinque lettere vale anche spezzata e con i, j e y scambiate:
-    /// «Inaya» prende pure «Inaia» e «in aia». Le altre valgono come sono scritte.
+    /// A single word of at least five letters also matches when split, and with i, j and y swapped:
+    /// «Inaya» also catches «Inaia» and «in aia». The others match as written.
     private static func pattern(per parola: String, solo: Bool) -> String {
         guard solo, parola.count >= 5, parola.allSatisfy(\.isLetter) else {
             return NSRegularExpression.escapedPattern(for: parola)
@@ -58,7 +58,7 @@ public struct Dizionario: Sendable {
     }
 }
 
-/// Cronologia, dizionario e audio delle dettature in una cartella.
+/// History, dictionary and dictation audio in one folder.
 public actor Archivio {
     private let cartella: URL
     private let cartellaAudio: URL
@@ -90,7 +90,7 @@ public actor Archivio {
         }
     }
 
-    /// Audio senza voce in elenco: l'app e' morta mentre registrava. Si apre prima di ogni registrazione, quindi nessuno e' in corso.
+    /// Audio with no entry in the list: the app died while recording. The store opens before any recording, so none is in progress.
     private static func orfani(in cartella: URL, noti: Set<UUID>) -> [Dettatura] {
         let chiavi: Set<URLResourceKey> = [.fileSizeKey, .creationDateKey]
         let file = (try? FileManager.default.contentsOfDirectory(at: cartella, includingPropertiesForKeys: Array(chiavi))) ?? []
@@ -115,7 +115,7 @@ public actor Archivio {
         elenco = nuovo
     }
 
-    /// Dalla piu' recente.
+    /// Newest first.
     public func dettature() -> [Dettatura] {
         elenco.sorted { $0.data > $1.data }
     }
@@ -135,7 +135,7 @@ public actor Archivio {
         vociDizionario = dizionario.voci
     }
 
-    /// Cancella gli audio delle dettature con testo piu' vecchie di `giorni`; il testo resta.
+    /// Deletes the audio of dictations with text older than `giorni`; the text stays.
     @discardableResult public func pulisciAudio(oltre giorni: Int = 7, adesso: Date = Date()) throws -> Int {
         let limite = adesso.addingTimeInterval(-Double(giorni) * 86_400)
         var nuovo = elenco
@@ -151,17 +151,17 @@ public actor Archivio {
         guard !puliti.isEmpty else { return 0 }
         try scrivi(nuovo, nome: Self.nomeDettature)
         elenco = nuovo
-        // Il JSON e' gia' aggiornato: se un file non si cancella resta solo un orfano.
+        // The JSON is already updated: if a file can't be deleted, only an orphan is left.
         for d in puliti { rimuoviAudio(di: d) }
         return puliti.count
     }
 
-    // MARK: - Disco
+    // MARK: - Disk
 
     private func rimuoviAudio(di dettatura: Dettatura) {
         let fm = FileManager.default
         var file = [fileAudio(per: dettatura.id)]
-        // Il campo `audio` conta solo se punta dentro la nostra cartella audio.
+        // The `audio` field counts only if it points inside our audio folder.
         if let percorso = dettatura.audio {
             let candidato = URL(fileURLWithPath: percorso).standardizedFileURL
             if candidato.path.hasPrefix(cartellaAudio.standardizedFileURL.path + "/") { file.append(candidato) }
@@ -178,7 +178,7 @@ public actor Archivio {
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
 
-    /// Legge un JSON; se e' illeggibile lo mette da parte come `<nome>.rotto-<timestamp>` e riparte vuoto.
+    /// Reads a JSON file; if unreadable, sets it aside as `<nome>.rotto-<timestamp>` and starts over empty.
     private static func carica<T: Decodable>(_ tipo: T.Type, nome: String, in cartella: URL) throws -> T? {
         let fm = FileManager.default
         let url = cartella.appendingPathComponent(nome)

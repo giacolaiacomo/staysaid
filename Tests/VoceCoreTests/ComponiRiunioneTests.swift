@@ -14,7 +14,7 @@ private func data(_ ora: Int, _ minuto: Int) -> Date {
     return calendario.date(from: DateComponents(year: 2026, month: 12, day: 16, hour: ora, minute: minuto))!
 }
 
-/// `n` parole del microfono in sequenza e, tra gli altri, le prime `k` ripetute `scarto` secondi dopo.
+/// `n` microphone words in sequence and, among the others, the first `k` repeated `scarto` seconds later.
 private func gruppo(parole n: Int, uguali k: Int, scarto: Double = 0.5) -> (tu: [Parola], altri: [Parola]) {
     let tu = (0..<n).map { w("t\($0)", 10 + 0.4 * Double($0)) }
     let altri = (0..<k).map { w("t\($0)", 10 + scarto + 0.4 * Double($0)) }
@@ -25,22 +25,22 @@ private func conTu(_ r: [Battuta]) -> Bool { r.contains { $0.parlante == .tu } }
 
 @Suite("ComponiRiunione: battute")
 struct ComponiRiunioneBattuteTests {
-    // MARK: eco
+    // MARK: echo
 
     @Test func ecoDiTreParoleConSettantaPerCentoSiScarta() {
-        // 7 su 10 = 70%: eco.
+        // 7 out of 10 = 70%: echo.
         let (tu, altri) = gruppo(parole: 10, uguali: 7)
         #expect(!conTu(ComponiRiunione.battute(tu: tu, altri: altri, turni: nil)))
     }
 
     @Test func ecoSottoIlSettantaPerCentoResta() {
-        // 6 su 10 = 60%.
+        // 6 out of 10 = 60%.
         let (tu, altri) = gruppo(parole: 10, uguali: 6)
         #expect(conTu(ComponiRiunione.battute(tu: tu, altri: altri, turni: nil)))
-        // 9 su 13 = 69,2%.
+        // 9 out of 13 = 69.2%.
         let (tu2, altri2) = gruppo(parole: 13, uguali: 9)
         #expect(conTu(ComponiRiunione.battute(tu: tu2, altri: altri2, turni: nil)))
-        // 10 su 13 = 76,9%.
+        // 10 out of 13 = 76.9%.
         let (tu3, altri3) = gruppo(parole: 13, uguali: 10)
         #expect(!conTu(ComponiRiunione.battute(tu: tu3, altri: altri3, turni: nil)))
     }
@@ -52,25 +52,25 @@ struct ComponiRiunioneBattuteTests {
 
     @Test func ecoDiUnaODueParoleServonoTuttoUgualiEntroQuattroDecimi() {
         let tu = [w("ciao", 10), w("tutti", 10.4)]
-        // Entro 0,4 s: eco.
+        // Within 0.4 s: echo.
         let vicini = [w("ciao", 10.3), w("tutti", 10.7)]
         #expect(!conTu(ComponiRiunione.battute(tu: tu, altri: vicini, turni: nil)))
-        // A 0,8 s: con due parole non basta.
+        // At 0.8 s: two words are not enough.
         let lontani = [w("ciao", 10.8), w("tutti", 11.2)]
         #expect(conTu(ComponiRiunione.battute(tu: tu, altri: lontani, turni: nil)))
-        // Una sola uguale su due: resta.
+        // Only one match out of two: stays.
         let meta = [w("ciao", 10.3), w("altro", 10.7)]
         #expect(conTu(ComponiRiunione.battute(tu: tu, altri: meta, turni: nil)))
-        // Una parola sola, uguale e vicina: eco.
+        // A single word, identical and close: echo.
         #expect(!conTu(ComponiRiunione.battute(tu: [w("ciao", 10)], altri: [w("Ciao,", 10.2)], turni: nil)))
     }
 
     @Test func conTreParoleLaFinestraEDiUnVirgolaDue() {
-        // Stessa distanza (0,8 s) che con due parole non basta: con tre sì.
+        // Same distance (0.8 s) that isn't enough with two words: it is with three.
         let tu = [w("uno", 10), w("due", 10.4), w("tre", 10.8)]
         let altri = [w("uno", 10.8), w("due", 11.2), w("tre", 11.6)]
         #expect(!conTu(ComponiRiunione.battute(tu: tu, altri: altri, turni: nil)))
-        // Oltre 1,2 s non è più eco.
+        // Beyond 1.2 s it's no longer echo.
         let lontani = [w("uno", 12), w("due", 12.4), w("tre", 12.8)]
         #expect(conTu(ComponiRiunione.battute(tu: tu, altri: lontani, turni: nil)))
     }
@@ -82,7 +82,7 @@ struct ComponiRiunioneBattuteTests {
         #expect(r.map(\.testo) == ["bene grazie davvero"])
     }
 
-    // MARK: persone
+    // MARK: speakers
 
     @Test func personeNumerateNellOrdineInCuiParlano() {
         let turni = [Turno(inizio: 0, fine: 5, persona: 3), Turno(inizio: 5, fine: 10, persona: 7)]
@@ -99,17 +99,17 @@ struct ComponiRiunioneBattuteTests {
 
     @Test func puntoMedioConTolleranzaDiTreDecimi() {
         let turni = [Turno(inizio: 0, fine: 2, persona: 1), Turno(inizio: 2, fine: 5, persona: 0)]
-        // Punto medio 5,25: dentro la tolleranza del secondo turno.
+        // Midpoint 5.25: within the tolerance of the second turn.
         let dentro = ComponiRiunione.battute(tu: [], altri: [w("a", 1), w("b", 5.1)], turni: turni)
         #expect(dentro.map(\.parlante) == [.persona(1), .persona(2)])
-        // Punto medio 5,35: fuori, prende la persona della parola precedente.
+        // Midpoint 5.35: outside, takes the previous word's speaker.
         let fuori = ComponiRiunione.battute(tu: [], altri: [w("a", 1), w("b", 5.2)], turni: turni)
         #expect(fuori.map(\.parlante) == [.persona(1), .persona(1)])
     }
 
     @Test func conPiuTurniVinceIlCentroPiuVicino() {
         let turni = [Turno(inizio: 0, fine: 10, persona: 0), Turno(inizio: 4, fine: 8, persona: 1)]
-        // Punti medi 4,5 (centri 5 e 6) e 7 (centri 5 e 6).
+        // Midpoints 4.5 (centers 5 and 6) and 7 (centers 5 and 6).
         let r = ComponiRiunione.battute(tu: [], altri: [w("uno", 4.35), w("due", 6.85)], turni: turni)
         #expect(r.map(\.parlante) == [.persona(1), .persona(2)])
     }
@@ -118,7 +118,7 @@ struct ComponiRiunioneBattuteTests {
         let turni = [Turno(inizio: 10, fine: 20, persona: 0), Turno(inizio: 30, fine: 40, persona: 1)]
         let altri = [w("x", 1), w("y", 12), w("z", 22), w("k", 32)]
         let r = ComponiRiunione.battute(tu: [], altri: altri, turni: turni)
-        // x non ha niente prima: prende la successiva; z prende la precedente.
+        // x has nothing before it: takes the next one; z takes the previous one.
         #expect(r.map(\.parlante) == [.persona(1), .persona(1), .persona(1), .persona(2)])
     }
 
@@ -130,7 +130,7 @@ struct ComponiRiunioneBattuteTests {
         ]
         let altri = [w("a", 100), w("b", 350), w("c", 452)]
         let r = ComponiRiunione.battute(tu: [], altri: altri, turni: turni)
-        // La terza persona sparisce: c va alla precedente.
+        // The third speaker disappears: c goes to the previous one.
         #expect(r.map(\.parlante) == [.persona(1), .persona(2), .persona(2)])
     }
 
@@ -145,7 +145,7 @@ struct ComponiRiunioneBattuteTests {
     }
 
     @Test func fantasmaSopraIlDuePerCentoResta() {
-        // 4 s su 154 = 2,6%: sotto i 5 s ma non sotto il 2%.
+        // 4 s out of 154 = 2.6%: under 5 s but not under 2%.
         let turni = [
             Turno(inizio: 0, fine: 100, persona: 0),
             Turno(inizio: 100, fine: 150, persona: 1),
@@ -161,7 +161,7 @@ struct ComponiRiunioneBattuteTests {
         #expect(r.map(\.parlante) == [.persona(1), .persona(2)])
     }
 
-    // MARK: sfarfallio
+    // MARK: flicker
 
     private var turniSfarfallio: [Turno] {
         [
@@ -180,7 +180,7 @@ struct ComponiRiunioneBattuteTests {
         #expect(r.map(\.testo) == ["x y z"])
     }
 
-    /// Parole ogni 0,4 s da zero; il cambio di persona cade prima della parola `cambio`.
+    /// Words every 0.4 s from zero; the speaker changes before word `cambio`.
     private func cambio(_ testi: [String], primaDi cambio: Int) -> [String] {
         let altri = testi.enumerated().map { w($1, 0.4 * Double($0)) }
         let taglio = 0.4 * Double(cambio) - 0.05
@@ -199,7 +199,7 @@ struct ComponiRiunioneBattuteTests {
     }
 
     @Test func ilCambioRestaSeLaFraseELontana() {
-        // Sette parole per parte: nessuna delle due è un pezzetto da riunire.
+        // Seven words each: neither is a fragment to merge back.
         #expect(cambio(["a", "b", "c", "d", "e", "f", "g", "h", "i", "l", "m", "n", "o", "p."], primaDi: 7)
                 == ["a b c d e f g", "h i l m n o p."])
     }
@@ -217,7 +217,7 @@ struct ComponiRiunioneBattuteTests {
     }
 
     @Test func conPausaDaTreDecimiInSuLaParolaDiBResta() {
-        // Da x a y passano 0,375 s: oltre i 0,3 s, non è sfarfallio. «Y» e «Z» cominciano in maiuscolo: non continuano una frase.
+        // 0.375 s pass from x to y: over 0.3 s, so not flicker. «Y» and «Z» are capitalized: they don't continue a sentence.
         let altri = [w("x", 10.0, 0.125), w("Y", 10.5, 0.1), w("Z", 10.7, 0.1)]
         let turni = [
             Turno(inizio: 9.9, fine: 10.2, persona: 0),
@@ -230,9 +230,9 @@ struct ComponiRiunioneBattuteTests {
         #expect(r.map(\.parlante) == [.persona(1), .persona(2), .persona(1)])
     }
 
-    // MARK: pezzetti di frase
+    // MARK: sentence fragments
 
-    /// Parole ogni 0,4 s da zero, ognuna della persona indicata.
+    /// Words every 0.4 s from zero, each from the given speaker.
     private func persone(_ parole: [(String, Int)]) -> [Battuta] {
         let altri = parole.enumerated().map { w($1.0, 0.4 * Double($0)) }
         var turni: [Turno] = []
@@ -240,7 +240,7 @@ struct ComponiRiunioneBattuteTests {
             let inizio = 0.4 * Double(i) - 0.05
             if let u = turni.last, u.persona == p { turni[turni.count - 1].fine = inizio + 0.4 } else { turni.append(Turno(inizio: inizio, fine: inizio + 0.4, persona: p)) }
         }
-        // Tanto parlato a testa altrove: nessuno è una persona con poche parole.
+        // Plenty of speech each elsewhere: nobody is a speaker with only a few words.
         let chi = Set(parole.map(\.1)).sorted()
         turni += chi.map { Turno(inizio: 1000 * Double($0 + 1), fine: 1000 * Double($0 + 1) + 100, persona: $0) }
         let lontane = chi.flatMap { p in (0..<40).map { w("l\($0)", 1000 * Double(p + 1) + Double($0)) } }
@@ -248,7 +248,7 @@ struct ComponiRiunioneBattuteTests {
     }
 
     @Test func unPezzettoCheApreLaFraseDiUnAltroVaAQuellaFrase() {
-        // «Secondo» | «me, se ci potete dare una mano.»: la frase prima è chiusa, quella dopo continua il pezzetto.
+        // «Secondo» | «me, se ci potete dare una mano.»: the sentence before is closed, the next one continues the fragment.
         let r = persone([("Processi.", 0), ("Secondo", 1), ("me,", 0), ("se", 0), ("ci", 0), ("potete", 0), ("aiutare.", 0)])
         #expect(r.map(\.testo) == ["Processi. Secondo me, se ci potete aiutare."])
     }
@@ -259,8 +259,8 @@ struct ComponiRiunioneBattuteTests {
     }
 
     @Test func unaRispostaInMaiuscoloResta() {
-        // «Sì, certo.» comincia una frase sua: non è un pezzetto della frase interrotta.
-        // Quattro parole: la fine frase è troppo lontana perché il cambio di voce si sposti.
+        // «Sì, certo.» starts a sentence of its own: it's not a fragment of the interrupted one.
+        // Four words: the sentence end is too far for the speaker change to move.
         let r = persone([("ti", 0), ("dice", 0), ("tre", 0), ("mesi", 0), ("Sì,", 1), ("certo,", 1), ("va", 1), ("bene.", 1), ("Bene.", 0)])
         #expect(r.map(\.parlante) == [.persona(1), .persona(2), .persona(1)])
     }
@@ -278,7 +278,7 @@ struct ComponiRiunioneBattuteTests {
     }
 
     @Test func chiHaPochissimeParoleVaAllaPersonaPiuVicina() {
-        // La terza persona ha una frase sola di 0,6 s su molti secondi di parlato: va a chi parla subito prima.
+        // The third speaker has a single 0.6 s sentence over many seconds of speech: it goes to whoever speaks just before.
         let altri = (0..<30).map { w("a\($0)", Double($0) * 0.4) } + [w("Sicuramente", 12.2), w("tornerà.", 12.5)]
             + (0..<30).map { w("b\($0)", 20 + Double($0) * 0.4) }
         let turni = [Turno(inizio: 0, fine: 12, persona: 0), Turno(inizio: 12.1, fine: 13, persona: 2), Turno(inizio: 19.9, fine: 32, persona: 1)]
@@ -287,10 +287,10 @@ struct ComponiRiunioneBattuteTests {
         #expect(r.first { $0.testo.contains("Sicuramente") }?.parlante == .persona(1))
     }
 
-    // MARK: eco dentro la tua voce
+    // MARK: echo inside your own voice
 
     @Test func quattroParoleDiEcoAttaccateAllaTuaVoceSiTolgono() {
-        // Sei parole tue e cinque di eco: sotto il 70%, il gruppo intero resterebbe.
+        // Six words of yours and five of echo: under 70%, the whole group would stay.
         let mie0 = ["Vai,", "dai,", "adesso", "facciamolo", "entrare", "subito."].enumerated().map { w($1, 7.6 + 0.4 * Double($0)) }
         let tu = mie0 + [w("invece", 10.0), w("sto", 10.4), w("continuando", 10.8), w("a", 11.2), w("usare", 11.6)]
         let altri = [w("invece", 10.2), w("sto", 10.6), w("continuando", 11.0), w("a", 11.4), w("usare", 11.8), w("Parakit.", 12.2)]
@@ -305,7 +305,7 @@ struct ComponiRiunioneBattuteTests {
         #expect(mie.map(\.testo) == ["io dico di sì grazie ancora davvero."])
     }
 
-    // MARK: battute
+    // MARK: lines
 
     @Test func pausaSottoDueSecondiUnisceEDaDueSpezza() {
         let unite = ComponiRiunione.battute(tu: [w("uno", 1, 0.5), w("due", 3.25, 0.5)], altri: [], turni: nil)
@@ -341,7 +341,7 @@ struct ComponiRiunioneBattuteTests {
         let altri = [w("a", 0, 0.4), w("b", 0.5, 0.4), w("c", 1.0, 0.4)]
         let tu = [w("x", 0.7), w("y", 5)]
         let r = ComponiRiunione.battute(tu: tu, altri: altri, turni: nil)
-        // La battuta degli altri resta intera anche se il microfono parla nel mezzo.
+        // The others' line stays whole even if the microphone speaks in the middle.
         #expect(r.map(\.testo) == ["a b c", "x", "y"])
         #expect(r.map(\.parlante) == [.altri, .tu, .tu])
 
@@ -477,7 +477,7 @@ struct ComponiRiunioneNomeFileTests {
 
 @Suite("ComponiRiunione: sottofondo")
 struct ComponiRiunioneSottofondoTests {
-    /// Parole ogni 0,4 s con il volume indicato.
+    /// Words every 0.4 s at the given volume.
     private func parole(_ livelli: [Float]) -> ([Parola], [Float]) {
         (livelli.indices.map { w("p\($0)", 0.4 * Double($0)) }, livelli)
     }
@@ -495,11 +495,11 @@ struct ComponiRiunioneSottofondoTests {
     }
 
     @Test func nelTrattoBastaMetaSottoIlCinquePerCento() {
-        // Sotto il 10% tutte, sotto il 5% tre su sei: il tratto si toglie.
+        // All under 10%, three out of six under 5%: the stretch is removed.
         let basso: [Float] = [10, 80, 10, 80, 10, 80]
         let (p, l) = parole(Array(repeating: 1000, count: 10) + basso + Array(repeating: 1000, count: 10))
         #expect(ComponiRiunione.senzaSottofondo(p, livelli: l).count == 20)
-        // Due su sei: resta.
+        // Two out of six: stays.
         let (p2, l2) = parole(Array(repeating: 1000, count: 10) + [10, 80, 80, 80, 10, 80] + Array(repeating: 1000, count: 10))
         #expect(ComponiRiunione.senzaSottofondo(p2, livelli: l2).count == 26)
     }
@@ -519,7 +519,7 @@ struct ComponiRiunioneSottofondoTests {
         let cartella = FileManager.default.temporaryDirectory.appendingPathComponent("voce-livelli-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: cartella, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: cartella) }
-        // Un secondo di silenzio, poi un secondo a metà scala.
+        // One second of silence, then one second at half scale.
         let campioni: [Int16] = Array(repeating: 0, count: 16000) + Array(repeating: 16384, count: 16000)
         var d = Data("RIFF".utf8)
         func u32(_ v: UInt32) -> Data { withUnsafeBytes(of: v.littleEndian) { Data($0) } }
@@ -539,7 +539,7 @@ struct ComponiRiunioneSottofondoTests {
 
 @Suite("ComponiRiunione: interventi dentro una battuta lunga")
 struct ComponiRiunioneInterventiTests {
-    /// La tua voce: una parola ogni 0,4 s da 10 s; `frasi` dice dopo quali parole finisce la frase.
+    /// Your voice: one word every 0.4 s from 10 s; `frasi` says after which words the sentence ends.
     private func monologo(_ n: Int, frasi: Set<Int> = [], pausaDopo: Int? = nil) -> [Parola] {
         var t = 10.0
         return (0..<n).map { i in
@@ -577,7 +577,7 @@ struct ComponiRiunioneInterventiTests {
     }
 
     @Test func laFraseAppenaFinitaPrimaDellInterventoVaBene() {
-        // «p5.» finisce a 12,3 s e la battuta riprende a 12,4 s; l'intervento comincia a 13,5 s.
+        // «p5.» ends at 12.3 s and the line resumes at 12.4 s; the interjection starts at 13.5 s.
         let r = ComponiRiunione.battute(tu: monologo(20, frasi: [5]), altri: intervento(["Hai", "già", "ragione."], da: 13.5), turni: nil)
         #expect(r.map(\.parlante) == [.tu, .altri, .tu])
         #expect(r[0].testo.hasSuffix("p5."))
@@ -627,7 +627,7 @@ struct ComponiSegniPauseTests {
     }
 
     @Test func lOrdineDelleBattuteNonCambia() {
-        // Una ripresa cominciata un attimo prima dell'intervento che la precede resta dopo.
+        // A resumption started just before the interjection preceding it stays after it.
         let battute = [
             Battuta(parlante: .persona(1), inizio: 50, fine: 55, testo: "Intervento."),
             Battuta(parlante: .tu, inizio: 49, fine: 60, testo: "Ripresa."),

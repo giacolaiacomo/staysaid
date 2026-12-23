@@ -1,17 +1,17 @@
 import Foundation
 
-/// Un pezzo dell'audio di una riunione in un file a se': la prova di una citazione.
+/// A piece of a meeting's audio in its own file: the evidence for a quote.
 public enum SpezzoneRiunione {
-    /// Un margine prima e dopo, perche' la frase non parta ne' finisca tagliata.
+    /// A margin before and after, so the sentence doesn't start or end cut off.
     public static let margine: TimeInterval = 0.3
 
-    /// Scrive in `uscita` (m4a) l'audio di `sorgente` tra `inizio` e `fine`, in secondi.
-    /// `sorgente` e' un WAV 16 kHz mono oppure un m4a; non viene toccata.
+    /// Writes to `uscita` (m4a) the audio of `sorgente` between `inizio` and `fine`, in seconds.
+    /// `sorgente` is a 16 kHz mono WAV or an m4a; it is left untouched.
     public static func scrivi(da sorgente: URL, inizio: TimeInterval, fine: TimeInterval, in uscita: URL) async throws {
         let fm = FileManager.default
         let lavoro = fm.temporaryDirectory.appendingPathComponent("vocely-spezzone-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: lavoro, withIntermediateDirectories: true)
-        // L'audio della riunione non resta in giro: i file di lavoro si tolgono comunque vada.
+        // Meeting audio doesn't stay lying around: work files are removed however it goes.
         defer { try? fm.removeItem(at: lavoro) }
         var wav = sorgente
         if sorgente.pathExtension.lowercased() != "wav" {
@@ -24,7 +24,7 @@ public enum SpezzoneRiunione {
         try await AudioCompresso.comprimi(taglio, in: uscita)
     }
 
-    /// Copia in `uscita` i campioni tra `inizio` e `fine`, con il margine, senza caricare il file intero.
+    /// Copies to `uscita` the samples between `inizio` and `fine`, with the margin, without loading the whole file.
     static func taglia(_ wav: URL, inizio: TimeInterval, fine: TimeInterval, in uscita: URL) throws {
         let lettore = try LettoreWAV(wav)
         let frequenza = Double(LettoreWAV.frequenza)

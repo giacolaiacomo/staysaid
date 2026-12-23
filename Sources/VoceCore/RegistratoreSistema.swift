@@ -7,7 +7,7 @@ import Synchronization
 
 public enum ErroreSistema: Error, Equatable, Sendable { case nonDisponibile }
 
-/// Audio di tutte le app tranne Voce, con un tap di Core Audio.
+/// Audio of all apps except Staysaid, via a Core Audio tap.
 public actor RegistratoreSistema: RegistratoreTraccia {
     private var sessione: SessioneSistema?
     private let controllo: ControlloTracce
@@ -23,7 +23,7 @@ public actor RegistratoreSistema: RegistratoreTraccia {
             try? FileManager.default.removeItem(at: file)
             throw ErroreSistema.nonDisponibile
         }
-        // Prima del primo await: un secondo avvia rientrante trova giaInCorso.
+        // Before the first await: a reentrant second start finds giaInCorso.
         sessione = nuova
         do {
             try await nuova.avvia(entro: 5)
@@ -39,13 +39,13 @@ public actor RegistratoreSistema: RegistratoreTraccia {
         return await s.ferma(a: host)
     }
 
-    /// Suona un suono breve di Voce e controlla di sentirlo: vero se macOS lascia catturare l'audio. La prima volta fa comparire la richiesta di permesso.
+    /// Plays a short Staysaid sound and checks that it hears it: true if macOS allows capturing audio. The first time it triggers the permission prompt.
     public static func provaPermesso() async -> Bool {
         let suono = SuonoProva()
         guard suono.avvia() else { return false }
         let sonda = SondaPermesso()
         var sentito = false
-        // La creazione del tap aspetta la risposta alla richiesta di permesso: il tetto è largo.
+        // Creating the tap waits for the answer to the permission prompt: the limit is generous.
         if await sonda.avvia(entro: 120) {
             let fine = ContinuousClock.now.advanced(by: .seconds(3))
             while ContinuousClock.now < fine {
@@ -61,18 +61,18 @@ public actor RegistratoreSistema: RegistratoreTraccia {
 
 private let registroSistema = Logger(subsystem: "voce", category: "sistema")
 
-// MARK: - Sessione
+// MARK: - Session
 
-/// Una registrazione. Code e proprietari:
-/// - `codaControllo`: tutte le chiamate Core Audio che creano e smontano (possono bloccarsi);
-/// - `codaStato`: guardiano, perdita, timer, eventi `persa`/`ripresa`/`muta`; non chiama mai Core Audio;
-/// - `codaSonda`: legge ogni secondo quali processi suonano;
-/// - `codaScrittura`: convertitore e file.
-/// Ogni proprietà non atomica è toccata da una sola coda, da qui `@unchecked Sendable`.
+/// One recording. Queues and owners:
+/// - `codaControllo`: all Core Audio calls that create and tear down (they can block);
+/// - `codaStato`: watchdog, loss, timers, `persa`/`ripresa`/`muta` events; never calls Core Audio;
+/// - `codaSonda`: reads every second which processes are playing;
+/// - `codaScrittura`: converter and file.
+/// Every non-atomic property is touched by a single queue, hence `@unchecked Sendable`.
 private final class SessioneSistema: @unchecked Sendable {
-    /// Pacchetti in coda oltre i quali si scarta: la memoria resta limitata anche se il disco si blocca.
+    /// Queued packets beyond which we drop: memory stays bounded even if the disk stalls.
     private static let massimoInAttesa = 4_000
-    /// Un buffer che non segue il precedente oltre questo scarto apre un tratto nuovo.
+    /// A buffer that doesn't follow the previous one within this gap opens a new stretch.
     private static let salto: TimeInterval = 0.05
 
     private let file: URL
@@ -86,29 +86,29 @@ private final class SessioneSistema: @unchecked Sendable {
     private let codaSonda = DispatchQueue(label: "voce.sistema.sonda", qos: .utility)
     private let codaScrittura = DispatchQueue(label: "voce.sistema.scrittura", qos: .userInitiated)
 
-    // Condivise tra le code.
-    /// Falsa a sessione chiusa: la callback scarta tutto.
+    // Shared between queues.
+    /// False once the session is closed: the callback drops everything.
     private let attiva = Atomic<Bool>(true)
-    /// Vera da quando è arrivata `ferma` (o l'avvio è fallito): niente più riagganci.
+    /// True once `ferma` has arrived (or the start failed): no more reattaching.
     private let fermata = Atomic<Bool>(false)
-    /// Giro in uso: i buffer di giri precedenti si scartano.
+    /// Run in use: buffers from previous runs are dropped.
     private let generazioneAttiva = Atomic<Int>(0)
-    /// `mach_continuous_time` dell'ultimo buffer consegnato; 0 se nessuno.
+    /// `mach_continuous_time` of the last delivered buffer; 0 if none.
     private let ultimoBuffer = Atomic<UInt64>(0)
     private let inAttesa = Atomic<Int>(0)
-    /// Host di `ferma`: i campioni oltre si scartano. 0 se non c'è.
+    /// Host time of `ferma`: samples past it are dropped. 0 if not set.
     private let limite = Atomic<UInt64>(0)
-    /// Vera dopo `persa`: il primo buffer accettato chiede la `ripresa`.
+    /// True after `persa`: the first accepted buffer asks for `ripresa`.
     private let attesaRipresa = Atomic<Bool>(false)
     private let muta: Mutex<MutaSistema>
 
-    // Solo su codaControllo.
+    // Only on codaControllo.
     private var aggancio: AggancioSistema?
     private var ascoltoUscita: AudioObjectPropertyListenerBlock?
     private var generazione = 0
     private var smontata = false
 
-    // Solo su codaStato.
+    // Only on codaStato.
     private var guardiano = GuardianoSistema()
     private var perdita = PerditaSistema()
     private var altroSuonaDa: TimeInterval?
@@ -118,10 +118,10 @@ private final class SessioneSistema: @unchecked Sendable {
     private var timerStato: DispatchSourceTimer?
     private var ultimoTic: (continuo: TimeInterval, assoluto: TimeInterval)?
 
-    // Solo su codaSonda.
+    // Only on codaSonda.
     private var timerSonda: DispatchSourceTimer?
 
-    // Solo su codaScrittura.
+    // Only on codaScrittura.
     private let scrittore: ScrittoreAllineato
     private var convertitore: ConvertitoreSistema?
     private var generazioneVista = 0
@@ -138,7 +138,7 @@ private final class SessioneSistema: @unchecked Sendable {
         muta = Mutex(MutaSistema(inizio: OrologioSistema.continuo()))
     }
 
-    // MARK: Avvio e arresto
+    // MARK: Start and stop
 
     func avvia(entro limite: TimeInterval) async throws {
         let esito = await eseguiEntro(codaControllo, limite) { try self.avvioCoreAudio() }
@@ -154,7 +154,7 @@ private final class SessioneSistema: @unchecked Sendable {
     func ferma(a host: UInt64) async -> TimeInterval {
         limite.store(max(host, 1), ordering: .sequentiallyConsistent)
         fermata.store(true, ordering: .sequentiallyConsistent)
-        // Se Core Audio è bloccato si chiude il file lo stesso: lo smontaggio girerà quando la coda si libera.
+        // If Core Audio is stuck the file is closed anyway: the teardown will run when the queue frees up.
         _ = await eseguiEntro(codaControllo, 2) { self.smontaTutto() }
         attiva.store(false, ordering: .sequentiallyConsistent)
         codaStato.async {
@@ -165,13 +165,13 @@ private final class SessioneSistema: @unchecked Sendable {
             self.timerSonda?.cancel()
             self.timerSonda = nil
         }
-        // La coda è seriale: questo blocco gira dopo tutti i buffer già consegnati.
+        // The queue is serial: this block runs after all the buffers already delivered.
         return await withCheckedContinuation { continuazione in
             codaScrittura.async { continuazione.resume(returning: self.chiudiScrittura(a: host)) }
         }
     }
 
-    /// Avvio fallito o scaduto: oggetti Core Audio smontati appena la coda è libera, file chiuso e cancellato.
+    /// Start failed or timed out: Core Audio objects torn down as soon as the queue is free, file closed and deleted.
     private func abbandona() async {
         fermata.store(true, ordering: .sequentiallyConsistent)
         attiva.store(false, ordering: .sequentiallyConsistent)
@@ -206,7 +206,7 @@ private final class SessioneSistema: @unchecked Sendable {
         }
     }
 
-    /// Giro nuovo: tap, aggregato, IOProc nuovi; il convertitore lo rifà la scrittura al primo buffer del giro.
+    /// New run: new tap, aggregate, IOProc; the writer rebuilds the converter on the run's first buffer.
     private func riaggancia() throws {
         guard !smontata else { throw ErroreSistema.nonDisponibile }
         if let vecchio = aggancio {
@@ -216,7 +216,7 @@ private final class SessioneSistema: @unchecked Sendable {
         generazione += 1
         let gen = generazione
         generazioneAttiva.store(gen, ordering: .sequentiallyConsistent)
-        // Se Voce non ha ancora un oggetto audio non c'è niente da escludere.
+        // If Staysaid has no audio object yet there is nothing to exclude.
         let esclusi = CoreAudioSistema.oggettoProcesso(getpid()).map { [$0] } ?? []
         let descrizione = CATapDescription(monoGlobalTapButExcludeProcesses: esclusi)
         descrizione.isPrivate = true
@@ -241,7 +241,7 @@ private final class SessioneSistema: @unchecked Sendable {
         }
     }
 
-    // MARK: Stato (codaStato)
+    // MARK: State (codaStato)
 
     private func partenzaStato() {
         guard !fermata.load(ordering: .sequentiallyConsistent) else { return }
@@ -253,7 +253,7 @@ private final class SessioneSistema: @unchecked Sendable {
         timerStato = timer
     }
 
-    /// Uscita predefinita cambiata, aggregato morto, formato cambiato, risveglio, guardiano o errore da ritentare.
+    /// Default output changed, aggregate died, format changed, wake, watchdog or an error to retry.
     private func richiediRiaggancio() {
         guard !fermata.load(ordering: .sequentiallyConsistent) else { return }
         if riagganciaInCorso {
@@ -261,7 +261,7 @@ private final class SessioneSistema: @unchecked Sendable {
             return
         }
         riagganciaInCorso = true
-        // Il vecchio giro si smonta subito: da qui la traccia non è agganciata.
+        // The old run is torn down right away: from here the track is not attached.
         perdita.errore(a: OrologioSistema.continuo())
         codaControllo.async {
             let esito = Result { try self.riaggancia() }
@@ -289,7 +289,7 @@ private final class SessioneSistema: @unchecked Sendable {
         }
     }
 
-    /// Ascolto sul tap o sull'aggregato di un giro: conta solo se è il giro in uso.
+    /// Listener on a run's tap or aggregate: counts only if it is the run in use.
     private func cambioGiro(_ gen: Int) {
         guard gen == generazioneAttiva.load(ordering: .sequentiallyConsistent) else { return }
         richiediRiaggancio()
@@ -326,7 +326,7 @@ private final class SessioneSistema: @unchecked Sendable {
         suEvento(.ripresa)
     }
 
-    // MARK: Sonda dei processi (codaSonda)
+    // MARK: Process probe (codaSonda)
 
     private func partenzaSonda() {
         guard !fermata.load(ordering: .sequentiallyConsistent) else { return }
@@ -350,9 +350,9 @@ private final class SessioneSistema: @unchecked Sendable {
         }
     }
 
-    // MARK: Callback audio (codaIO)
+    // MARK: Audio callback (codaIO)
 
-    /// Niente disco, niente attese: copia il buffer e lo passa alla coda di scrittura.
+    /// No disk, no waiting: copies the buffer and hands it to the write queue.
     private func ricevi(_ ingresso: UnsafePointer<AudioBufferList>, tempo: UnsafePointer<AudioTimeStamp>, giro: GiroSistema) {
         guard attiva.load(ordering: .relaxed), giro.generazione == generazioneAttiva.load(ordering: .relaxed) else { return }
         let arrivo = mach_absolute_time()
@@ -365,12 +365,12 @@ private final class SessioneSistema: @unchecked Sendable {
         codaScrittura.async { self.scrivi(pacchetto) }
     }
 
-    // MARK: Scrittura (codaScrittura)
+    // MARK: Writing (codaScrittura)
 
     private func scrivi(_ pacchetto: PacchettoSistema) {
         _ = inAttesa.wrappingSubtract(1, ordering: .relaxed)
         guard !scritturaChiusa else { return }
-        // Nessun buffer di un giro vecchio dopo il nuovo.
+        // No buffer from an old run after the new one.
         guard pacchetto.generazione >= generazioneVista,
               pacchetto.generazione >= generazioneAttiva.load(ordering: .relaxed) else { return }
         if attesaRipresa.load(ordering: .relaxed), attesaRipresa.exchange(false, ordering: .sequentiallyConsistent) {
@@ -380,7 +380,7 @@ private final class SessioneSistema: @unchecked Sendable {
         let durata = Double(buffer.frameLength) / buffer.format.sampleRate
         let salto = hostAtteso.map { abs(OrologioSistema.differenza(pacchetto.host, $0)) > Self.salto } ?? false
         if convertitore == nil || pacchetto.generazione != generazioneVista || salto {
-            // Giro nuovo o tratto nuovo: il resto del convertitore va scritto prima di cambiarlo.
+            // New run or new stretch: the converter's remainder must be written before replacing it.
             svuotaConvertitore()
             convertitore = ConvertitoreSistema(da: buffer.format)
             generazioneVista = pacchetto.generazione
@@ -394,7 +394,7 @@ private final class SessioneSistema: @unchecked Sendable {
     private func svuotaConvertitore() {
         guard let conv = convertitore else { return }
         convertitore = nil
-        // Il resto segue senza buchi ciò che è già scritto.
+        // The rest follows what is already written, with no gaps.
         scriviCampioni(conv.svuota(), host: origine.host &+ OrologioSistema.ticks(scrittore.durata))
     }
 
@@ -411,7 +411,7 @@ private final class SessioneSistema: @unchecked Sendable {
         muta.withLock { $0.campioni(parte, a: adesso) }
         do {
             if controllo.inPausa {
-                // In pausa: il tempo scorre, le voci non arrivano al disco.
+                // Paused: time runs, voices don't reach the disk.
                 try [Int16](repeating: 0, count: parte.count).withUnsafeBufferPointer { try scrittore.scrivi($0, host: host) }
                 controllo.misura([0], traccia: .sistema)
             } else {
@@ -423,7 +423,7 @@ private final class SessioneSistema: @unchecked Sendable {
         }
     }
 
-    /// Una volta sola; la cattura continua.
+    /// Only once; capture goes on.
     private func segnalaScrittura() {
         guard !scritturaSegnalata else { return }
         scritturaSegnalata = true
@@ -441,7 +441,7 @@ private final class SessioneSistema: @unchecked Sendable {
     }
 }
 
-/// Formato di un giro, catturato dalla sua IOProc.
+/// Format of a run, captured by its IOProc.
 private final class GiroSistema: @unchecked Sendable {
     let generazione: Int
     let formato: AVAudioFormat
@@ -456,7 +456,7 @@ private final class GiroSistema: @unchecked Sendable {
     }
 }
 
-/// Buffer copiato dalla callback; passa a una sola coda, che ne diventa l'unica proprietaria.
+/// Buffer copied by the callback; passed to a single queue, which becomes its sole owner.
 private struct PacchettoSistema: @unchecked Sendable {
     let buffer: AVAudioPCMBuffer
     let host: UInt64
@@ -465,7 +465,7 @@ private struct PacchettoSistema: @unchecked Sendable {
 
 // MARK: - Core Audio
 
-/// Oggetti Core Audio di un giro; ciò che manca è rimasto sconosciuto o nil. Toccato da una sola coda.
+/// Core Audio objects of a run; whatever is missing stayed unknown or nil. Touched by a single queue.
 private struct AggancioSistema {
     var tap = AudioObjectID(kAudioObjectUnknown)
     var aggregato = AudioObjectID(kAudioObjectUnknown)
@@ -492,7 +492,7 @@ private enum CoreAudioSistema {
         return stato == noErr ? valore : nil
     }
 
-    /// Oggetto audio di un processo; nil finché il processo non ha mai usato l'audio.
+    /// Audio object of a process; nil until the process has used audio.
     static func oggettoProcesso(_ pid: pid_t) -> AudioObjectID? {
         var indirizzo = proprieta(kAudioHardwarePropertyTranslatePIDToProcessObject)
         var qualificatore = pid
@@ -516,7 +516,7 @@ private enum CoreAudioSistema {
         return false
     }
 
-    /// Tap, aggregato privato con il solo tap, IOProc avviata. Se un passo fallisce smonta ciò che ha creato.
+    /// Tap, private aggregate with just the tap, IOProc started. If a step fails, tears down what it created.
     static func crea(
         _ descrizione: CATapDescription,
         codaIO: DispatchQueue,
@@ -567,7 +567,7 @@ private enum CoreAudioSistema {
         }
     }
 
-    /// Ordine: ascolti, Stop, DestroyIOProcID, DestroyAggregateDevice, DestroyProcessTap.
+    /// Order: listeners, Stop, DestroyIOProcID, DestroyAggregateDevice, DestroyProcessTap.
     static func smonta(_ a: AggancioSistema) {
         if let ascolto = a.ascolto, let coda = a.codaAscolto {
             if a.ascoltoVivo {
@@ -602,18 +602,18 @@ private enum CoreAudioSistema {
     }
 }
 
-// MARK: - Prova del permesso
+// MARK: - Permission test
 
-/// Tap del solo processo di Voce, non silenziato: vero appena arriva energia sopra -50 dBFS.
+/// Tap of Staysaid's process only, not muted: true as soon as energy above -50 dBFS arrives.
 private final class SondaPermesso: @unchecked Sendable {
-    /// -50 dBFS come media dei quadrati.
+    /// -50 dBFS as mean of squares.
     private static let sogliaQuadrati: Float = 1e-5
 
     private let coda = DispatchQueue(label: "voce.sistema.permesso")
     private let codaIO = DispatchQueue(label: "voce.sistema.permesso.io", qos: .userInteractive)
     let sentito = Atomic<Bool>(false)
 
-    // Solo su coda.
+    // Only on coda.
     private var aggancio: AggancioSistema?
     private var smontata = false
 
@@ -622,7 +622,7 @@ private final class SondaPermesso: @unchecked Sendable {
         return false
     }
 
-    /// Se la coda è bloccata lo smontaggio gira quando si libera, dopo qualunque creazione in corso.
+    /// If the queue is stuck the teardown runs when it frees up, after any creation in progress.
     func smonta(entro limite: TimeInterval) async {
         _ = await eseguiEntro(coda, limite) {
             self.smontata = true
@@ -634,7 +634,7 @@ private final class SondaPermesso: @unchecked Sendable {
     }
 
     private func crea() throws {
-        // L'oggetto audio di Voce nasce quando comincia a suonare: il suono è già partito, si aspetta che compaia.
+        // Staysaid's audio object appears when it starts playing: the sound has already started, wait for it to show up.
         var oggetto: AudioObjectID?
         for _ in 0..<30 {
             guard !smontata else { throw ErroreSistema.nonDisponibile }
@@ -668,7 +668,7 @@ private final class SondaPermesso: @unchecked Sendable {
     }
 }
 
-/// 0,4 s a 440 Hz a basso volume, ripetuti ogni secondo finché non si ferma.
+/// 0.4 s at 440 Hz at low volume, repeated every second until stopped.
 private final class SuonoProva: @unchecked Sendable {
     private let motore = AVAudioEngine()
     private let lettore = AVAudioPlayerNode()
@@ -709,9 +709,9 @@ private final class SuonoProva: @unchecked Sendable {
     }
 }
 
-// MARK: - Logica senza Core Audio
+// MARK: - Logic without Core Audio
 
-/// Orologi e conti sul tempo. `continuo` conta anche il sonno del Mac, `assoluto` no.
+/// Clocks and time math. `continuo` also counts the Mac's sleep, `assoluto` doesn't.
 enum OrologioSistema {
     static let nanoPerTick: Double = {
         var t = mach_timebase_info_data_t()
@@ -725,7 +725,7 @@ enum OrologioSistema {
         secondi > 0 ? UInt64((secondi * 1e9 / nanoPerTick).rounded()) : 0
     }
 
-    /// `a - b` in secondi.
+    /// `a - b` in seconds.
     static func differenza(_ a: UInt64, _ b: UInt64) -> TimeInterval {
         a >= b ? secondi(a - b) : -secondi(b - a)
     }
@@ -733,38 +733,38 @@ enum OrologioSistema {
     static func continuo() -> TimeInterval { secondi(mach_continuous_time()) }
     static func assoluto() -> TimeInterval { secondi(mach_absolute_time()) }
 
-    /// Tra due controlli l'orologio continuo è andato avanti più dell'altro: il Mac ha dormito.
+    /// Between two checks the continuous clock advanced more than the other: the Mac slept.
     static func haDormito(deltaContinuo: TimeInterval, deltaAssoluto: TimeInterval) -> Bool {
         deltaContinuo - deltaAssoluto > 1
     }
 
-    /// Istante del primo campione: `mHostTime` se valido, altrimenti l'arrivo meno la durata del buffer.
+    /// Time of the first sample: `mHostTime` if valid, otherwise arrival minus the buffer duration.
     static func hostPrimoCampione(_ tempo: AudioTimeStamp, arrivo: UInt64, frame: Int, frequenza: Double) -> UInt64 {
         if tempo.mFlags.contains(.hostTimeValid), tempo.mHostTime != 0 { return tempo.mHostTime }
         let durata = frequenza > 0 ? ticks(Double(frame) / frequenza) : 0
         return arrivo > durata ? arrivo - durata : 0
     }
 
-    /// Quanti dei `quanti` campioni a 16 kHz che partono da `host` stanno prima di `limite`.
+    /// How many of the `quanti` 16 kHz samples starting at `host` fall before `limite`.
     static func campioniEntro(limite: UInt64, host: UInt64, quanti: Int) -> Int {
         let secondi = differenza(limite, host)
         return min(quanti, max(0, Int((secondi * Double(ScrittoreWAV.frequenza)).rounded())))
     }
 }
 
-/// Decide quando riagganciare perché un'altra app suona e non arriva niente. Tempi in secondi da un orologio qualsiasi.
+/// Decides when to reattach because another app is playing and nothing arrives. Times in seconds from any clock.
 struct GuardianoSistema: Sendable {
     static let soglia: TimeInterval = 1.5
-    /// Attese dopo un riaggancio che non ha portato buffer; l'ultima si ripete.
+    /// Waits after a reattach that brought no buffers; the last one repeats.
     static let attese: [TimeInterval] = [2, 5, 10, 30]
 
     private(set) var tentativi = 0
     private var ultimoRiaggancio: TimeInterval?
 
-    /// `altroSuonaDa`: da quando un altro processo tiene aperta l'uscita; `agganciatoDa`: fine dell'ultimo riaggancio riuscito.
+    /// `altroSuonaDa`: since when another process has held the output open; `agganciatoDa`: end of the last successful reattach.
     mutating func controlla(adesso: TimeInterval, altroSuonaDa: TimeInterval?, ultimoBuffer: TimeInterval?, agganciatoDa: TimeInterval) -> Bool {
         if let r = ultimoRiaggancio, let b = ultimoBuffer, b > r {
-            // Il riaggancio ha funzionato: si riparte da capo.
+            // The reattach worked: start over.
             tentativi = 0
             ultimoRiaggancio = nil
         }
@@ -780,7 +780,7 @@ struct GuardianoSistema: Sendable {
     }
 }
 
-/// `muta` dopo 120 s d'orologio senza niente sopra -60 dBFS, con o senza buffer; si riarma al primo suono.
+/// `muta` after 120 s of wall clock with nothing above -60 dBFS, with or without buffers; rearms at the first sound.
 struct MutaSistema: Sendable {
     static let attesa: TimeInterval = 120
     static let soglia = -60.0
@@ -813,7 +813,7 @@ struct MutaSistema: Sendable {
     }
 }
 
-/// `persa` se la traccia resta sganciata più di 3 s; `ripresa` al primo buffer dopo.
+/// `persa` if the track stays detached for more than 3 s; `ripresa` at the first buffer afterwards.
 struct PerditaSistema: Sendable {
     static let soglia: TimeInterval = 3
 
@@ -837,7 +837,7 @@ struct PerditaSistema: Sendable {
     }
 }
 
-/// Da qualunque formato PCM a 16 kHz mono 16 bit. Da usare da una sola coda.
+/// From any PCM format to 16 kHz mono 16-bit. Use from a single queue.
 final class ConvertitoreSistema {
     let formatoIngresso: AVAudioFormat
     private let convertitore: AVAudioConverter
@@ -859,7 +859,7 @@ final class ConvertitoreSistema {
         return esegui(FornituraSistema(buffer))
     }
 
-    /// Chiude il flusso e restituisce ciò che il convertitore tiene ancora. Dopo non converte più.
+    /// Closes the stream and returns what the converter still holds. Converts no more afterwards.
     func svuota() -> [Int16] {
         guard !finito else { return [] }
         finito = true
@@ -888,7 +888,7 @@ final class ConvertitoreSistema {
     }
 }
 
-/// Ingresso del convertitore: il buffer si consegna una volta sola. Usata da una sola coda.
+/// Converter input: the buffer is handed over only once. Used by a single queue.
 private final class FornituraSistema: @unchecked Sendable {
     private var buffer: AVAudioPCMBuffer?
     let fineFlusso: Bool
@@ -904,9 +904,9 @@ private final class FornituraSistema: @unchecked Sendable {
     }
 }
 
-// MARK: - Attese con scadenza
+// MARK: - Waits with a timeout
 
-/// Esegue `lavoro` su `coda`. Se non finisce entro `limite` risponde `nonDisponibile` senza aspettarlo.
+/// Runs `lavoro` on `coda`. If it doesn't finish within `limite`, answers `nonDisponibile` without waiting for it.
 private func eseguiEntro<T: Sendable>(_ coda: DispatchQueue, _ limite: TimeInterval, _ lavoro: @escaping @Sendable () throws -> T) async -> Result<T, any Error> {
     await withCheckedContinuation { (continuazione: CheckedContinuation<Result<T, any Error>, Never>) in
         let unica = RipresaSistema(continuazione)
