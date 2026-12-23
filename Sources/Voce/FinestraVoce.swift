@@ -69,7 +69,17 @@ struct FinestraVoce: View {
         apriRevisione = apri == "revisione"
     }
 
+    // In pieces on purpose: as one chain the compiler gives up on its types.
     var body: some View {
+        radice
+            // The meeting reader finds it here; nil without meetings.
+            .environment(ambiente.porteRecap)
+            .onAppear { collegaRecap() }
+            .onReceive(NotificationCenter.default.publisher(for: .apriSezione)) { nota in apriSezione(nota) }
+            .background { scorciatoie }
+    }
+
+    private var radice: some View {
         Group {
             if ambiente.preparazione.aperta {
                 Benvenuto(preparazione: ambiente.preparazione)
@@ -82,30 +92,33 @@ struct FinestraVoce: View {
         .tint(.vermiglio)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea(edges: .top)
-        // The meeting reader finds it here; nil without meetings.
-        .environment(ambiente.porteRecap)
-        .onAppear {
-            ambiente.porteRecap?.apriImpostazioni = {
-                schedaRiunioni = true
-                sezione = .impostazioni
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .apriSezione)) { nota in
-            guard let nome = nota.object as? String else { return }
-            aiuto = nome == "aiuto"
-            if let s = aiuto ? .impostazioni : Sezione.allCases.first(where: { "\($0)" == nome }) { sezione = s }
-        }
-        .background {
-            Group {
-            // Command+1…4 switches section, Command+comma opens Settings.
+    }
+
+    /// Command+1…4 switches section, Command+comma opens Settings.
+    private var scorciatoie: some View {
+        Group {
             ForEach(Array(Sezione.allCases.enumerated()), id: \.offset) { n, s in
                 Button("") { sezione = s }.keyboardShortcut(KeyEquivalent(Character("\(n + 1)")), modifiers: .command)
             }
             Button("") { sezione = .impostazioni }.keyboardShortcut(",", modifiers: .command)
-            }
-            .opacity(0)
-            .accessibilityHidden(true)
         }
+        .opacity(0)
+        .accessibilityHidden(true)
+    }
+
+    /// The recap of a meeting can bring the window to Settings › Meetings.
+    private func collegaRecap() {
+        ambiente.porteRecap?.apriImpostazioni = {
+            schedaRiunioni = true
+            sezione = .impostazioni
+        }
+    }
+
+    private func apriSezione(_ nota: Notification) {
+        guard let nome = nota.object as? String else { return }
+        aiuto = nome == "aiuto"
+        let richiesta: Sezione? = nome == "aiuto" ? .impostazioni : Sezione.allCases.first { "\($0)" == nome }
+        if let richiesta { sezione = richiesta }
     }
 
     private var contenuto: some View {
