@@ -208,6 +208,14 @@ final class ServerRecapTests: Sendable {
     @Test func spegneSoloIlMotoreRimasto() throws {
         let copia = cartella.appendingPathComponent("staysaid-recap")
         try FileManager.default.copyItem(at: URL(fileURLWithPath: "/bin/sleep"), to: copia)
+        // macOS kills at launch a system program that runs from another folder: signed ad hoc, the copy is a program like any other.
+        let firma = Process()
+        firma.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
+        firma.arguments = ["--force", "--sign", "-", copia.path]
+        firma.standardError = FileHandle.nullDevice
+        try firma.run()
+        firma.waitUntilExit()
+        try #require(firma.terminationStatus == 0)
 
         let rimasto = Process()
         rimasto.executableURL = copia
