@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSIONE=${VERSIONE:-0.24.0}
+VERSIONE=${VERSIONE:-0.25.0}
 # Updates (Sparkle): the public half of the EdDSA key; the private one is in the keychain (account «staysaid»).
 CHIAVE_AGGIORNAMENTI="q/Cvfgnv/AR+gu79C12gfLaBV4tUqqvJasLSgfCMVKE="
 ELENCO_AGGIORNAMENTI="https://github.com/giacolaiacomo/staysaid/releases/latest/download/appcast.xml"
