@@ -145,6 +145,115 @@ struct SupervisoreMotoreTests {
         await s.chiudi()
     }
 
+    @Test func rilasciaChiudeIlMotoreFermoEPoiRiparte() async throws {
+        let s = motore(contaAvvii + "T=$$; " + Self.eco)
+        let audio = try wav()
+        let primo = try await s.trascrivi(audio, stile: .pulito)
+        await s.rilascia()
+        #expect(await morto(try #require(pid_t(primo))))
+        let dopo = try await s.trascrivi(audio, stile: .pulito)
+        #expect(dopo != primo)
+        #expect(avvii() == 2)
+        await s.chiudi()
+    }
+
+    @Test func rilasciaNonToccaUnaRichiestaInCorso() async throws {
+        // The engine answers after half a second: the release arrives in the middle.
+        let lento = #"while read -r l; do \#(Self.leggiId); sleep 0.5; printf '{"id":"%s","testo":"%s","millisecondi":1}\n' "$id" "$$"; done"#
+        let s = motore(contaAvvii + lento)
+        let audio = try wav()
+        async let risposta = s.trascrivi(audio, stile: .pulito)
+        try await Task.sleep(for: .milliseconds(200))
+        await s.rilascia()
+        let primo = try await risposta
+        let ancora = try await s.trascrivi(audio, stile: .pulito)
+        #expect(primo == ancora)
+        #expect(avvii() == 1)
+        await s.chiudi()
+    }
+
+    @Test func memoriaScarsaAccorciaLAttesa() async throws {
+        let s = SupervisoreMotore(eseguibile: URL(fileURLWithPath: "/bin/sh"), argomentiAllAvvio: { [script = contaAvvii + "T=$$; " + Self.eco] in ["-c", script] },
+                                  margine: .seconds(5), attesaInattivita: { .seconds(600) }, inattivitaSottoPressione: .milliseconds(300))
+        let audio = try wav()
+        let primo = try await s.trascrivi(audio, stile: .pulito)
+        // Pressure arrives while the engine is idle: the running timer is replaced by the short one.
+        await s.memoria(scarsa: true)
+        #expect(await morto(try #require(pid_t(primo))))
+        // Still under pressure: the next engine leaves soon after its answer.
+        let secondo = try await s.trascrivi(audio, stile: .pulito)
+        #expect(await morto(try #require(pid_t(secondo))))
+        // Pressure over: the engine stays.
+        await s.memoria(scarsa: false)
+        let terzo = try await s.trascrivi(audio, stile: .pulito)
+        try await Task.sleep(for: .milliseconds(900))
+        #expect(kill(try #require(pid_t(terzo)), 0) == 0)
+        #expect(avvii() == 3)
+        await s.chiudi()
+    }
+
+    @Test func trattenutoNonEsceNeDaSoloNeSuRichiesta() async throws {
+        let s = motore(contaAvvii + "T=$$; " + Self.eco, inattivita: .milliseconds(300))
+        let audio = try wav()
+        await s.trattieni(true)
+        let primo = try await s.trascrivi(audio, stile: .pulito)
+        await s.rilascia()
+        await s.memoria(scarsa: true)
+        try await Task.sleep(for: .milliseconds(900))
+        #expect(kill(try #require(pid_t(primo)), 0) == 0)
+        // Let go: the idle time starts again and the engine leaves.
+        await s.trattieni(false)
+        #expect(await morto(try #require(pid_t(primo))))
+        #expect(avvii() == 1)
+        await s.chiudi()
+    }
+
+    @Test func rilasciaConRiposoAspettaCheSiaFermoDaUnPo() async throws {
+        let s = motore(contaAvvii + "T=$$; " + Self.eco)
+        let audio = try wav()
+        let primo = try await s.trascrivi(audio, stile: .pulito)
+        // Just finished: a neighbour asking with a rest time gets nothing.
+        await s.rilascia(seFermoDa: .milliseconds(600))
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(kill(try #require(pid_t(primo)), 0) == 0)
+        try await Task.sleep(for: .milliseconds(600))
+        await s.rilascia(seFermoDa: .milliseconds(600))
+        #expect(await morto(try #require(pid_t(primo))))
+        await s.chiudi()
+    }
+
+    @Test func attesaLettaAOgniGiro() async throws {
+        let attesa = Attesa(.seconds(600))
+        let s = SupervisoreMotore(eseguibile: URL(fileURLWithPath: "/bin/sh"), argomentiAllAvvio: { [script = contaAvvii + "T=$$; " + Self.eco] in ["-c", script] },
+                                  margine: .seconds(5), attesaInattivita: { attesa.valore })
+        let audio = try wav()
+        let primo = try await s.trascrivi(audio, stile: .pulito)
+        attesa.valore = .milliseconds(300)
+        // The new value applies from the next request on.
+        let ancora = try await s.trascrivi(audio, stile: .pulito)
+        #expect(ancora == primo)
+        #expect(await morto(try #require(pid_t(primo))))
+        await s.chiudi()
+    }
+
+    @Test func primaDiUnAvvioChiamaIlVicino() async throws {
+        let a = motore(contaAvvii + "T=$$; " + Self.eco)
+        let b = SupervisoreMotore(eseguibile: URL(fileURLWithPath: "/bin/sh"), argomenti: ["-c", "T=$$; " + Self.eco], margine: .seconds(5))
+        await b.quandoAvvia { [weak a] in await a?.rilascia() }
+        let audio = try wav()
+        let primo = try await a.trascrivi(audio, stile: .pulito)
+        // B starts its process: A, idle, gives its copy back first.
+        let altro = try await b.trascrivi(audio, stile: .pulito)
+        #expect(await morto(try #require(pid_t(primo))))
+        // B is already running: a second request releases nobody.
+        let dopo = try await a.trascrivi(audio, stile: .pulito)
+        _ = try await b.trascrivi(audio, stile: .pulito)
+        #expect(kill(try #require(pid_t(dopo)), 0) == 0)
+        #expect(kill(try #require(pid_t(altro)), 0) == 0)
+        await a.chiudi()
+        await b.chiudi()
+    }
+
     @Test func chiudiFaFallireLeRichiesteInAttesa() async throws {
         let s = motore(contaAvvii + "exec sleep 30", margine: .seconds(30))
         let audio = try wav()
@@ -265,5 +374,16 @@ struct SupervisoreMotoreTests {
     @Test func durataDallaDimensione() throws {
         #expect(SupervisoreMotore.durata(try wav("vuoto.wav", byte: 0)) == .zero)
         #expect(SupervisoreMotore.durata(try wav("un-secondo.wav", byte: 44 + 32000)) == .seconds(1))
+    }
+}
+
+/// A value the test changes while the supervisor reads it.
+private final class Attesa: @unchecked Sendable {
+    private let lock = NSLock()
+    private var d: Duration
+    init(_ d: Duration) { self.d = d }
+    var valore: Duration {
+        get { lock.withLock { d } }
+        set { lock.withLock { d = newValue } }
     }
 }

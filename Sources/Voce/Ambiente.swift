@@ -61,6 +61,7 @@ final class Ambiente {
     private let tasto = AscoltoTasto()
     private let registratore: RegistratoreMicrofono
     private var scaldaInCorso = false
+    private var pressione: (any DispatchSourceMemoryPressure)?
 
     init() {
         let archivio: Archivio
@@ -71,7 +72,9 @@ final class Ambiente {
             Self.esciConErrore("Staysaid non riesce a usare la cartella dei dati in Application Support.")
         }
         self.archivio = archivio
-        let supervisore = SupervisoreMotore(eseguibile: Self.motore, argomenti: [Self.modello.path])
+        let percorsoModello = Self.modello.path
+        let supervisore = SupervisoreMotore(eseguibile: Self.motore, argomentiAllAvvio: { [percorsoModello] },
+                                            attesaInattivita: { .seconds(Scelte.minutiModello * 60) })
         self.supervisore = supervisore
 
         let indicatore = Indicatore()
@@ -107,6 +110,12 @@ final class Ambiente {
                 return argomenti
             }, inattivita: .seconds(60))
             self.motoreRiunioni = motoreRiunioni
+            // Each engine holds its own copy of the model: one that starts asks the other, if idle, to leave first.
+            Task {
+                // The rest time covers the gaps inside one job: a meeting is several requests in a row.
+                await motoreRiunioni.quandoAvvia { [weak supervisore] in await supervisore?.rilascia(seFermoDa: .seconds(10)) }
+                await supervisore.quandoAvvia { [weak motoreRiunioni] in await motoreRiunioni?.rilascia(seFermoDa: .seconds(10)) }
+            }
             let trascrizione = TrascrizioneRiunioni(archivio: archivioRiunioni, motore: motoreRiunioni, separatore: SeparatoreEco(),
                                                 dizionario: { [archivio] in await archivio.dizionario() },
                                                 cartellaTesti: { CartellaTesti.url })
@@ -132,6 +141,21 @@ final class Ambiente {
         await supervisore.chiudi()
     }
 
+    /// When macOS runs short on memory an idle engine gives the model back within seconds, not minutes.
+    private func seguiMemoria() {
+        let sorgente = DispatchSource.makeMemoryPressureSource(eventMask: [.normal, .warning, .critical], queue: .main)
+        sorgente.setEventHandler { [supervisore, motoreRiunioni, weak sorgente] in
+            guard let evento = sorgente?.data else { return }
+            let scarsa = evento.contains(.warning) || evento.contains(.critical)
+            Task {
+                await supervisore.memoria(scarsa: scarsa)
+                await motoreRiunioni?.memoria(scarsa: scarsa)
+            }
+        }
+        sorgente.resume()
+        pressione = sorgente
+    }
+
     private static func apriArchivioRiunioni() -> ArchivioRiunioni? {
         let cartella = cartellaDati.appendingPathComponent("riunioni", isDirectory: true)
         do {
@@ -145,6 +169,7 @@ final class Ambiente {
     /// Call once, after the app has launched.
     func avvia() {
         Self.scriviSilenzio()
+        seguiMemoria()
         let archivio = archivio, coordinatore = coordinatore
         // Staysaid stays open for weeks: old audio is cleaned up at launch and then every hour.
         Task {
@@ -288,6 +313,9 @@ final class Ambiente {
         }
         ultimoStato = stato
         if case .registra = stato { tasto.annullaAttivo = true; scalda() } else { tasto.annullaAttivo = false }
+        // While a dictation is being recorded the engine stays, whatever the idle time or the memory pressure.
+        let registra = if case .registra = stato { true } else { false }
+        Task { [supervisore] in await supervisore.trattieni(registra) }
         if case .errore(let messaggio) = stato {
             indicatore.avviso(messaggio, errore: true, per: .seconds(4))
         }
@@ -415,6 +443,12 @@ enum Scelte {
     static var giorniAudio: Int {
         get { d.object(forKey: "giorniAudio") as? Int ?? 7 }
         set { d.set(newValue, forKey: "giorniAudio") }
+    }
+
+    /// Minutes the dictation model stays in memory after the last use.
+    static var minutiModello: Int {
+        get { max(1, d.object(forKey: "minutiModello") as? Int ?? 10) }
+        set { d.set(newValue, forKey: "minutiModello") }
     }
 
     static var tasto: TastoDettatura {

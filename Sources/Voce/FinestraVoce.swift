@@ -716,6 +716,7 @@ private struct Impostazioni: View {
     @State private var microfoni = Microfoni.elenco()
     @State private var silenzio = Scelte.secondiSilenzio
     @State private var giorniAudio = Scelte.giorniAudio
+    @State private var minutiModello = Scelte.minutiModello
     @State private var suoni = Scelte.suoni
     @State private var riconosciVoci = Scelte.riconosciVoci
     @State private var chiedeCancellaVoci = false
@@ -1065,6 +1066,17 @@ private struct Impostazioni: View {
                         if !modelloPresente {
                             Nota(testo: "Chiudi e riapri Staysaid: lo scarica al primo avvio.")
                         }
+                        Divider().opacity(0.5)
+                        Riga(nome: "Tieni il modello in memoria per") {
+                            Picker("Tieni il modello in memoria per", selection: $minutiModello) {
+                                Text("1 minuto").tag(1)
+                                Text("10 minuti").tag(10)
+                                Text("1 ora").tag(60)
+                            }
+                            .labelsHidden().fixedSize()
+                            .onChange(of: minutiModello) { Scelte.minutiModello = minutiModello }
+                        }
+                        Nota(testo: "Dopo una dettatura il modello resta pronto e occupa più di 2 GB di memoria. Passato questo tempo Staysaid lo libera; se il Mac è a corto di memoria lo libera prima.")
                         Divider().opacity(0.5)
                         Riga(nome: "Nemotron 3 Diarization · parlanti") {
                             Stato(attivo: parlantiPresente, testo: parlantiPresente ? "Presente" : "Mancante")

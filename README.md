@@ -146,6 +146,23 @@ Names and jargon the model gets wrong, fixed for good. One searchable list, each
 
 Everything is in five tabs, with the state of permissions and model always visible. English and Italian.
 
+## What it costs your Mac
+
+Measured on a MacBook with an M5 chip and 24 GB of memory, macOS 27.2. The audio is a synthetic voice, and `scripts/misura.sh` prints the same table for your Mac.
+
+| | |
+|---|---|
+| Download | 11 MB |
+| App on disk | 34 MB |
+| Models on disk | 2.5 GB, downloaded once |
+| At rest | 84 MB of memory, 0.1% of one CPU core |
+| A 25-second dictation | text in 0.4 seconds |
+| An hour of meeting, every word with its time | about 70 seconds |
+| Who spoke, on the same hour | about 7 seconds |
+| CPU while transcribing | about 13% of one core; the GPU does the rest |
+
+The model is the heavy part. While it is loaded it takes about 2.3 GB of memory that Activity Monitor does not list under Staysaid, because the system holds it for the GPU. Staysaid loads it when you start dictating and keeps it for ten minutes after your last dictation (one minute or one hour if you prefer, in Settings, Advanced). When the Mac runs short on memory it gives the model back within half a minute. A meeting is transcribed after it ends, so the model is not working during your call.
+
 ## Install
 
 1. Download **[Staysaid.dmg](https://github.com/giacolaiacomo/staysaid/releases/latest/download/Staysaid.dmg)** and drag Staysaid to Applications.
@@ -154,7 +171,7 @@ Everything is in five tabs, with the state of permissions and model always visib
 
 Staysaid checks for new versions by itself and asks before installing one. You can also check from Settings or from the menu bar icon.
 
-Requirements: macOS 15 or later, a Mac with Apple Silicon, about 3 GB of free disk space.
+Requirements: macOS 15 or later, a Mac with Apple Silicon, about 5 GB of free disk space.
 
 ## Privacy
 

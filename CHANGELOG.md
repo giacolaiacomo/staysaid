@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.23.0
+- Lighter on memory. The speech model takes more than 2 GB while it is loaded. Staysaid now gives it back sooner when the Mac runs short on memory, and the copy kept for dictation leaves when a meeting starts transcribing.
+- Settings, Advanced: choose how long the model stays in memory after a dictation (1 minute, 10 minutes or 1 hour).
+- The README says what Staysaid costs your Mac, with measured numbers, and `scripts/misura.sh` repeats the measurement on yours.
+
 ## 0.22.0
 - The last traces of the previous name are gone from inside the app. Your settings come along; macOS asks once more for the microphone, accessibility and system audio permissions, and "Open at login" has to be switched on again.
 - First launch: the window comes back to the front after a permission dialog, and the last step says why "Get started" is not yet available.

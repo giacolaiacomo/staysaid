@@ -8,7 +8,10 @@ public actor SupervisoreMotore: Trascrittore {
     /// Computed at every engine start: a model downloaded later is used without reopening Staysaid.
     private let argomenti: @Sendable () -> [String]
     private let margine: Duration
-    private let inattivita: Duration
+    /// Read every time the idle timer starts: a changed setting applies without reopening Staysaid.
+    private let inattivita: @Sendable () -> Duration
+    /// Idle time while the Mac is short on memory.
+    private let inattivitaSottoPressione: Duration
     /// Margin for words and turns: these jobs are much longer than dictation.
     private let margineLungo: Duration
 
@@ -21,17 +24,32 @@ public actor SupervisoreMotore: Trascrittore {
     /// Grows with each request: a stale idle timer closes nothing.
     private var generazione = 0
     private var timerInattivita: Task<Void, Never>?
+    /// The system reported memory pressure: the model is given back sooner.
+    private var memoriaScarsa = false
+    /// Runs before a new engine process is started.
+    private var allAvvio: (@Sendable () async -> Void)?
+    /// Someone is about to need the engine (a dictation is being recorded): it must not leave meanwhile.
+    private var trattenuto = false
+    /// When the last request ended; nil while one is running or before the first.
+    private var fermoDal: ContinuousClock.Instant?
 
     public init(eseguibile: URL, argomenti: [String], margine: Duration = .seconds(10), inattivita: Duration = .seconds(600), margineLungo: Duration = .seconds(60)) {
         self.init(eseguibile: eseguibile, argomentiAllAvvio: { argomenti }, margine: margine, inattivita: inattivita, margineLungo: margineLungo)
     }
 
     public init(eseguibile: URL, argomentiAllAvvio argomenti: @escaping @Sendable () -> [String], margine: Duration = .seconds(10), inattivita: Duration = .seconds(600), margineLungo: Duration = .seconds(60)) {
+        self.init(eseguibile: eseguibile, argomentiAllAvvio: argomenti, margine: margine, attesaInattivita: { inattivita }, margineLungo: margineLungo)
+    }
+
+    public init(eseguibile: URL, argomentiAllAvvio argomenti: @escaping @Sendable () -> [String], margine: Duration = .seconds(10),
+                attesaInattivita: @escaping @Sendable () -> Duration, inattivitaSottoPressione: Duration = .seconds(30),
+                margineLungo: Duration = .seconds(60)) {
         self.margineLungo = margineLungo
         self.eseguibile = eseguibile
         self.argomenti = argomenti
         self.margine = margine
-        self.inattivita = inattivita
+        self.inattivita = attesaInattivita
+        self.inattivitaSottoPressione = inattivitaSottoPressione
     }
 
     deinit {
@@ -61,10 +79,13 @@ public actor SupervisoreMotore: Trascrittore {
         defer { lasciaTurno() }
         timerInattivita?.cancel()
         timerInattivita = nil
+        fermoDal = nil
         generazione += 1
 
         var ultimo = ErroreMotore.terminato
         for _ in 0..<2 {
+            // A new process loads its own copy of the model: first the other engine gives its copy back, if idle.
+            if processo?.vivo != true { await allAvvio?() }
             guard epoca == mia else { throw ErroreMotore.terminato }
             let risposta: Risposta
             do {
@@ -92,6 +113,47 @@ public actor SupervisoreMotore: Trascrittore {
         processo = nil
     }
 
+    // MARK: - Memory
+
+    /// Gives the model back now, unless a request is running or queued, the engine is held,
+    /// or it worked less than `riposo` ago (a job made of several requests has short gaps between them).
+    /// The next request starts a new process.
+    public func rilascia(seFermoDa riposo: Duration = .zero) {
+        guard !occupato, !trattenuto, let p = processo else { return }
+        if riposo > .zero {
+            guard let fermoDal, ContinuousClock.now - fermoDal >= riposo else { return }
+        }
+        timerInattivita?.cancel()
+        timerInattivita = nil
+        processo = nil
+        p.chiudiIngresso()
+    }
+
+    /// The system reports memory pressure, or its end. Under pressure an idle engine leaves after a few seconds.
+    public func memoria(scarsa: Bool) {
+        memoriaScarsa = scarsa
+        guard scarsa, !occupato, !trattenuto, processo != nil else { return }
+        programmaInattivita()
+    }
+
+    /// While held, an idle engine stays: a dictation being recorded will need it at the end.
+    /// Letting go starts the idle time again.
+    public func trattieni(_ si: Bool) {
+        guard si != trattenuto else { return }
+        trattenuto = si
+        if si {
+            timerInattivita?.cancel()
+            timerInattivita = nil
+        } else if !occupato, processo != nil {
+            programmaInattivita()
+        }
+    }
+
+    /// `azione` runs every time a new engine process is about to start.
+    public func quandoAvvia(_ azione: @escaping @Sendable () async -> Void) {
+        allAvvio = azione
+    }
+
     // MARK: - Turn
 
     private func prendiTurno() async throws {
@@ -102,7 +164,8 @@ public actor SupervisoreMotore: Trascrittore {
     private func lasciaTurno() {
         if coda.isEmpty {
             occupato = false
-            programmaInattivita()
+            fermoDal = .now
+            if !trattenuto { programmaInattivita() }
         } else {
             // The turn passes straight to the first in the queue: `occupato` stays true.
             coda.removeFirst().resume()
@@ -132,7 +195,9 @@ public actor SupervisoreMotore: Trascrittore {
 
     private func programmaInattivita() {
         let g = generazione
-        let attesa = inattivita
+        let scelta = inattivita()
+        let attesa = memoriaScarsa ? min(scelta, inattivitaSottoPressione) : scelta
+        timerInattivita?.cancel()
         timerInattivita = Task { [weak self] in
             try? await Task.sleep(for: attesa)
             if Task.isCancelled { return }
@@ -141,7 +206,7 @@ public actor SupervisoreMotore: Trascrittore {
     }
 
     private func inattivo(_ g: Int) {
-        guard g == generazione, !occupato, let p = processo else { return }
+        guard g == generazione, !occupato, !trattenuto, let p = processo else { return }
         processo = nil
         p.chiudiIngresso()
     }
