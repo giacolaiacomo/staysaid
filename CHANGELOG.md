@@ -11,14 +11,14 @@
 - Settings, Meetings lists the voices Staysaid knows, with a button to forget one, and a button that deletes them all.
 
 ## 0.18.0
-- Vocely is now called Staysaid: what you say stays said. New name, new mark (an S drawn with the same three lines), same app.
+- New name: Staysaid, because what you say stays said. New mark too, an S drawn with three lines. Same app, same data.
 - Nothing to do on your side: your dictations, meetings, settings and permissions stay where they are. If you installed with Homebrew, the cask is now `staysaid`.
 
 ## 0.17.0
 - Quote with proof: hover a line in a meeting and copy it as a quote, with who said it, the minute and the meeting. The button next to it saves the audio of just that line as a small file, so whoever gets the quote can hear it.
 
 ## 0.16.0
-- Fix a meeting's text inside Vocely: hover a line and click the pencil to rewrite what was said or change who said it. The audio and the minute stay where they are, and a new transcription never overwrites your fixes.
+- Fix a meeting's text inside Staysaid: hover a line and click the pencil to rewrite what was said or change who said it. The audio and the minute stay where they are, and a new transcription never overwrites your fixes.
 - Shift and a tap of the dictation key types your last dictation again at the cursor, for when it landed in the wrong place.
 
 ## 0.15.0
@@ -27,25 +27,25 @@
 
 ## 0.14.0
 - Search inside your meetings: type a word and see who said it and when, across every meeting. Click a line to open the meeting right there, ready to play.
-- Copy for ChatGPT or Claude: from a meeting's menu, copies the transcript with a request for a summary, ready to paste. Vocely itself sends nothing.
+- Copy for ChatGPT or Claude: from a meeting's menu, copies the transcript with a request for a summary, ready to paste. Staysaid itself sends nothing.
 
 ## 0.13.0
 - Help: write what went wrong or what you'd like and press Send. No GitHub account needed.
 - Dictionary: one compact list in alphabetical order with search, made for hundreds of words. Click a word to change it.
 
 ## 0.12.0
-- New Help tab in Settings: report a problem or suggest an idea. Vocely prepares the text with your version and Mac model, shows you all of it, and you decide where to send it.
+- New Help tab in Settings: report a problem or suggest an idea. Staysaid prepares the text with your version and Mac model, shows you all of it, and you decide where to send it.
 - The Dictionary section is new: one card per word with all the ways it gets misheard, how often you say it, and a box to try a sentence.
 - The update window now shows what's new instead of a GitHub page.
 
 ## 0.11.2
-- Meetings: if the call shows you as muted but Vocely hears you talking while the others are quiet, it now tells you and lets you record your voice anyway. Nothing is recorded until you choose.
+- Meetings: if the call shows you as muted but Staysaid hears you talking while the others are quiet, it now tells you and lets you record your voice anyway. Nothing is recorded until you choose.
 - Rounder buttons in the first run and in the menu bar panel.
 - Building from source works without an Apple developer certificate.
 
 ## 0.11.1
 - The disk image now opens on a proper install window.
-- First run: a hint for when Accessibility looks enabled but Vocely still asks for it.
+- First run: a hint for when Accessibility looks enabled but Staysaid still asks for it.
 
 ## 0.11.0
 - First public release: dictation anywhere on your Mac, meeting recording and transcripts with speakers, all on your Mac.

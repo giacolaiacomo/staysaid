@@ -10,7 +10,6 @@ Free, open source, and nothing you say leaves your Mac.
 
 <a href="https://github.com/giacolaiacomo/staysaid/releases/latest/download/Staysaid.dmg"><img src="docs/download.svg" width="280" height="60" alt="Download for macOS"></a>
 
-<sub>Staysaid was called Vocely until version 0.17. Same app, same data.</sub><br>
 <sub>macOS 15+ · Apple Silicon · signed &amp; notarized · updates itself · free</sub><br>
 <sub>or with Homebrew: <code>brew install --cask giacolaiacomo/tap/staysaid</code></sub>
 
