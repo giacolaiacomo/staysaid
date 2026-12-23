@@ -1,11 +1,11 @@
 import SwiftUI
 import VoceCore
 
-/// Il dizionario: nella colonna si aggiunge una parola e si prova una frase, a destra l'elenco in ordine alfabetico.
-/// Una riga per parola, che resta leggibile anche quando sono cento; un clic la apre per cambiarla.
+/// The dictionary: in the column you add a word and try a sentence, on the right the list in alphabetical order.
+/// One row per word, still readable with a hundred of them; a click opens it for editing.
 struct VistaDizionario: View {
     let archivio: Archivio
-    /// Solo per le anteprime: il nome della parola da mostrare aperta.
+    /// Previews only: the name of the word to show open.
     var apriParola: String?
     @State private var parole: [ParolaDizionario] = []
     @State private var caricato = false
@@ -140,7 +140,7 @@ struct VistaDizionario: View {
 
     private func aggiungi() {
         guard parole.aggiungi(sentito: sentito, scritto: scritto) else { return }
-        // La parola appena aggiunta si vede subito, dovunque cada nell'ordine alfabetico.
+        // The word just added is visible right away, wherever it falls in alphabetical order.
         ricerca = ""
         let forma = scritto.trimmingCharacters(in: .whitespacesAndNewlines)
         aperta = parole.first { $0.scritto == forma }?.id
@@ -154,7 +154,7 @@ struct VistaDizionario: View {
     }
 }
 
-/// Chiusa: la parola giusta e gli errori su una riga. Aperta: si cambiano nome ed errori.
+/// Closed: the right word and its mistakes on one line. Open: name and mistakes can be edited.
 private struct RigaParola: View {
     let parola: ParolaDizionario
     let aperta: Bool
@@ -226,7 +226,7 @@ private struct RigaParola: View {
             ForEach(parola.sentiti, id: \.self) { s in
                 HStack(spacing: 5) {
                     Text(verbatim: s).lineLimit(1)
-                    // L'ultimo errore non si toglie: senza, la parola non servirebbe. Per quello c'e' il cestino.
+                    // The last mistake can't be removed: without it the word would be useless. That's what the trash is for.
                     if parola.sentiti.count > 1 {
                         Button {
                             var nuova = parola
@@ -287,7 +287,7 @@ private extension View {
     }
 }
 
-/// Mette le viste in fila e va a capo quando lo spazio finisce.
+/// Lays out the views in a row and wraps when space runs out.
 private struct ACapo: Layout {
     let spazio: CGFloat
 
@@ -316,7 +316,7 @@ private struct ACapo: Layout {
     }
 }
 
-/// Campo di testo leggero dentro una scheda.
+/// Lightweight text field inside a card.
 private struct CampoParola: View {
     let invito: String
     @Binding var testo: String

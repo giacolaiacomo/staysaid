@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import VoceCore
 
-// MARK: finti
+// MARK: fakes
 
 private actor Sbarra {
     private var aperta = false
@@ -53,7 +53,7 @@ private actor FintaTraccia: RegistratoreTraccia {
 
     func guarisci() { fallisce = false }
 
-    /// Manda un evento con l'avvisatore ricevuto all'avvio numero `avvio` (da 0).
+    /// Sends an event with the notifier received at start number `avvio` (from 0).
     func emetti(_ evento: EventoTraccia, avvio: Int) { avvisatori[avvio](evento) }
 }
 
@@ -70,7 +70,7 @@ private actor FintoMuto: LettoreMuto {
     var errori: [Bool] { voci.map(\.errore) }
 }
 
-// MARK: aiuti
+// MARK: helpers
 
 private let zoom = Chiamata(id: "us.zoom.xos", nome: "Zoom")
 private let meet = Chiamata(id: "com.google.Chrome", nome: "Google Chrome")
@@ -89,7 +89,7 @@ private struct Banco {
          attesaRecupero: Duration = .seconds(60), muto: FintoMuto? = nil,
          interruttore: InterruttoreMuto = InterruttoreMuto(), attesaMuto: Duration = .seconds(60)) throws {
         cartella = FileManager.default.temporaryDirectory.appendingPathComponent("voce-riunioni-test-\(UUID().uuidString)")
-        // Un «Cestino» che cancella: i test non devono riempire il Cestino vero.
+        // A "Trash" that deletes: tests must not fill the real Trash.
         archivio = try ArchivioRiunioni(cartella: cartella, spostaNelCestino: { try FileManager.default.removeItem(at: $0) })
         microfono = FintaTraccia(durata: durataMicrofono, fallisce: microfonoFallisce, sbarra: sbarra)
         sistema = FintaTraccia(durata: durataSistema, fallisce: sistemaFallisce, sbarra: sbarra)
@@ -114,7 +114,7 @@ private func chiedeFine(_ s: StatoRiunioni) -> Bool { if case .chiedeFine = s { 
     }
 }
 
-// MARK: test
+// MARK: tests
 
 @MainActor @Suite struct CoordinatoreRiunioniTests {
     @Test func ilMutoDellaChiamataChiudeIlMicrofonoFinoAllaFine() async throws {
@@ -132,7 +132,7 @@ private func chiedeFine(_ s: StatoRiunioni) -> Bool { if case .chiedeFine = s { 
         await aspettaChe { c.inMuto == false }
         #expect(!interruttore.inMuto)
 
-        // Pulsante non piu' leggibile: resta l'ultimo stato.
+        // Button no longer readable: the last state stays.
         await lettore.imposta(true)
         await aspettaChe { c.inMuto == true }
         await lettore.imposta(nil)
@@ -207,12 +207,12 @@ private func chiedeFine(_ s: StatoRiunioni) -> Bool { if case .chiedeFine = s { 
         await c.attendi()
         #expect(c.stato == .nessuna)
 
-        // La stessa chiamata ancora aperta non si richiede.
+        // The same call, still open, isn't asked about again.
         c.ricevi(.iniziata(zoom))
         await c.attendi()
         #expect(c.stato == .nessuna)
 
-        // Finita e ripartita: si richiede.
+        // Ended and restarted: asked again.
         c.ricevi(.finita(zoom))
         c.ricevi(.iniziata(zoom))
         await c.attendi()
@@ -271,7 +271,7 @@ private func chiedeFine(_ s: StatoRiunioni) -> Bool { if case .chiedeFine = s { 
         #expect(staRegistrando(c.stato))
         #expect(await b.microfono.fermate.isEmpty)
 
-        // La chiamata finita mentre si registrava non si chiede piu'.
+        // The call that ended while recording isn't asked about anymore.
         c.ferma()
         await c.attendi()
         #expect(c.stato == .nessuna)
@@ -443,7 +443,7 @@ private func chiedeFine(_ s: StatoRiunioni) -> Bool { if case .chiedeFine = s { 
         #expect(await b.archivio.riunioni().isEmpty)
         #expect(c.riunioni.isEmpty)
 
-        // Rifiutata dall'audio, non dalla persona: la stessa chiamata non si richiede.
+        // Rejected by the audio, not by the user: the same call isn't asked about again.
         c.ricevi(.iniziata(zoom))
         await c.attendi()
         #expect(c.stato == .nessuna)
@@ -554,13 +554,13 @@ private func chiedeFine(_ s: StatoRiunioni) -> Bool { if case .chiedeFine = s { 
         c.ferma()
         await c.attendi()
 
-        // Dopo la fine della prima riunione.
+        // After the first meeting ends.
         await b.microfono.emetti(.persa, avvio: 0)
         await b.sistema.emetti(.scritturaFallita, avvio: 0)
 
         c.avviaAMano()
         await c.attendi()
-        // Della prima riunione mentre registra la seconda.
+        // From the first meeting while recording the second.
         await b.sistema.emetti(.muta, avvio: 0)
         await b.microfono.emetti(.ripresa, avvio: 1)
         await aspettaChe { b.avvisi.testi.contains("Registrazione ripresa") }
@@ -593,7 +593,7 @@ private func chiedeFine(_ s: StatoRiunioni) -> Bool { if case .chiedeFine = s { 
     }
 }
 
-// MARK: comandi della pillola
+// MARK: pill commands
 
 @MainActor @Suite struct CoordinatoreRiunioniComandiTests {
     @Test func pausaERipresaSiSalvanoNellaRiunione() async throws {

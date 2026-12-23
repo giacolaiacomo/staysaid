@@ -3,14 +3,14 @@ import CoreAudio
 import Foundation
 import os
 
-/// Un ingresso audio del Mac.
+/// An audio input of the Mac.
 public struct Microfono: Sendable, Identifiable, Equatable {
-    /// Identificativo stabile del dispositivo: resta uguale tra un avvio e l'altro.
+    /// Stable device identifier: stays the same across launches.
     public let id: String
     public let nome: String
 }
 
-/// I microfoni collegati e quello scelto dall'utente. Nil: quello di sistema.
+/// The connected microphones and the one chosen by the user. Nil: the system one.
 public enum Microfoni {
     private static let scelta = OSAllocatedUnfairLock<String?>(initialState: nil)
 
@@ -27,7 +27,7 @@ public enum Microfoni {
         }
     }
 
-    /// Mette sul motore il microfono scelto. Se non c'e' piu' (scollegato) resta quello di sistema.
+    /// Puts the chosen microphone on the engine. If it's gone (unplugged), the system one stays.
     static func applica(a motore: AVAudioEngine) {
         guard let uid = scelto,
               var id = dispositivi().first(where: { canaliIngresso($0) > 0 && stringa($0, kAudioDevicePropertyDeviceUID) == uid }),

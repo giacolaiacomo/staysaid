@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import VoceCore
 
-/// Senza il modello vero: solo ciò che succede prima di interrogarlo.
+/// Without the real model: only what happens before querying it.
 @Suite struct ImprontaVoceTests {
     private let cartella = FileManager.default.temporaryDirectory.appendingPathComponent("impronta-\(UUID().uuidString)", isDirectory: true)
 
@@ -18,7 +18,7 @@ import Testing
     @Test func senzaModelloLanciaUnErrore() async throws {
         defer { try? FileManager.default.removeItem(at: cartella) }
         try FileManager.default.createDirectory(at: cartella, withIntermediateDirectories: true)
-        // Dodici secondi di silenzio: il WAV è buono, a mancare è solo il modello.
+        // Twelve seconds of silence: the WAV is fine, only the model is missing.
         let campioni = [Int16](repeating: 0, count: 12 * LettoreWAV.frequenza)
         var dati = ScrittoreWAV.intestazione(byteDati: UInt32(campioni.count * 2))
         campioni.withUnsafeBufferPointer { dati.append(Data(buffer: $0)) }

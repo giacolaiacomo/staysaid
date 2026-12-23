@@ -1,10 +1,10 @@
 #!/bin/bash
-# Costruisce e firma prodotti/Staysaid.app. Non installa e non apre niente.
+# Builds and signs prodotti/Staysaid.app. Doesn't install or open anything.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 VERSIONE=0.20.0
-# Aggiornamenti (Sparkle): la meta' pubblica della chiave EdDSA; la privata sta nel portachiavi (account «vocely»).
+# Updates (Sparkle): the public half of the EdDSA key; the private one is in the keychain (account «vocely»).
 CHIAVE_AGGIORNAMENTI="q/Cvfgnv/AR+gu79C12gfLaBV4tUqqvJasLSgfCMVKE="
 ELENCO_AGGIORNAMENTI="https://github.com/giacolaiacomo/staysaid/releases/latest/download/appcast.xml"
 
@@ -23,22 +23,22 @@ rm -rf "$CONTENTS/Frameworks/CTranscribe.framework/Versions/A/Headers" \
        "$CONTENTS/Frameworks/CTranscribe.framework/Versions/A/Modules" \
        "$CONTENTS/Frameworks/CTranscribe.framework/Headers" \
        "$CONTENTS/Frameworks/CTranscribe.framework/Modules"
-# Il motore cerca il framework accanto a se' in sviluppo, in Contents/Frameworks nel pacchetto.
+# The engine looks for the framework next to itself in development, in Contents/Frameworks in the bundle.
 install_name_tool -add_rpath "@executable_path/../Frameworks" "$CONTENTS/MacOS/voce-motore"
 
-# Sparkle, senza i servizi XPC: Staysaid non e' in sandbox.
+# Sparkle, without the XPC services: Staysaid isn't sandboxed.
 SPARKLE="$CONTENTS/Frameworks/Sparkle.framework"
 ditto --norsrc --noextattr .build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework "$SPARKLE"
 rm -rf "$SPARKLE/Versions/B/XPCServices" "$SPARKLE/XPCServices"
 
-# Icona dell'app, disegnata dallo stesso segno della barra dei menu.
+# App icon, drawn from the same mark as the menu bar one.
 mkdir -p "$CONTENTS/Resources"
 ICONE="$(mktemp -d)"
 "$BIN/voce-icona" "$ICONE" >/dev/null
 iconutil -c icns "$ICONE/Voce.iconset" -o "$CONTENTS/Resources/Staysaid.icns"
 rm -rf "$ICONE"
 
-# Lingue: inglese di base, italiano per chi ha il Mac in italiano.
+# Languages: English as base, Italian for those with the Mac in Italian.
 mkdir -p "$CONTENTS/Resources/Caratteri"
 cp risorse/Caratteri/BricolageGrotesque.ttf risorse/Caratteri/OFL.txt "$CONTENTS/Resources/Caratteri/"
 python3 scripts/traduzioni.py "$CONTENTS/Resources"
@@ -71,7 +71,7 @@ cat > "$CONTENTS/Info.plist" <<'PLIST'
 PLIST
 plutil -replace CFBundleShortVersionString -string "$VERSIONE" "$CONTENTS/Info.plist"
 plutil -replace CFBundleVersion -string "$(scripts/numero-build.sh "$VERSIONE")" "$CONTENTS/Info.plist"
-# Solo la versione di rilascio si aggiorna da sola: quella di tutti i giorni ha un'altra firma e si installa da qui.
+# Only the release build updates itself: the everyday one has a different signature and is installed from here.
 if [ "${FIRMA:-}" = "Developer ID Application" ]; then
     plutil -insert SUFeedURL -string "$ELENCO_AGGIORNAMENTI" "$CONTENTS/Info.plist"
     plutil -insert SUPublicEDKey -string "$CHIAVE_AGGIORNAMENTI" "$CONTENTS/Info.plist"
@@ -92,8 +92,8 @@ cat > "$LAVORO/voce.entitlements" <<'PLIST'
 </plist>
 PLIST
 
-# Identita' per hash; l'hash non si stampa. Di base quella di sviluppo, che tiene i permessi gia' dati su questo Mac;
-# il rilascio passa FIRMA="Developer ID Application".
+# Identity by hash; the hash isn't printed. Defaults to the development one, which keeps permissions already granted on this Mac;
+# the release passes FIRMA="Developer ID Application".
 FIRMA="${FIRMA:-Apple Development}"
 IDENTITA="$(security find-identity -v -p codesigning | awk -v f="$FIRMA" 'index($0, f) && $2 ~ /^[0-9A-F]{40}$/ { print $2; exit }')"
 MARCA=""
@@ -103,15 +103,15 @@ if [ -z "$IDENTITA" ]; then
         echo "pacchetto: nessuna identita' di firma «${FIRMA}» nel portachiavi" >&2
         exit 1
     fi
-    # Chi costruisce dal codice senza un certificato Apple: firma locale. L'app gira su questo Mac;
-    # macOS richiede i permessi a ogni nuova costruzione.
+    # Building from source without an Apple certificate: local signature. The app runs on this Mac;
+    # macOS asks for permissions again at every new build.
     echo "pacchetto: nessun certificato «${FIRMA}», firmo in locale (ad hoc)" >&2
     IDENTITA="-"
 fi
 
 xattr -cr "$APP"
 codesign --force $MARCA --options runtime --sign "$IDENTITA" "$CONTENTS/Frameworks/CTranscribe.framework"
-# Sparkle si firma da dentro a fuori, come dice la sua documentazione.
+# Sparkle is signed from the inside out, as its documentation says.
 codesign --force $MARCA --options runtime --sign "$IDENTITA" "$SPARKLE/Versions/B/Autoupdate"
 codesign --force $MARCA --options runtime --sign "$IDENTITA" "$SPARKLE/Versions/B/Updater.app"
 codesign --force $MARCA --options runtime --sign "$IDENTITA" "$SPARKLE"

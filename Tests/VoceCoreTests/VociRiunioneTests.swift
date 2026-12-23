@@ -23,7 +23,7 @@ import VoceCore
         TrattoVoce(inizio: inizio, fine: fine)
     }
 
-    // MARK: file
+    // MARK: files
 
     @Test func scriveRileggeECancella() throws {
         let dove = try cartella()
@@ -43,7 +43,7 @@ import VoceCore
         VociRiunione.cancella(in: dove)
     }
 
-    // MARK: somiglianza
+    // MARK: similarity
 
     @Test func somiglianzaTraImpronte() {
         #expect(abs(ConfrontoVoci.somiglianza([1, 2, 3], [1, 2, 3]) - 1) < 0.0001)
@@ -53,7 +53,7 @@ import VoceCore
         #expect(ConfrontoVoci.somiglianza([0, 0], [1, 0]) == 0)
     }
 
-    // MARK: tratti
+    // MARK: stretches
 
     @Test func trattiSoloDellePersoneConAbbastanzaVoce() {
         let tratti = ConfrontoVoci.tratti(da: [
@@ -107,13 +107,13 @@ import VoceCore
     }
 
     @Test func trattiDalSoloMarkdownPerLeRiunioniVecchie() {
-        // Tre battute da 20 secondi di Persona 2 con «Tu» in mezzo: senza battute.json bastano gli inizi.
+        // Three 20-second lines from Persona 2 with «Tu» in between: without battute.json the starts are enough.
         let md = ["[00:00] **Persona 2:** a", "[00:20] **Tu:** b", "[00:30] **Persona 2:** c", "[00:50] **Tu:** d",
                   "[01:00] **Persona 2:** e", "[01:20] **Tu:** f"].joined(separator: "\n")
         let tratti = ConfrontoVoci.tratti(markdown: md, persone: [:])
         #expect(tratti.keys.sorted() == [2])
         #expect(tratti[2]?.count == 3)
-        // I bordi sono accorciati: mezzo secondo dopo l'inizio, un secondo prima della battuta dopo.
+        // Edges are trimmed: half a second after the start, one second before the next line.
         #expect(tratti[2]?.first == TrattoVoce(inizio: 0.5, fine: 19))
     }
 
@@ -123,7 +123,7 @@ import VoceCore
         let estratto = ConfrontoVoci.estratto(markdown: md, numero: 2, persone: ["3": "Sara"])
         #expect(estratto?.testo == "questa e' la piu' lunga")
         #expect(estratto?.tempo == 31)
-        // Finisce alla battuta dopo, ma non oltre 15 secondi.
+        // Ends at the next line, but no later than 15 seconds.
         #expect(estratto?.fine == 46)
         #expect(ConfrontoVoci.estratto(markdown: md, numero: 3, persone: ["3": "Sara"])?.testo == "altra")
         #expect(ConfrontoVoci.estratto(markdown: md, numero: 7, persone: [:]) == nil)
@@ -135,7 +135,7 @@ import VoceCore
         #expect(ConfrontoVoci.tratti(markdown: markdown, tempi: tempi, persone: [:]) == nil)
     }
 
-    // MARK: note e proposte
+    // MARK: notes and suggestions
 
     @Test func noteSoloDaAltreRiunioniStessoModelloENomiVeri() {
         let buona = riunione(["1": "Sara", "2": "Persona 3", "3": "  ", "4": "Person 4", "5": "Luca"])

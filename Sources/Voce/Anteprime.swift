@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 import VoceCore
 
-/// Rende le schermate su file PNG, per guardarle senza aprire l'app vera.
-/// Uso: `Voce --anteprima <cartella>` con `VOCELY_DATI=<cartella di prova>`; non tocca i dati veri.
+/// Renders the screens to PNG files, to look at them without opening the real app.
+/// Usage: `Voce --anteprima <folder>` with `VOCELY_DATI=<test folder>`; it doesn't touch the real data.
 @MainActor
 enum Anteprime {
     static var richieste: URL? {
@@ -16,7 +16,7 @@ enum Anteprime {
         seminaRiunioni(testi: cartella)
         let ambiente = Ambiente()
         await semina(ambiente)
-        // Le proposte di voce si vedono anche senza modello: le impronte finte sono gia' sul disco.
+        // Voice suggestions show up even without the model: the fake voice prints are already on disk.
         ambiente.trascrizione?.calcolatoreImpronte = { ImpronteFinte() }
         for sezione in ["dettature", "riunioni", "cerca", "dizionario", "parola", "impostazioni", "aiuto", "avanzate", "lettore", "correggi", "voci", "revisione"] {
             await scatta(FinestraVoce(ambiente: ambiente, apri: sezione), nome: "finestra-\(sezione)", in: cartella)
@@ -33,7 +33,7 @@ enum Anteprime {
         }
     }
 
-    /// Riunioni inventate nell'archivio di prova: testo, tempi delle parole e onda, senza audio.
+    /// Made-up meetings in the test store: text, word timings and waveform, no audio.
     private static func seminaRiunioni(testi: URL) {
         guard let dati = ProcessInfo.processInfo.environment["VOCELY_DATI"] else { return }
         let archivio = URL(fileURLWithPath: dati).appendingPathComponent("riunioni")
@@ -60,7 +60,7 @@ enum Anteprime {
             let inizio = Date().addingTimeInterval(-f.ore * 3600).timeIntervalSinceReferenceDate
             let json = "{\"id\":\"\(id)\",\"inizio\":\(inizio),\"app\":\"\(f.app)\",\"durata\":\(f.minuti * 60),\"stato\":\"completa\",\"trascrizione\":\"\(f.stato)\",\"nome\":\"\(f.nome)\",\"testo\":\"\(testo.path)\",\"persone\":\(n == 1 ? "{\"2\":\"Sara\",\"3\":\"Luca\"}" : "{\"2\":\"Sara\"}")}"
             try? Data(json.utf8).write(to: dir.appendingPathComponent("riunione.json"))
-            // La persona 3 della riunione piu' recente ha la stessa voce di «Luca» in un'altra: il lettore lo propone.
+            // Persona 3 of the latest meeting has the same voice as «Luca» in another one: the reader suggests it.
             let voci = VociRiunione(modello: ImpronteCoreML.nomeModello, impronte: ["2": [1, 0, 0], "3": [0, 1, 0]])
             try? voci.scrivi(in: dir)
             var seme = UInt64(n * 7 + 3)
@@ -68,7 +68,7 @@ enum Anteprime {
             var tu = false
             let livelli = (0..<OndaRiunione.barre).map { _ in caso() < 0.12 ? Float(0.06) : 0.25 + 0.75 * caso() }
             let chi = (0..<OndaRiunione.barre).map { k -> Bool in if k % 9 == 0 { tu = caso() < 0.45 }; return tu }
-            // Un minuto di silenzio per traccia e i tempi delle parole: il lettore si mostra come con una riunione vera.
+            // A minute of silence per track plus word timings: the reader looks as it does with a real meeting.
             let campioni = 16_000 * 60
             var wav = Data("RIFF".utf8)
             func numero<T: FixedWidthInteger>(_ v: T) -> Data { withUnsafeBytes(of: v.littleEndian) { Data($0) } }
@@ -141,7 +141,7 @@ enum Anteprime {
         finestra.contentView = ospite
         finestra.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
         finestra.orderBack(nil)
-        // Le viste caricano i dati e finiscono le animazioni d'ingresso.
+        // Views load their data and finish their entrance animations.
         try? await Task.sleep(for: .milliseconds(900))
         ospite.layoutSubtreeIfNeeded()
         guard let foto = ospite.bitmapImageRepForCachingDisplay(in: ospite.bounds) else { return }
@@ -151,7 +151,7 @@ enum Anteprime {
     }
 }
 
-/// Nelle anteprime non c'e' il modello delle voci: basta che la funzione risulti accesa.
+/// Previews have no voice model: it's enough for the feature to look enabled.
 private struct ImpronteFinte: CalcolatoreImpronte {
     func impronte(wav: URL, tratti: [Int: [TrattoVoce]]) async throws -> [Int: [Float]] { [:] }
 }

@@ -1,19 +1,19 @@
 import Foundation
 import Observation
 
-/// Trascrive le riunioni finite, una alla volta, in sottofondo.
+/// Transcribes finished meetings, one at a time, in the background.
 @MainActor @Observable
 public final class TrascrizioneRiunioni {
-    /// Riunione in lavorazione, se c'e'.
+    /// Meeting being processed, if any.
     public private(set) var inCorso: UUID?
-    /// Chiamata a ogni cambio nell'archivio, per aggiornare l'elenco.
+    /// Called on every change in the store, to refresh the list.
     @ObservationIgnored public var suCambio: (() -> Void)?
-    /// Avvisi brevi: testo e se e' un errore.
+    /// Short notices: text and whether it's an error.
     @ObservationIgnored public var suAvviso: ((String, Bool) -> Void)?
-    /// Il testo di una riunione e' stato scritto.
+    /// A meeting's text has been written.
     @ObservationIgnored public var suTrascritta: ((UUID) -> Void)?
 
-    /// Da un file audio a un altro: compressione WAV→m4a ed espansione m4a→WAV.
+    /// From one audio file to another: WAV→m4a compression and m4a→WAV expansion.
     typealias Conversione = @Sendable (URL, URL) async throws -> Void
 
     @ObservationIgnored private let archivio: ArchivioRiunioni
@@ -27,19 +27,19 @@ public final class TrascrizioneRiunioni {
 
     private struct InFila { let id: UUID; let forzata: Bool }
     @ObservationIgnored private var fila: [InFila] = []
-    /// `controlla()` chiesto: la scansione la fa il lavoro tra una riunione e l'altra, cosi' non vede mai uno stato vecchio.
+    /// `controlla()` requested: the worker scans between meetings, so it never sees stale state.
     @ObservationIgnored private var daControllare = false
     @ObservationIgnored private var lavoro: Task<Void, Never>?
-    /// Riunione il cui testo sta ancora per essere scritto. Dopo il salvataggio `inCorso` resta per le voci e la compressione,
-    /// ma il testo c'e' gia': nomi e correzioni vanno nel file, non ad aspettare un salvataggio che non arriva piu'.
+    /// Meeting whose text is still to be written. After saving, `inCorso` stays for voices and compression,
+    /// but the text is there: names and corrections go to the file, not wait for a save that won't come.
     @ObservationIgnored private var testoInArrivo: UUID?
 
     nonisolated static let durataMinima: TimeInterval = 3
-    /// Oltre questo scarto la data di modifica del testo vuol dire che qualcuno l'ha toccato.
+    /// Beyond this gap, the text's modification date means someone has touched it.
     nonisolated static let tolleranzaModifica: TimeInterval = 2
     nonisolated static let nomeRegistro = "trascrizione.json"
 
-    /// `cartellaTesti` si legge a ogni riunione: l'utente puo' cambiarla.
+    /// `cartellaTesti` is read for each meeting: the user can change it.
     public convenience init(archivio: ArchivioRiunioni, motore: any MotoreRiunioni, separatore: any SeparatoreVoce,
                             dizionario: @escaping @Sendable () async -> Dizionario, cartellaTesti: @escaping @MainActor () -> URL) {
         self.init(archivio: archivio, motore: motore, separatore: separatore, dizionario: dizionario, cartellaTesti: cartellaTesti,
@@ -48,7 +48,7 @@ public final class TrascrizioneRiunioni {
                   cartellaTemporanea: FileManager.default.temporaryDirectory)
     }
 
-    /// Compressione, espansione e cartella temporanea sono sostituibili perche' i test non devono usare AAC.
+    /// Compression, expansion and temporary folder are replaceable because tests must not use AAC.
     init(archivio: ArchivioRiunioni, motore: any MotoreRiunioni, separatore: any SeparatoreVoce,
          dizionario: @escaping @Sendable () async -> Dizionario, cartellaTesti: @escaping @MainActor () -> URL,
          comprimi: @escaping Conversione, espandi: @escaping Conversione, cartellaTemporanea: URL) {
@@ -62,25 +62,25 @@ public final class TrascrizioneRiunioni {
         self.cartellaTemporanea = cartellaTemporanea
     }
 
-    /// Mette in fila tutte le riunioni finite e non ancora trascritte. Da chiamare all'avvio e quando una riunione si chiude.
+    /// Queues all finished, not yet transcribed meetings. To be called at launch and when a meeting closes.
     public func controlla() {
         daControllare = true
         avviaLavoro()
     }
 
-    /// Trascrive di nuovo una riunione, anche gia' fatta o fallita.
+    /// Transcribes a meeting again, even one already done or failed.
     public func riprova(_ id: UUID) {
         guard id != inCorso, !fila.contains(where: { $0.id == id }) else { return }
         fila.append(InFila(id: id, forzata: true))
         avviaLavoro()
     }
 
-    /// Aspetta che il lavoro sia finito, compreso quello chiesto nel frattempo.
+    /// Waits for the work to finish, including what was requested meanwhile.
     func attendi() async {
         while let l = lavoro { await l.value }
     }
 
-    // MARK: fila
+    // MARK: queue
 
     private func avviaLavoro() {
         guard lavoro == nil else { return }
@@ -88,7 +88,7 @@ public final class TrascrizioneRiunioni {
     }
 
     private func gira() async {
-        // Tiene l'app sveglia mentre lavora senza impedire il sonno del Mac.
+        // Keeps the app awake while working without preventing the Mac from sleeping.
         let attivita = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep,
                                                              reason: "Trascrizione delle riunioni")
         defer {
@@ -129,7 +129,7 @@ public final class TrascrizioneRiunioni {
         await archivio.riunioni().first { $0.id == id }
     }
 
-    // MARK: una riunione
+    // MARK: one meeting
 
     private func trascrivi(_ voce: InFila) async {
         let id = voce.id
@@ -140,7 +140,7 @@ public final class TrascrizioneRiunioni {
         } catch {
             return
         }
-        // Le impronte che si stanno recuperando per questa riunione nascono dal testo vecchio: non si scrivono.
+        // Voice prints being recovered for this meeting come from the old text: they aren't written.
         if inRecupero == id { inRecupero = nil }
         suCambio?()
 
@@ -160,14 +160,14 @@ public final class TrascrizioneRiunioni {
 
     private func salva(_ riunione: Riunione, _ prodotto: Prodotto) async {
         let id = riunione.id
-        // Eliminata durante il lavoro: niente testo e niente avvisi.
-        // Si rilegge: il nome puo' essere arrivato mentre si trascriveva.
+        // Deleted during the work: no text and no notices.
+        // Read again: the name may have arrived while transcribing.
         guard let attuale = await cerca(id) else { return }
         let cartella = cartellaTesti()
         let registro = await archivio.cartella(per: id).appendingPathComponent(Self.nomeRegistro)
         let nome = Self.nomeSicuro(ComponiRiunione.nomeFile(attuale))
         let precedente = attuale.testo
-        // Anche i nomi delle persone possono essere arrivati nel frattempo.
+        // People's names may have arrived meanwhile too.
         let markdown = ComponiRiunione.conPersone(ComponiRiunione.conTitolo(prodotto.markdown, attuale),
                                                   da: riunione.persone, a: attuale.persone)
         let scritto = await Task.detached(priority: .utility) {
@@ -177,7 +177,7 @@ public final class TrascrizioneRiunioni {
             await fallisci(id, ErroreGiro.scrittura.messaggio)
             return
         }
-        // I tempi delle parole stanno accanto all'audio: senza, il lettore segue solo l'inizio delle battute.
+        // Word timings live next to the audio: without them the reader only follows the start of each line.
         let fileTempi = registro.deletingLastPathComponent().appendingPathComponent(TempiBattuta.nomeFile)
         if let tempi = prodotto.tempi { try? tempi.write(to: fileTempi, options: .atomic) } else { try? FileManager.default.removeItem(at: fileTempi) }
 
@@ -188,7 +188,7 @@ public final class TrascrizioneRiunioni {
                 if scritto.nuovo { try? FileManager.default.removeItem(at: scritto.url) }
                 return
             }
-            // Il testo c'e' ma lo stato non si e' salvato: l'audio resta com'e', la prossima volta si riprova.
+            // The text is there but the state wasn't saved: the audio stays as is, retried next time.
             suCambio?()
             avviso("Trascrizione pronta", errore: false)
             return
@@ -198,25 +198,25 @@ public final class TrascrizioneRiunioni {
         avviso("Trascrizione pronta", errore: false)
         suTrascritta?(id)
         if prodotto.senzaTurni { avviso("Trascritta senza distinguere le persone", errore: false) }
-        // Prima della compressione: serve il WAV.
+        // Before compression: the WAV is needed.
         await salvaVoci(id, prodotto)
         await comprimiTracce(id)
     }
 
-    // MARK: voci tra riunioni
+    // MARK: voices across meetings
 
-    /// Chi calcola le impronte, chiesto a ogni riunione: nil se la funzione e' spenta o il modello manca.
+    /// Whoever computes voice prints, asked at each meeting: nil if the feature is off or the model is missing.
     @ObservationIgnored public var calcolatoreImpronte: (@MainActor () -> (any CalcolatoreImpronte)?)?
 
-    /// Cresce a ogni `cancellaVoci()`: un calcolo cominciato prima non deve riscrivere cio' che l'utente ha tolto.
+    /// Grows at each `cancellaVoci()`: a computation started earlier must not rewrite what the user removed.
     @ObservationIgnored private var cancellazioni = 0
     @ObservationIgnored private var recupero: Task<Void, Never>?
-    /// `recuperaVoci()` chiesto: se arriva mentre si recupera, si fa un altro giro.
+    /// `recuperaVoci()` requested: if it arrives during a recovery, another round runs.
     @ObservationIgnored private var daRecuperare = false
-    /// Riunione di cui si recuperano le impronte; torna nil se intanto la si trascrive di nuovo.
+    /// Meeting whose voice prints are being recovered; becomes nil if it gets transcribed again meanwhile.
     @ObservationIgnored private var inRecupero: UUID?
 
-    /// Le proposte «Persona N sembra Sara» per una riunione trascritta. Vuoto se non ha impronte.
+    /// The `Persona N sounds like Sara` suggestions for a transcribed meeting. Empty if it has no voice prints.
     public func proposteVoci(per id: UUID) async -> [PropostaVoce] {
         guard calcolatoreImpronte?() != nil else { return [] }
         let tutte = await archivio.riunioni()
@@ -227,18 +227,18 @@ public final class TrascrizioneRiunioni {
         return await Self.proposte(per: riunione, in: cartella, altre: altre)
     }
 
-    /// L'utente ha detto si': tutte le battute di quella persona prendono il nome.
+    /// The user said yes: all of that person's lines take the name.
     public func confermaVoce(_ id: UUID, numero: Int, nome: String) async {
         await rinominaPersona(id, numero: numero, nome: nome)
     }
 
-    /// L'utente ha detto no: quella proposta non torna piu' per quella persona in quella riunione.
+    /// The user said no: that suggestion doesn't come back for that person in that meeting.
     public func rifiutaVoce(_ id: UUID, numero: Int, nome: String) async {
         await Self.aggiungiRifiuto(numero: numero, nome: nome, in: await archivio.cartella(per: id))
         suCambio?()
     }
 
-    /// Tutte le proposte in attesa, dalla riunione piu' recente: per confermarle da un posto solo.
+    /// All pending suggestions, newest meeting first: to confirm them from one place.
     public func vociDaConfermare() async -> [VoceDaConfermare] {
         guard calcolatoreImpronte?() != nil else { return [] }
         var coppie: [(riunione: Riunione, cartella: URL)] = []
@@ -265,14 +265,14 @@ public final class TrascrizioneRiunioni {
         return trovate
     }
 
-    /// Le voci con un nome e un'impronta, in ordine alfabetico: quelle che l'app puo' proporre.
+    /// The voices with a name and a voice print, alphabetically: those the app can suggest.
     public func vociConosciute() async -> [VoceConosciuta] {
         var coppie: [(riunione: Riunione, cartella: URL)] = []
         for r in await archivio.riunioni() { coppie.append((r, await archivio.cartella(per: r.id))) }
         return await Self.conosciute(coppie)
     }
 
-    /// Toglie le impronte legate a un nome, in tutte le riunioni. Il nome resta scritto nei testi.
+    /// Removes the voice prints tied to a name, in all meetings. The name stays written in the texts.
     public func dimenticaVoce(_ nome: String) async {
         cancellazioni += 1
         var coppie: [(riunione: Riunione, cartella: URL)] = []
@@ -298,33 +298,33 @@ public final class TrascrizioneRiunioni {
             let numeri = (riunione.persone ?? [:]).filter { $0.value == nome }.map(\.key)
             guard numeri.contains(where: { voci.impronte[$0] != nil }) else { continue }
             for numero in numeri { voci.impronte[numero] = nil }
-            // Il file resta, anche vuoto: il recupero non ricalcola quello che l'utente ha tolto.
+            // The file stays, even empty: recovery doesn't recompute what the user removed.
             try? voci.scrivi(in: cartella)
         }
     }
 
-    /// Toglie le impronte di tutte le riunioni. I nomi gia' scritti restano.
+    /// Removes the voice prints of all meetings. Names already written stay.
     public func cancellaVoci() async {
         cancellazioni += 1
         daRecuperare = false
         for r in await archivio.riunioni() {
             let cartella = await archivio.cartella(per: r.id)
             await Self.cancellaFileVoci(in: cartella)
-            // Un file senza impronte al posto di quello tolto: il recupero salta la riunione e le voci cancellate
-            // non tornano da sole. Tornano solo con una nuova trascrizione.
+            // A file with no voice prints replaces the removed one: recovery skips the meeting and deleted voices
+            // don't come back by themselves. Only a new transcription brings them back.
             if r.trascrizione == .fatta { await Self.segnaSenzaVoci(in: cartella) }
         }
         suCambio?()
     }
 
-    /// Calcola in sottofondo le impronte delle riunioni gia' trascritte che non le hanno, una alla volta, dopo le trascrizioni in fila.
+    /// Computes in the background the voice prints of transcribed meetings lacking them, one at a time, after the queue.
     public func recuperaVoci() {
         daRecuperare = true
         guard recupero == nil else { return }
         recupero = Task(priority: .utility) { await self.giraRecupero() }
     }
 
-    /// Aspetta che il recupero delle voci sia finito.
+    /// Waits for voice recovery to finish.
     func attendiRecupero() async {
         while let r = recupero { await r.value }
     }
@@ -340,16 +340,16 @@ public final class TrascrizioneRiunioni {
         }
     }
 
-    /// Falso se il recupero si deve fermare: funzione spenta o impronte cancellate.
+    /// False if recovery must stop: feature off or voice prints deleted.
     private func recupera(_ id: UUID, cancellazioni prima: Int) async -> Bool {
         let cartella = await archivio.cartella(per: id)
         guard await Self.leggiVoci(in: cartella) == nil else { return true }
-        // Mai insieme a una trascrizione: `lavoro` c'e' finche' una e' in corso o in fila.
+        // Never alongside a transcription: `lavoro` exists as long as one is running or queued.
         while lavoro != nil { try? await Task.sleep(for: .seconds(2)) }
         guard cancellazioni == prima, let calcolatore = calcolatoreImpronte?() else { return false }
         inRecupero = id
         defer { inRecupero = nil }
-        // Durante l'attesa puo' essere stata eliminata, o trascritta di nuovo con le sue impronte.
+        // While waiting it may have been deleted, or transcribed again with its own voice prints.
         guard let riunione = await cerca(id), riunione.trascrizione == .fatta, let testo = riunione.testo,
               await Self.leggiVoci(in: cartella) == nil else { return true }
 
@@ -357,12 +357,12 @@ public final class TrascrizioneRiunioni {
         guard let audio = await archivio.audio(per: id, traccia: .sistema),
               let tratti = await Self.trattiSalvati(testo: testo, cartella: cartella, persone: riunione.persone ?? [:]),
               !tratti.isEmpty else {
-            // Un file vuoto, per non riprovarci a ogni avvio.
+            // An empty file, so it isn't retried at every launch.
             await scriviVoci(VociRiunione(modello: ImpronteCoreML.nomeModello), in: cartella, se: valide)
             return true
         }
         let temporanea = cartellaTemporanea.appendingPathComponent("voce-impronte-\(UUID().uuidString)", isDirectory: true)
-        // Se il calcolo non riesce non si scrive niente: ci si riprova la prossima volta.
+        // If the computation fails nothing is written: it's retried next time.
         if let impronte = await Self.impronte(audio, tratti: tratti, calcolatore: calcolatore, temporanea: temporanea, espandi: espandi) {
             await scriviVoci(Self.voci(impronte), in: cartella, se: valide)
             suCambio?()
@@ -370,7 +370,7 @@ public final class TrascrizioneRiunioni {
         return true
     }
 
-    /// Le impronte di una riunione appena trascritta. Qualunque errore si ignora: la trascrizione e' gia' riuscita.
+    /// Voice prints of a just-transcribed meeting. Any error is ignored: the transcription already succeeded.
     private nonisolated static func segnaSenzaVoci(in cartella: URL) async {
         try? VociRiunione(modello: ImpronteCoreML.nomeModello).scrivi(in: cartella)
     }
@@ -378,8 +378,8 @@ public final class TrascrizioneRiunioni {
     private func salvaVoci(_ id: UUID, _ prodotto: Prodotto) async {
         let prima = cancellazioni
         let cartella = await archivio.cartella(per: id)
-        // Le impronte di prima valgono per i numeri di prima: via subito, anche a funzione spenta e anche se il calcolo
-        // fallisce. Altrimenti un nome resterebbe legato alla voce sbagliata.
+        // The old voice prints match the old numbers: remove them right away, even if the feature is off or the computation
+        // fails. Otherwise a name would stay tied to the wrong voice.
         await Self.cancellaFileVoci(in: cartella)
         guard let calcolatore = calcolatoreImpronte?() else { return }
         if let wav = prodotto.wavSistema {
@@ -393,16 +393,16 @@ public final class TrascrizioneRiunioni {
 
     private func vociAncoraVolute(dopo prima: Int) -> Bool { cancellazioni == prima && calcolatoreImpronte?() != nil }
 
-    /// Scrive le impronte se valgono ancora. Si ricontrolla anche dopo: la cancellazione puo' arrivare durante la scrittura.
+    /// Writes the voice prints if still valid. Checked again afterwards: deletion can arrive during the write.
     private func scriviVoci(_ voci: VociRiunione, in cartella: URL, se valide: @MainActor () -> Bool) async {
         guard valide() else { return }
         await Self.scriviFileVoci(voci, in: cartella)
         if !valide() { await Self.cancellaFileVoci(in: cartella) }
     }
 
-    // MARK: file delle voci, fuori dal main
+    // MARK: voice files, off the main actor
 
-    /// Una modifica alla volta: un «no» legge e riscrive il file, e non deve perdere quello di un attimo prima ne' rifare un file cancellato.
+    /// One change at a time: a "no" reads and rewrites the file, and must not lose the previous one or recreate a deleted file.
     private nonisolated static let bloccoVoci = NSLock()
 
     private nonisolated static func leggiVoci(in cartella: URL) async -> VociRiunione? { VociRiunione.leggi(in: cartella) }
@@ -443,7 +443,7 @@ public final class TrascrizioneRiunioni {
 
     private nonisolated static func tratti(_ battute: [Battuta]) async -> [Int: [TrattoVoce]] { ConfrontoVoci.tratti(da: battute) }
 
-    /// I tratti di una riunione gia' trascritta. Nil se il testo o i tempi mancano, o non combaciano.
+    /// The stretches of an already transcribed meeting. Nil if text or timings are missing, or don't match.
     private nonisolated static func trattiSalvati(testo: String, cartella: URL, persone: [String: String]) async -> [Int: [TrattoVoce]]? {
         guard let markdown = try? String(contentsOf: URL(fileURLWithPath: testo), encoding: .utf8) else { return nil }
         if let dati = try? Data(contentsOf: cartella.appendingPathComponent(TempiBattuta.nomeFile)),
@@ -451,11 +451,11 @@ public final class TrascrizioneRiunioni {
            let precisi = ConfrontoVoci.tratti(markdown: markdown, tempi: tempi, persone: persone) {
             return precisi
         }
-        // Riunioni trascritte prima dei tempi parola per parola, o con il testo corretto a mano: bastano gli inizi delle battute.
+        // Meetings transcribed before word-by-word timings, or with hand-corrected text: line starts are enough.
         return ConfrontoVoci.tratti(markdown: markdown, persone: persone)
     }
 
-    /// Nil se l'audio non si espande o il calcolo non riesce.
+    /// Nil if the audio can't be expanded or the computation fails.
     private nonisolated static func impronte(_ audio: URL, tratti: [Int: [TrattoVoce]], calcolatore: any CalcolatoreImpronte,
                                              temporanea: URL, espandi: Conversione) async -> [Int: [Float]]? {
         let fm = FileManager.default
@@ -465,9 +465,9 @@ public final class TrascrizioneRiunioni {
         return try? await calcolatore.impronte(wav: wav, tratti: tratti)
     }
 
-    // MARK: nome
+    // MARK: name
 
-    /// Da' un nome alla riunione; vuoto lo toglie. Se il testo c'e' gia', il file prende il nome nuovo e il titolo dentro cambia.
+    /// Names the meeting; empty removes it. If the text exists, the file takes the new name and its title changes.
     public func rinomina(_ id: UUID, nome: String) async {
         guard let riunione = await cerca(id) else { return }
         let pulito = Riunione.nomePulito(nome)
@@ -482,8 +482,8 @@ public final class TrascrizioneRiunioni {
         suCambio?()
     }
 
-    /// Porta nel file gia' scritto il nome e le persone che la riunione ha adesso.
-    /// Mentre si trascrive il file non c'e' ancora, o sta per essere riscritto: li prende al salvataggio.
+    /// Brings into the already written file the name and people the meeting has now.
+    /// While transcribing, the file doesn't exist yet or is about to be rewritten: it takes them on save.
     private func aggiornaTesto(_ id: UUID, personePrima: [String: String]?) async {
         guard testoInArrivo != id, let attuale = await cerca(id), attuale.trascrizione == .fatta, let percorso = attuale.testo else { return }
         let registro = await archivio.cartella(per: id).appendingPathComponent(Self.nomeRegistro)
@@ -495,10 +495,10 @@ public final class TrascrizioneRiunioni {
         if let nuovo, nuovo.path != percorso { try? await archivio.spostaTesto(id, testo: nuovo.path) }
     }
 
-    // MARK: esiti
+    // MARK: outcomes
 
-    /// Applica cio' che un altro programma ha ricavato dal testo: i nomi delle persone, e il titolo se la riunione non ha un nome.
-    /// Restituisce falso se l'esito non riguarda nessuna riunione o e' gia' stato applicato.
+    /// Applies what another program derived from the text: people's names, and the title if the meeting has no name.
+    /// Returns false if the outcome matches no meeting or has already been applied.
     @discardableResult
     public func applica(_ esito: EsitoRiunione) async -> Bool {
         guard let riunione = await archivio.riunioni().first(where: { $0.codice == esito.riunione.lowercased() }),
@@ -506,7 +506,7 @@ public final class TrascrizioneRiunioni {
         let id = riunione.id
         do {
             try await archivio.registraEsito(id, persone: esito.personePulite, versione: esito.versione)
-            // Un nome dato dalla persona o dal calendario non si tocca.
+            // A name given by the user or the calendar is left alone.
             if riunione.nome == nil, let titolo = esito.titolo.flatMap(Riunione.nomePulito) {
                 try await archivio.rinomina(id, nome: titolo)
             }
@@ -518,8 +518,8 @@ public final class TrascrizioneRiunioni {
         return true
     }
 
-    /// Il nome dato a mano a una persona della riunione: vale per tutte le sue battute, nel file e nell'archivio.
-    /// La versione dell'esito non cambia: un riconoscimento che arriva dopo da fuori puo' ancora correggerlo.
+    /// Name given by hand to a person in the meeting: applies to all their lines, in the file and in the store.
+    /// The outcome version doesn't change: an identification arriving later from outside can still correct it.
     public func rinominaPersona(_ id: UUID, numero: Int, nome: String) async {
         guard let riunione = await archivio.riunioni().first(where: { $0.id == id }) else { return }
         let pulito = EsitoRiunione(riunione: riunione.codice, versione: 0, persone: [String(numero): nome]).personePulite
@@ -534,8 +534,8 @@ public final class TrascrizioneRiunioni {
         suCambio?()
     }
 
-    /// Corregge una battuta nel file: il testo, chi parla, o tutti e due. Da li' il file conta come toccato a mano:
-    /// una nuova trascrizione ne scrive un altro e le correzioni restano. Falso se il file non si e' potuto scrivere.
+    /// Corrects a line in the file: text, speaker, or both. From then on the file counts as hand-edited:
+    /// a new transcription writes another one and the corrections stay. False if the file couldn't be written.
     @discardableResult
     public func correggi(_ id: UUID, riga: Int, testo: String? = nil, chi: String? = nil) async -> Bool {
         guard testoInArrivo != id, let riunione = await cerca(id), riunione.trascrizione == .fatta, let percorso = riunione.testo else { return false }
@@ -547,8 +547,8 @@ public final class TrascrizioneRiunioni {
         return scritto
     }
 
-    /// Legge e applica gli esiti lasciati in `cartella`, un file JSON per riunione, e li toglie.
-    /// Un file che non si legge si toglie lo stesso: chi l'ha scritto lo riscrive intero, con file temporaneo e rename.
+    /// Reads and applies the outcomes left in `cartella`, one JSON file per meeting, and removes them.
+    /// An unreadable file is removed anyway: its writer rewrites it whole, with a temporary file and rename.
     public func leggiEsiti(in cartella: URL) async {
         let fm = FileManager.default
         guard let file = try? fm.contentsOfDirectory(at: cartella, includingPropertiesForKeys: nil) else { return }
@@ -565,14 +565,14 @@ public final class TrascrizioneRiunioni {
         do {
             try await archivio.aggiorna(id, trascrizione: .fallita, errore: messaggio)
         } catch {
-            // Sparita durante il lavoro: si scarta in silenzio.
+            // Gone during the work: silently discarded.
             guard await cerca(id) != nil else { return }
         }
         suCambio?()
         avviso(messaggio, errore: true)
     }
 
-    /// Solo a testo salvato: i WAV della cartella della riunione diventano m4a. Se non riesce il WAV resta, senza avviso.
+    /// Only once the text is saved: the WAVs in the meeting folder become m4a. On failure the WAV stays, no notice.
     private func comprimiTracce(_ id: UUID) async {
         let cartella = await archivio.cartella(per: id).resolvingSymlinksInPath().path
         var cambiato = false
@@ -593,7 +593,7 @@ public final class TrascrizioneRiunioni {
 
     private func avviso(_ testo: String, errore: Bool) { suAvviso?(testo, errore) }
 
-    // MARK: lavoro fuori dal main
+    // MARK: work off the main actor
 
     private enum ErroreGiro: Error {
         case audioMancante, motoreFermo, nonRiuscita, scrittura
@@ -615,9 +615,9 @@ public final class TrascrizioneRiunioni {
     private struct Prodotto: Sendable {
         let markdown: String
         let senzaTurni: Bool
-        /// I tempi delle parole, battuta per battuta, gia' pronti per il disco.
+        /// Word timings, line by line, ready for disk.
         var tempi: Data? = nil
-        /// Le battute e il WAV di sistema dato al motore: da qui le impronte delle voci.
+        /// The lines and the system WAV given to the engine: the voice prints come from these.
         let battute: [Battuta]
         let wavSistema: URL?
     }
@@ -647,7 +647,7 @@ public final class TrascrizioneRiunioni {
             } catch {
                 return .failure(.delMotore(error))
             }
-            // Se il volume non si legge le parole restano tutte.
+            // If the volume can't be read, all words are kept.
             if let livelli = try? LivelloParole.picchi(altri, audio: wav) {
                 altri = ComponiRiunione.senzaSottofondo(altri, livelli: livelli)
             }
@@ -667,7 +667,7 @@ public final class TrascrizioneRiunioni {
             var daTrascrivere = wav
             if let wavSistema {
                 let separato = temporanea.appendingPathComponent("microfono-separato.wav")
-                // Se la separazione non riesce si usa il microfono intero: perdere la voce di chi registra e' peggio dei doppioni.
+                // If separation fails, use the whole microphone: losing the recording user's voice is worse than duplicates.
                 if (try? await separatore.separa(microfono: wav, sistema: wavSistema, uscita: separato)) != nil {
                     daTrascrivere = separato
                 }
@@ -688,7 +688,7 @@ public final class TrascrizioneRiunioni {
         return .success(Prodotto(markdown: markdown, senzaTurni: senzaTurni, tempi: tempi, battute: battute, wavSistema: wavSistema))
     }
 
-    /// Il WAV da dare al motore: quello dell'archivio, o l'm4a espanso nella cartella temporanea. Nil se l'espansione fallisce.
+    /// The WAV to give the engine: the stored one, or the m4a expanded into the temporary folder. Nil if expansion fails.
     private nonisolated static func comeWAV(_ url: URL, traccia: Traccia, in temporanea: URL, espandi: Conversione) async -> URL? {
         guard url.pathExtension.lowercased() == "m4a" else { return url }
         let uscita = temporanea.appendingPathComponent("\(traccia.rawValue).wav")
@@ -700,7 +700,7 @@ public final class TrascrizioneRiunioni {
         }
     }
 
-    // MARK: file di testo
+    // MARK: text files
 
     private struct Registro: Codable {
         let testo: String
@@ -709,7 +709,7 @@ public final class TrascrizioneRiunioni {
 
     private struct Scritto: Sendable {
         let url: URL
-        /// Falso se ha riscritto il file di una trascrizione precedente.
+        /// False if it rewrote the file of a previous transcription.
         let nuovo: Bool
     }
 
@@ -719,7 +719,7 @@ public final class TrascrizioneRiunioni {
         return pulito.isEmpty ? "Riunione" : pulito
     }
 
-    /// Scrive il Markdown in modo atomico con permessi 0600. Nil se la cartella non e' scrivibile.
+    /// Writes the Markdown atomically with 0600 permissions. Nil if the folder isn't writable.
     private nonisolated static func scriviTesto(_ markdown: String, cartella: URL, nome: String, precedente: String?,
                                                 registro: URL) -> Scritto? {
         let fm = FileManager.default
@@ -730,7 +730,7 @@ public final class TrascrizioneRiunioni {
         } catch {
             return nil
         }
-        // Dopo `link` toglie il nome in piu', dopo `rename` non trova niente: in ogni caso non resta.
+        // After `link` it removes the extra name, after `rename` it finds nothing: either way it doesn't stay.
         defer { unlink(provvisorio.path) }
         do {
             try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: provvisorio.path)
@@ -754,8 +754,8 @@ public final class TrascrizioneRiunioni {
         return scritto
     }
 
-    /// Riscrive il titolo nel testo e gli da' il nome nuovo, nella cartella dove sta. Nil se il file non c'e' o non si scrive:
-    /// in quel caso resta com'era.
+    /// Rewrites the title in the text and gives it the new name, in its folder. Nil if the file is missing or can't be written:
+    /// in that case it stays as it was.
     private nonisolated static func rinominaTesto(_ percorso: String, nome: String, riunione: Riunione,
                                                   personePrima: [String: String]?, registro: URL) -> URL? {
         let fm = FileManager.default
@@ -764,7 +764,7 @@ public final class TrascrizioneRiunioni {
         guard let attributi = try? fm.attributesOfItem(atPath: vecchio.path),
               (attributi[.type] as? FileAttributeType) == .typeRegular,
               let dati = try? Data(contentsOf: vecchio), let testo = String(data: dati, encoding: .utf8) else { return nil }
-        // Se nessuno l'ha toccato dopo la trascrizione resta riscrivibile anche col nome nuovo.
+        // If nobody touched it after transcription, it stays rewritable under the new name too.
         let intatto = riscrivibile(percorso, cartella: cartella, registro: registro) != nil
 
         let provvisorio = cartella.appendingPathComponent(".\(UUID().uuidString).voce-provvisorio")
@@ -793,7 +793,7 @@ public final class TrascrizioneRiunioni {
         return nuovo
     }
 
-    /// Riscrive il file con la battuta corretta, in modo atomico. Vero anche quando non c'era niente da cambiare.
+    /// Rewrites the file with the corrected line, atomically. True also when there was nothing to change.
     private nonisolated static func correggiTesto(_ percorso: String, riga: Int, testo: String?, chi: String?, registro: URL) -> Bool {
         let fm = FileManager.default
         let file = URL(fileURLWithPath: percorso)
@@ -813,12 +813,12 @@ public final class TrascrizioneRiunioni {
             return false
         }
         guard rename(provvisorio.path, file.path) == 0 else { return false }
-        // Senza il registro il file non e' piu' «quello scritto dalla trascrizione»: nessuno ci passa sopra.
+        // Without the record the file is no longer "the one written by transcription": nobody overwrites it.
         try? fm.removeItem(at: registro)
         return true
     }
 
-    /// Primo nome libero tra `nome.md`, `nome 2.md`, `nome 3.md`…: `link` fallisce se il nome esiste, quindi non sovrascrive mai.
+    /// First free name among `name.md`, `name 2.md`, `name 3.md`…: `link` fails if it exists, so it never overwrites.
     private nonisolated static func collegaNuovo(_ provvisorio: URL, cartella: URL, nome: String) -> URL? {
         let fm = FileManager.default
         for n in 1...10_000 {
@@ -826,14 +826,14 @@ public final class TrascrizioneRiunioni {
             if link(provvisorio.path, destinazione.path) == 0 { return destinazione }
             let codice = errno
             if codice == EEXIST { continue }
-            // Volume senza link fisici: controllo e poi rinomina.
+            // Volume without hard links: check, then rename.
             if (try? fm.attributesOfItem(atPath: destinazione.path)) != nil { continue }
             return rename(provvisorio.path, destinazione.path) == 0 ? destinazione : nil
         }
         return nil
     }
 
-    /// Il file della trascrizione precedente, se e' ancora nella cartella attuale e nessuno l'ha modificato dopo.
+    /// The previous transcription's file, if still in the current folder and nobody has modified it since.
     private nonisolated static func riscrivibile(_ precedente: String?, cartella: URL, registro: URL) -> URL? {
         guard let precedente else { return nil }
         let url = URL(fileURLWithPath: precedente)
@@ -848,7 +848,7 @@ public final class TrascrizioneRiunioni {
         return url
     }
 
-    /// Ricorda accanto alla riunione quando il testo e' stato scritto, per riconoscere le modifiche a mano.
+    /// Records next to the meeting when the text was written, to recognize manual edits.
     private nonisolated static func registra(_ testo: URL, in registro: URL) {
         let fm = FileManager.default
         guard let attributi = try? fm.attributesOfItem(atPath: testo.path),

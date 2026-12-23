@@ -1,28 +1,28 @@
 import Foundation
 import Observation
 
-/// Tiene il giro di una riunione: chiede, registra le due tracce, chiude.
-/// I comandi (eventi delle chiamate, risposte, avvio e fermo) si elaborano uno alla volta nell'ordine di arrivo;
-/// gli eventi delle tracce arrivano in una fila a parte e diventano solo avvisi.
+/// Runs the cycle of a meeting: asks, records the two tracks, closes.
+/// Commands (call events, answers, start and stop) are processed one at a time in arrival order;
+/// track events arrive on a separate queue and only become notices.
 @MainActor @Observable
 public final class CoordinatoreRiunioni {
     public private(set) var stato: StatoRiunioni = .nessuna
     public private(set) var riunioni: [Riunione] = []
     public private(set) var spazio: Int64 = 0
-    /// Nil finche' non si riesce a leggere dalla chiamata. In muto la voce di chi registra non si scrive.
+    /// Nil until it can be read from the call. While muted, the recording user's voice isn't written.
     public private(set) var inMuto: Bool?
-    /// La chiamata risulta in muto ma il microfono sente parlare: forse il muto e' letto male. Chi registra decide.
+    /// The call shows as muted but the microphone hears speech: mute may be misread. The recording user decides.
     public private(set) var sospettoMuto = false
     @ObservationIgnored private var sospetto = SospettoMuto()
-    /// Scelta di chi registra per questa riunione: il muto letto dalla chiamata non conta piu'.
+    /// The recording user's choice for this meeting: the mute read from the call no longer counts.
     @ObservationIgnored private var mutoIgnorato = false
-    /// La registrazione in corso e' in pausa: le tracce scrivono silenzio.
+    /// The current recording is paused: the tracks write silence.
     public private(set) var inPausa = false
-    /// Pausa e volume delle tracce, condivisi con i registratori.
+    /// Pause and volume of the tracks, shared with the recorders.
     @ObservationIgnored public let controllo: ControlloTracce
-    /// Avvisi brevi per l'indicatore: testo e se e' un errore.
+    /// Short notices for the indicator: text and whether it's an error.
     @ObservationIgnored public var suAvviso: ((String, Bool) -> Void)?
-    /// Una riunione e' stata chiusa e salvata.
+    /// A meeting has been closed and saved.
     @ObservationIgnored public var suSalvata: (() -> Void)?
 
     @ObservationIgnored private let microfono: any RegistratoreTraccia
@@ -38,26 +38,26 @@ public final class CoordinatoreRiunioni {
     }
 
     @ObservationIgnored private var coda: Task<Void, Never>?
-    /// La riunione dalla creazione nell'archivio fino alla chiusura dei file.
+    /// The meeting from its creation in the store until the files are closed.
     @ObservationIgnored private var corrente: Riunione?
-    /// La chiamata che si sta registrando; nil se avviata a mano.
+    /// The call being recorded; nil if started by hand.
     @ObservationIgnored private var chiamataCorrente: Chiamata?
-    /// Istante zero delle tracce della riunione in corso.
+    /// Time zero of the current meeting's tracks.
     @ObservationIgnored private var origineCorrente: OrigineTempo?
-    /// Secondi dall'inizio in cui e' cominciata la pausa in corso.
+    /// Seconds from the start at which the current pause began.
     @ObservationIgnored private var inizioPausa: TimeInterval?
-    /// Chiamate aperte a cui la domanda e' gia' stata fatta: non si richiede finche' non finiscono.
+    /// Open calls already asked about: not asked again until they end.
     @ObservationIgnored private var chieste: Set<String> = []
-    /// Chiamate arrivate mentre si era occupati, ancora aperte e mai chieste.
+    /// Calls that arrived while busy, still open and never asked about.
     @ObservationIgnored private var inSospeso: [Chiamata] = []
     @ObservationIgnored private var sessioni = 0
-    /// Sessione delle tracce in corso: gli eventi di altre sessioni si ignorano.
+    /// Session of the current tracks: events from other sessions are ignored.
     @ObservationIgnored private var sessioneAttiva: Int?
     @ObservationIgnored private var tracceAttive: Set<Traccia> = []
     @ObservationIgnored private var attivita: (any NSObjectProtocol)?
     @ObservationIgnored private var sorveglianza: Task<Void, Never>?
 
-    /// Riprova la traccia che non e' partita; restituisce se alla fine e' partita.
+    /// Retries the track that didn't start; returns whether it started in the end.
     @ObservationIgnored private var recupero: (traccia: Traccia, lavoro: Task<Bool, Never>)?
     @ObservationIgnored private let attesaRecupero: Duration
     @ObservationIgnored private let lettoreMuto: (any LettoreMuto)?
@@ -86,7 +86,7 @@ public final class CoordinatoreRiunioni {
         self.archivio = archivio
         let (flusso, segnali) = AsyncStream.makeStream(of: Segnale.self)
         self.segnali = segnali
-        // Una fila sola per gli eventi di tutte le tracce: l'ordine di arrivo si mantiene.
+        // A single queue for the events of all tracks: arrival order is preserved.
         Task { [weak self] in
             for await segnale in flusso { self?.gestisci(segnale) }
         }
@@ -95,24 +95,24 @@ public final class CoordinatoreRiunioni {
 
     deinit { segnali.finish() }
 
-    // MARK: comandi
+    // MARK: commands
 
     public func ricevi(_ evento: EventoChiamata) { accoda(.chiamata(evento)) }
-    /// Risposta a `chiede`.
+    /// Answer to `chiede`.
     public func rispondi(registra: Bool) { accoda(.risposta(registra)) }
-    /// Risposta a `chiedeFine`.
+    /// Answer to `chiedeFine`.
     public func rispondiFine(ferma: Bool) { accoda(.rispostaFine(ferma)) }
-    /// Avvio a mano dal menu, senza chiamata rilevata.
+    /// Manual start from the menu, with no call detected.
     public func avviaAMano() { accoda(.aMano) }
     public func ferma() { accoda(.ferma) }
-    /// Ferma e butta la registrazione in corso: la cartella va nel Cestino, niente trascrizione.
+    /// Stops and discards the current recording: the folder goes to the Trash, no transcription.
     public func scarta() { accoda(.scarta) }
     public func pausa() { accoda(.pausa) }
     public func riprendi() { accoda(.riprendi) }
-    /// Segna il momento attuale: nel testo compare una riga all'ora giusta.
+    /// Marks the current moment: a line shows up in the text at the right time.
     public func segna() { accoda(.segna) }
 
-    /// Ferma e aspetta che i file siano chiusi: per l'uscita dall'app.
+    /// Stops and waits for the files to be closed: for quitting the app.
     public func fermaEAttendi() async {
         await accoda(.ferma).value
     }
@@ -125,7 +125,7 @@ public final class CoordinatoreRiunioni {
 
     public func cartella(per id: UUID) async -> URL { await archivio.cartella(per: id) }
 
-    /// I file audio che ci sono, per il riascolto: la tua voce e quella degli altri, allineate dal secondo zero.
+    /// The audio files that exist, for playback: your voice and the others', aligned from second zero.
     public func audio(per id: UUID) async -> [URL] {
         var file: [URL] = []
         for traccia in [Traccia.microfono, .sistema] {
@@ -134,15 +134,15 @@ public final class CoordinatoreRiunioni {
         return file
     }
 
-    /// I tempi delle parole di una riunione trascritta. Vuoto per le riunioni trascritte prima che si salvassero.
+    /// Word timings of a transcribed meeting. Empty for meetings transcribed before they were saved.
     public func tempi(per id: UUID) async -> [TempiBattuta] {
         let file = await archivio.cartella(per: id).appendingPathComponent(TempiBattuta.nomeFile)
         guard let dati = try? Data(contentsOf: file) else { return [] }
         return (try? JSONDecoder().decode([TempiBattuta].self, from: dati)) ?? []
     }
 
-    /// La forma d'onda di una riunione. La prima volta si calcola dall'audio (qualche secondo), poi si legge dal disco.
-    /// Una alla volta: leggere due tracce intere pesa. Nil se l'audio non c'e'.
+    /// The waveform of a meeting. Computed from the audio the first time (a few seconds), then read from disk.
+    /// One at a time: reading two whole tracks is heavy. Nil if there's no audio.
     public func onda(per id: UUID) async -> OndaRiunione? {
         let file = await archivio.cartella(per: id).appendingPathComponent(OndaRiunione.nomeFile)
         if let dati = try? Data(contentsOf: file), let onda = try? JSONDecoder().decode(OndaRiunione.self, from: dati) { return onda }
@@ -165,7 +165,7 @@ public final class CoordinatoreRiunioni {
         return await lavoro.value
     }
 
-    /// Porta nell'archivio una riunione registrata altrove. Poi la trascrizione la trova come le altre.
+    /// Brings into the store a meeting recorded elsewhere. Transcription then picks it up like the others.
     public func importa(_ tracce: ImportaRiunione.Tracce) async throws {
         do {
             _ = try await ImportaRiunione.importa(tracce, in: archivio)
@@ -181,7 +181,7 @@ public final class CoordinatoreRiunioni {
         spazio = await archivio.spazio()
     }
 
-    /// Aspetta che i comandi in fila siano finiti.
+    /// Waits for the queued commands to finish.
     func attendi() async {
         while true {
             let c = coda
@@ -251,14 +251,14 @@ public final class CoordinatoreRiunioni {
         }
     }
 
-    // MARK: chiamate
+    // MARK: calls
 
     private func iniziata(_ c: Chiamata) {
         guard !chieste.contains(c.id) else { return }
         if case .nessuna = stato {
             chieste.insert(c.id)
             stato = .chiede(c)
-            // Trova gia' il pulsante del microfono: all'avvio la lettura e' immediata.
+            // Already finds the microphone button: at start the read is immediate.
             if let lettoreMuto { Task { _ = await lettoreMuto.inMuto(app: c.id) } }
         } else if !inSospeso.contains(where: { $0.id == c.id }) {
             inSospeso.append(c)
@@ -279,7 +279,7 @@ public final class CoordinatoreRiunioni {
         chieste.remove(c.id)
     }
 
-    /// Torna a `nessuna`; se c'e' una chiamata ancora aperta e mai chiesta, la chiede subito.
+    /// Goes back to `nessuna`; if a call is still open and never asked about, asks right away.
     private func tornaANessuna() {
         stato = .nessuna
         if let lettoreMuto { Task { await lettoreMuto.finita() } }
@@ -292,7 +292,7 @@ public final class CoordinatoreRiunioni {
         }
     }
 
-    // MARK: registrazione
+    // MARK: recording
 
     private func avvia(chiamata: Chiamata?) async {
         stato = .avvio
@@ -316,7 +316,7 @@ public final class CoordinatoreRiunioni {
         sessioneAttiva = sessione
         tracceAttive = [.microfono, .sistema]
 
-        // Prima delle tracce: chi entra in chiamata gia' in muto non viene registrato neanche all'inizio.
+        // Before the tracks: whoever joins a call already muted isn't recorded even at the start.
         if let lettoreMuto, let chiamata {
             segnaMuto(await lettoreMuto.inMuto(app: chiamata.id))
             ascoltaMuto(lettoreMuto, app: chiamata.id, sessione: sessione)
@@ -373,7 +373,7 @@ public final class CoordinatoreRiunioni {
     private func chiudi(scarta: Bool = false) async {
         guard let r = corrente else { return }
         stato = .chiude
-        // Da qui gli eventi delle tracce di questa riunione non contano piu'.
+        // From here on, track events of this meeting no longer count.
         sessioneAttiva = nil
         tracceAttive = []
         sorveglianza?.cancel()
@@ -383,12 +383,12 @@ public final class CoordinatoreRiunioni {
         if let recupero {
             self.recupero = nil
             recupero.lavoro.cancel()
-            // Un tentativo a meta' puo' riuscire dopo la prima `ferma`: si ferma di nuovo.
+            // An in-flight attempt may succeed after the first `ferma`: stop again.
             if await recupero.lavoro.value {
                 durata = max(durata, await registratore(di: recupero.traccia).ferma(a: host))
             }
         }
-        // Solo a file chiusi: le ultime parole dette in muto o in pausa non devono finire sul disco.
+        // Only once the files are closed: the last words said while muted or paused must not end up on disk.
         lasciaMuto()
         if inizioPausa != nil { await chiudiPausa(a: host) }
         controllo.azzera()
@@ -397,7 +397,7 @@ public final class CoordinatoreRiunioni {
             try? await archivio.elimina(r.id)
             avviso("Registrazione eliminata", errore: false)
         } else if durata < Self.durataMinima {
-            // L'archivio non elimina una riunione ancora in corso: prima si chiude.
+            // The store doesn't delete a meeting still in progress: close it first.
             try? await archivio.chiudi(r.id, durata: durata)
             try? await archivio.elimina(r.id)
         } else {
@@ -413,7 +413,7 @@ public final class CoordinatoreRiunioni {
         if !scarta, durata >= Self.durataMinima { suSalvata?() }
     }
 
-    /// Chiude la pausa in corso all'istante `host` e la scrive nell'archivio.
+    /// Closes the current pause at instant `host` and writes it to the store.
     private func chiudiPausa(a host: UInt64) async {
         let inizio = inizioPausa
         inizioPausa = nil
@@ -425,7 +425,7 @@ public final class CoordinatoreRiunioni {
         try? await archivio.aggiungiPausa(r.id, Pausa(inizio: inizio, fine: fine))
     }
 
-    /// Ferma le due tracce allo stesso istante e restituisce la durata della piu' lunga.
+    /// Stops both tracks at the same instant and returns the duration of the longer one.
     private func fermaTracce(a host: UInt64) async -> TimeInterval {
         let mic = microfono, sis = sistema
         async let durataMicrofono = mic.ferma(a: host)
@@ -436,8 +436,8 @@ public final class CoordinatoreRiunioni {
 
     private func registratore(di traccia: Traccia) -> any RegistratoreTraccia { traccia == .microfono ? microfono : sistema }
 
-    /// Una traccia non partita (permesso ancora da dare, cuffie che cambiano modalita') si riprova per tutta la riunione:
-    /// l'origine e' la stessa, quindi la parte persa diventa silenzio e il resto e' al minuto giusto.
+    /// A track that didn't start (permission still to grant, headphones switching mode) is retried all meeting long:
+    /// the origin is the same, so the lost part becomes silence and the rest lands on the right minute.
     private func recupera(_ traccia: Traccia, su file: URL, origine: OrigineTempo, sessione: Int) {
         let segnali = self.segnali, attesa = attesaRecupero, registratore = registratore(di: traccia)
         recupero = (traccia, Task { [weak self] in
@@ -472,7 +472,7 @@ public final class CoordinatoreRiunioni {
         attivita = nil
     }
 
-    /// Ogni minuto guarda lo spazio libero; sotto la soglia avvisa una volta sola per riunione.
+    /// Checks free space every minute; below the threshold it warns only once per meeting.
     private func sorveglia(_ sessione: Int) {
         sorveglianza?.cancel()
         sorveglianza = Task { [weak self] in
@@ -489,7 +489,7 @@ public final class CoordinatoreRiunioni {
         }
     }
 
-    // MARK: muto
+    // MARK: mute
 
     private func ascoltaMuto(_ lettore: any LettoreMuto, app: String, sessione: Int) {
         ascoltoMuto?.cancel()
@@ -512,14 +512,14 @@ public final class CoordinatoreRiunioni {
         }
     }
 
-    /// Se non si legge resta l'ultimo stato: con la scheda della chiamata nascosta il pulsante sparisce, il muto no.
+    /// If unreadable, the last state stays: with the call tab hidden the button disappears, the mute doesn't.
     private func segnaMuto(_ letto: Bool?) {
         guard !mutoIgnorato, let letto, letto != inMuto else { return }
         interruttore.imposta(letto)
         inMuto = letto
     }
 
-    /// In muto con una voce nel microfono mentre gli altri tacciono: dopo qualche secondo si avvisa, una volta.
+    /// Muted with a voice in the microphone while the others are silent: after a few seconds it warns, once.
     private func controllaSospetto() {
         guard inMuto == true, !inPausa, !mutoIgnorato else { sospetto = SospettoMuto(); return }
         let scattato = sospetto.passo(microfono: controllo.livelloInMuto, sistema: controllo.livello(.sistema),
@@ -530,7 +530,7 @@ public final class CoordinatoreRiunioni {
         }
     }
 
-    /// Chi registra dice che non e' in muto: da qui alla fine della riunione la sua voce si registra sempre.
+    /// The recording user says they aren't muted: until the meeting ends their voice is always recorded.
     public func registraComunque() {
         guard sospettoMuto || inMuto == true else { return }
         mutoIgnorato = true
@@ -549,13 +549,13 @@ public final class CoordinatoreRiunioni {
         inMuto = nil
     }
 
-    // MARK: eventi delle tracce
+    // MARK: track events
 
     private func gestisci(_ segnale: Segnale) {
         guard segnale.sessione == sessioneAttiva, tracceAttive.contains(segnale.traccia) else { return }
         switch (segnale.evento, segnale.traccia) {
         case (.muta, .sistema): avviso("Da 2 minuti non sento gli altri: controlla l'audio", errore: true)
-        // Il microfono muto e' normale: chi registra puo' stare zitto.
+        // A silent microphone is normal: the recording user may be keeping quiet.
         case (.muta, .microfono): break
         case (.persa, .microfono): avviso("Microfono perso: provo a riprenderlo", errore: true)
         case (.persa, .sistema): avviso("Audio di sistema perso: provo a riprenderlo", errore: true)

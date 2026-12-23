@@ -22,7 +22,7 @@ struct VoceApp: App {
 
 @MainActor
 final class Delegato: NSObject, NSApplicationDelegate {
-    /// Prima di montare qualcosa, una seconda copia di Voce esce.
+    /// Before mounting anything, a second copy of Staysaid quits.
     private(set) lazy var ambiente: Ambiente = {
         if Anteprime.richieste == nil {
             IstanzaUnica.esciSeGiaAperta()
@@ -39,7 +39,7 @@ final class Delegato: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Anche lanciata fuori dal pacchetto: niente icona nel Dock.
+        // Even when launched outside the bundle: no Dock icon.
         NSApp.setActivationPolicy(.accessory)
         if let cartella = Anteprime.richieste {
             Task {
@@ -52,13 +52,13 @@ final class Delegato: NSObject, NSApplicationDelegate {
         ambiente.avvia()
         menuDestro.installa()
         Aggiornamenti.avvia()
-        // Primo avvio: senza modelli la finestra si apre da sola sulla preparazione.
+        // First launch: with no models the window opens by itself on the setup screen.
         let riapri = UserDefaults.standard.bool(forKey: "riapriFinestra")
         UserDefaults.standard.removeObject(forKey: "riapriFinestra")
         if ambiente.preparazione.aperta || riapri { finestra.mostra() }
     }
 
-    /// Con una riunione aperta si esce solo dopo aver chiuso i file; poi si fermano i motori. Al massimo 5 secondi.
+    /// With a meeting open, quit only after closing the files; then stop the engines. 5 seconds at most.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let ambiente = ambiente
         let risposta = RispostaUscita()
@@ -77,7 +77,7 @@ final class Delegato: NSObject, NSApplicationDelegate {
     }
 }
 
-/// Risponde all'uscita una volta sola, chiunque arrivi prima.
+/// Replies to the quit request only once, whoever gets there first.
 @MainActor
 private final class RispostaUscita {
     private var data = false
@@ -90,7 +90,7 @@ private final class RispostaUscita {
 }
 
 extension StatoRiunioni {
-    /// Si sta registrando una riunione: l'icona lo mostra.
+    /// A meeting is being recorded: the icon shows it.
     var staRegistrando: Bool {
         switch self {
         case .registra, .chiedeFine: true
@@ -98,7 +98,7 @@ extension StatoRiunioni {
         }
     }
 
-    /// Ci sono file da chiudere prima di uscire.
+    /// There are files to close before quitting.
     var haFileAperti: Bool {
         switch self {
         case .avvio, .registra, .chiedeFine, .chiude: true
@@ -114,7 +114,7 @@ extension StatoRiunioni {
     }
 }
 
-/// La finestra e' di AppKit: con `openWindow` un'app senza Dock al primo clic la lasciava dietro alle altre.
+/// The window is AppKit's: with `openWindow` an app without a Dock icon left it behind the others on first click.
 @MainActor
 final class FinestraPrincipale: NSObject, NSWindowDelegate {
     private let ambiente: Ambiente
@@ -122,28 +122,28 @@ final class FinestraPrincipale: NSObject, NSWindowDelegate {
 
     init(ambiente: Ambiente) { self.ambiente = ambiente }
 
-    /// Con un nome («impostazioni», «riunioni»…) la finestra si apre su quella sezione.
+    /// With a name («impostazioni», «riunioni»…) the window opens on that section.
     func mostra(sezione: String? = nil) {
         let f = finestra ?? crea()
         finestra = f
         if f.isMiniaturized { f.deminiaturize(nil) }
         NSApp.activate(ignoringOtherApps: true)
         f.makeKeyAndOrderFront(nil)
-        // Davanti anche se macOS non concede subito l'attivazione.
+        // In front even if macOS doesn't grant activation right away.
         f.orderFrontRegardless()
         if let sezione { NotificationCenter.default.post(name: .apriSezione, object: sezione) }
     }
 
     private func crea() -> NSWindow {
-        // La vista non mette limiti alla finestra: senza questo SwiftUI le impone la misura minima, ideale e massima
-        // del contenuto, che cambia a ogni sezione, e la finestra si allarga e si stringe da sola e non si ingrandisce a tutto schermo.
+        // The view sets no limits on the window: without this SwiftUI imposes the content's minimum, ideal and maximum
+        // size, which changes with each section, so the window resizes itself and can't go full screen.
         let ospite = NSHostingView(rootView: FinestraVoce(ambiente: ambiente))
         ospite.sizingOptions = []
         let f = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 660), styleMask: [.titled], backing: .buffered, defer: false)
         f.contentView = ospite
         f.title = "Staysaid"
         f.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
-        // Barra del titolo trasparente: i tre pallini stanno sopra la barra laterale.
+        // Transparent title bar: the three traffic lights sit on top of the sidebar.
         f.titlebarAppearsTransparent = true
         f.titleVisibility = .hidden
         f.isMovableByWindowBackground = true
@@ -154,13 +154,13 @@ final class FinestraPrincipale: NSObject, NSWindowDelegate {
         f.setContentSize(NSSize(width: 980, height: 660))
         f.contentMinSize = NSSize(width: 860, height: 540)
         f.center()
-        // Nome nuovo: posizione e misura salvate dalle finestre di prima non valgono piu'.
+        // New name: position and size saved by earlier windows no longer apply.
         f.setFrameAutosaveName("Vocely.colonne")
         f.delegate = self
         return f
     }
 
-    /// Solo per le anteprime: apre la finestra vera, cambia sezione e la ingrandisce, e stampa la misura a ogni passo.
+    /// Previews only: opens the real window, switches section and enlarges it, printing the size at each step.
     func provaMisura() async {
         mostra()
         guard let f = finestra else { return }
@@ -180,7 +180,7 @@ final class FinestraPrincipale: NSObject, NSWindowDelegate {
         f.close()
     }
 
-    /// Chiusa, la finestra si butta: le sue viste non devono lavorare a vuoto.
+    /// Once closed, the window is thrown away: its views must not work for nothing.
     func windowWillClose(_ notification: Notification) {
         finestra?.contentView = nil
         finestra = nil
@@ -203,12 +203,12 @@ private struct IconaStato: View {
 
 
 extension Notification.Name {
-    /// Chiede alla finestra di passare a una sezione; l'oggetto e' il suo nome.
+    /// Asks the window to switch to a section; the object is its name.
     static let apriSezione = Notification.Name("vocely.apriSezione")
 }
 
-/// Il menu che si apre con il tasto destro sull'icona nella barra dei menu.
-/// `MenuBarExtra` sente solo il clic sinistro: il destro si prende qui, guardando i clic sulla finestra della barra.
+/// The menu that opens on right click on the menu bar icon.
+/// `MenuBarExtra` only gets left clicks: the right one is caught here, by watching clicks on the bar's window.
 @MainActor
 final class MenuDestro: NSObject {
     private let ambiente: Ambiente

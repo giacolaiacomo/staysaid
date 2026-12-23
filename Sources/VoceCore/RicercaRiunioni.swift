@@ -1,27 +1,27 @@
 import Foundation
 
-/// Le battute di una riunione che contengono il testo cercato.
+/// The lines of a meeting that contain the searched text.
 public struct TrovataRiunione: Equatable, Sendable {
     public struct Brano: Identifiable, Equatable, Sendable {
         public var id: Int { riga.id }
         public let riga: TestoRiunione.Riga
-        /// Un pezzo della battuta intorno al punto trovato, su una riga sola.
+        /// A piece of the line around the match, on a single line.
         public let ritaglio: String
     }
 
-    /// Le prime, nell'ordine in cui sono state dette.
+    /// The first ones, in the order they were said.
     public let brani: [Brano]
-    /// Quante battute lo contengono in tutto.
+    /// How many lines contain it in total.
     public let totale: Int
 }
 
-/// Cerca dentro i testi delle riunioni. I file si rileggono solo quando cambiano: la persona li puo' correggere a mano.
+/// Searches inside meeting texts. Files are reread only when they change: the user may edit them by hand.
 public actor RicercaRiunioni {
     private var letti: [String: (modifica: Date, testo: TestoRiunione)] = [:]
 
     public init() {}
 
-    /// Per ogni riunione con un testo, le battute che contengono `cercato` (senza badare a maiuscole e accenti).
+    /// For each meeting with a text, the lines containing `cercato` (ignoring case and accents).
     public func cerca(_ cercato: String, in riunioni: [Riunione], brani massimo: Int = 3) -> [UUID: TrovataRiunione] {
         let cercato = cercato.trimmingCharacters(in: .whitespaces)
         guard cercato.count >= 2 else { return [:] }
@@ -44,7 +44,7 @@ public actor RicercaRiunioni {
         return totale == 0 ? nil : TrovataRiunione(brani: brani, totale: totale)
     }
 
-    /// Una quarantina di caratteri prima e un centinaio dopo, tagliati sugli spazi.
+    /// Some forty characters before and a hundred after, cut at spaces.
     static func ritaglio(_ testo: String, intorno punto: Range<String.Index>) -> String {
         var da = testo.index(punto.lowerBound, offsetBy: -40, limitedBy: testo.startIndex) ?? testo.startIndex
         var a = testo.index(punto.upperBound, offsetBy: 100, limitedBy: testo.endIndex) ?? testo.endIndex
@@ -68,8 +68,8 @@ public actor RicercaRiunioni {
 }
 
 extension TestoRiunione {
-    /// Il testo da incollare in un assistente (ChatGPT, Claude…): la richiesta di riassunto e sotto le battute.
-    /// Staysaid non manda niente: lo copia e basta.
+    /// The text to paste into an assistant (ChatGPT, Claude…): the summary request and the lines below it.
+    /// Staysaid sends nothing: it just copies it.
     public func perAssistente(titolo: String, richiesta: String) -> String {
         let battute = righe.compactMap { riga -> String? in
             guard let chi = riga.chi else { return nil }

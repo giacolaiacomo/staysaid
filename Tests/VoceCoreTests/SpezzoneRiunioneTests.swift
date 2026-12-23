@@ -5,7 +5,7 @@ import Testing
 @Suite struct SpezzoneRiunioneTests {
     private let cartella = FileManager.default.temporaryDirectory.appendingPathComponent("spezzone-\(UUID().uuidString)", isDirectory: true)
 
-    /// Dieci secondi di silenzio con un colpo breve a `istante`.
+    /// Ten seconds of silence with a short click at `istante`.
     private func riunione(colpoA istante: Double) throws -> URL {
         try FileManager.default.createDirectory(at: cartella, withIntermediateDirectories: true)
         var campioni = [Int16](repeating: 0, count: 160_000)
@@ -24,10 +24,10 @@ import Testing
         let uscita = cartella.appendingPathComponent("taglio.wav")
         try SpezzoneRiunione.taglia(wav, inizio: 4.8, fine: 5.5, in: uscita)
         let taglio = try LettoreWAV(uscita)
-        // 0,7 secondi di battuta piu' 0,3 prima e 0,3 dopo.
+        // 0.7 seconds of line plus 0.3 before and 0.3 after.
         #expect(taglio.campioni == 20_800)
         let campioni = try taglio.leggi(da: 0, quanti: taglio.campioni)
-        // Il colpo era a 5,0: nel taglio, che parte a 4,5, sta a mezzo secondo.
+        // The click was at 5.0: in the cut, which starts at 4.5, it sits at half a second.
         #expect(campioni.firstIndex { $0 > 0.5 } == 8_000)
     }
 
@@ -48,14 +48,14 @@ import Testing
         let primo = try #require(try FileManager.default.attributesOfItem(atPath: uscita.path)[.size] as? Int)
         #expect(primo > 0)
 
-        // La riunione ormai compressa: lo spezzone si taglia lo stesso, e il file di prima viene sostituito.
+        // The meeting is compressed by now: the clip is cut all the same, and the earlier file is replaced.
         let compressa = cartella.appendingPathComponent("sistema.m4a")
         try await AudioCompresso.comprimi(wav, in: compressa)
         try await SpezzoneRiunione.scrivi(da: compressa, inizio: 4, fine: 6, in: uscita)
         let riaperto = cartella.appendingPathComponent("riaperto.wav")
         try await AudioCompresso.espandi(uscita, in: riaperto)
         #expect(abs(try LettoreWAV(riaperto).durata - 2.6) < 0.15)
-        // La sorgente resta dov'e'.
+        // The source stays where it is.
         #expect(FileManager.default.fileExists(atPath: compressa.path))
     }
 }

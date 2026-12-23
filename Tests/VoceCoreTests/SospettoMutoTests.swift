@@ -2,7 +2,7 @@ import Testing
 @testable import VoceCore
 
 @Suite struct SospettoMutoTests {
-    /// Giri da 0,2 s, come il coordinatore.
+    /// 0.2 s ticks, like the coordinator.
     private func giri(_ n: Int, microfono: Float, sistema: Float, da stato: inout SospettoMuto) -> Bool {
         var scattato = false
         for _ in 0..<n { scattato = stato.passo(microfono: microfono, sistema: sistema, durata: 0.2) }
