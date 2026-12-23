@@ -60,6 +60,9 @@ public final class CoordinatoreRecap {
     /// Tells the views a recap may have changed on disk without the coordinator writing it (an assistant saved one).
     public func segnala() { giro += 1 }
 
+    /// Returns when nothing is queued or running any more.
+    public func attendi() async {}
+
     /// Stops everything and closes the model: the app is quitting.
     public func chiudi() async {}
 }

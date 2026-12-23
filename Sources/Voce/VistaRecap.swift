@@ -14,8 +14,8 @@ struct VistaRecap: View {
     let testo: TestoRiunione
     let recap: CoordinatoreRecap
     let pronto: ProntoRecap
-    /// Plays from the line with this `TestoRiunione.Riga.id`.
-    let ascolta: (Int) -> Void
+    /// Plays the audio from this second.
+    let ascolta: (TimeInterval) -> Void
     /// The colour of a speaker, from the label written in the transcript.
     let colore: (String) -> Color
 

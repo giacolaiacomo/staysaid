@@ -65,6 +65,28 @@ public struct RecapRiunione: Codable, Equatable, Sendable {
         try? FileManager.default.removeItem(at: cartella.appendingPathComponent(nomeFile))
     }
 
+    /// The recap after a speaker label changed («Persona 3» became «Marta»): the owner of each point and the label inside the sentences.
+    public func rinominato(da vecchio: String, a nuovo: String) -> RecapRiunione {
+        guard !vecchio.isEmpty, vecchio != nuovo else { return self }
+        var copia = self
+        copia.punti = punti.map { punto in
+            var p = punto
+            if p.chi == vecchio { p.chi = nuovo }
+            p.testo = Self.sostituisci(vecchio, con: nuovo, in: p.testo)
+            return p
+        }
+        copia.riassunto = riassunto.map { Self.sostituisci(vecchio, con: nuovo, in: $0) }
+        return copia
+    }
+
+    /// Whole-label replacement: «Persona 1» must not touch «Persona 12».
+    private static func sostituisci(_ vecchio: String, con nuovo: String, in testo: String) -> String {
+        let modello = "(?<![\\p{L}\\p{N}])" + NSRegularExpression.escapedPattern(for: vecchio) + "(?![\\p{L}\\p{N}])"
+        guard let regola = try? NSRegularExpression(pattern: modello) else { return testo }
+        return regola.stringByReplacingMatches(in: testo, range: NSRange(testo.startIndex..., in: testo),
+                                               withTemplate: NSRegularExpression.escapedTemplate(for: nuovo))
+    }
+
     /// SHA-256 of what was said, line by line. Speaker names stay out: giving «Persona 3» a name doesn't make a recap stale.
     public static func impronta(di testo: TestoRiunione) -> String {
         let detto = testo.righe.filter { $0.chi != nil }.map(\.testo).joined(separator: "\n")
@@ -163,4 +185,21 @@ public enum ModelliRecap {
 
     /// The model proposed for a Mac with this much memory: the precise one from 16 GB up, the light one below.
     public static func proposto(ramGB: Int) -> String { ramGB >= 16 ? preciso : leggero }
+}
+
+/// How a program running alongside Staysaid (the server for assistants) tells the app that a recap changed on disk.
+public enum SegnaleRecap {
+    private static let nome = Notification.Name("it.gianlucola.staysaid.recap")
+
+    public static func manda(_ id: UUID) {
+        DistributedNotificationCenter.default().postNotificationName(nome, object: id.uuidString, userInfo: nil, deliverImmediately: true)
+    }
+
+    /// Calls `azione` on the main queue with the meeting's id. Keep the returned token for as long as you listen.
+    public static func ascolta(_ azione: @escaping @Sendable (UUID) -> Void) -> any NSObjectProtocol {
+        DistributedNotificationCenter.default().addObserver(forName: nome, object: nil, queue: .main) { nota in
+            guard let testo = nota.object as? String, let id = UUID(uuidString: testo) else { return }
+            azione(id)
+        }
+    }
 }
