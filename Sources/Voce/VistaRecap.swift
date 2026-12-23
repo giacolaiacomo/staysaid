@@ -249,7 +249,8 @@ struct VistaRecap: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             azione(copiato ? "Copiato" : "Copia") { copia(recap) }
-            if letto?.pronto == .mac {
+            // With the recap off nothing may start the engine, even where a saved recap still shows.
+            if Scelte.recap && letto?.pronto == .mac {
                 azione("Rifai") { porte.coordinatore.chiedi(riunione.id) }
             }
         }
