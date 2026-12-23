@@ -161,11 +161,11 @@ struct Benvenuto: View {
 
     // MARK: intro
 
-    /// The voice lines cross the window, bend into the V, the vermilion withdraws and the text arrives.
+    /// The voice lines cross the window, bend into the S, the vermilion withdraws and the text arrives.
     private func anima() async {
         let passi: [(Duration, Animation)] = [
             (.milliseconds(250), .easeOut(duration: 0.9)),                               // 1: the lines draw themselves
-            (.milliseconds(1500), .timingCurve(0.65, 0, 0.35, 1, duration: 0.9)),        // 2: they become the V
+            (.milliseconds(1500), .timingCurve(0.65, 0, 0.35, 1, duration: 0.9)),        // 2: they become the S
             (.milliseconds(1150), .posa(0.95)),                                          // 3: the vermilion withdraws
             (.milliseconds(450), .posa(0.6)), (.milliseconds(220), .posa(0.6)),          // 4, 5: name and tagline
             (.milliseconds(260), .posa(0.6)), (.milliseconds(140), .posa(0.6)), (.milliseconds(140), .posa(0.6)),

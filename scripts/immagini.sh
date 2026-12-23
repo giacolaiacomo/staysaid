@@ -18,5 +18,5 @@ HTML
     cp "$B/$2.png" "docs/$2.png"
 }
 P=()
-for c in lettore:hero riunioni:meetings dettature:dictations impostazioni:settings dizionario:dictionary; do una "${c%%:*}" "${c##*:}" & P+=($!); done
+for c in lettore:hero riunioni:meetings dettature:dictations impostazioni:settings dizionario:dictionary cerca:search revisione:voices; do una "${c%%:*}" "${c##*:}" & P+=($!); done
 for p in "${P[@]}"; do wait "$p"; done

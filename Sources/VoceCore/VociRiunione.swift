@@ -87,7 +87,7 @@ public enum ConfrontoVoci {
         return prodotto / (normaA.squareRoot() * normaB.squareRoot())
     }
 
-    /// The segments of each «Persona N» from the freshly composed lines. See the brief for the `confronto` piece.
+    /// The segments of each «Persona N» from the freshly composed lines.
     public static func tratti(da battute: [Battuta]) -> [Int: [TrattoVoce]] {
         puliti(battute.map { battuta -> Intervento in
             if case .persona(let numero) = battuta.parlante { return (numero, battuta.inizio, battuta.fine) }
