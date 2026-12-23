@@ -21,7 +21,7 @@ Free, open source, and nothing you say leaves your Mac.
 <img src="https://img.shields.io/badge/runs-on%20your%20Mac-2ea44f" alt="Runs on your Mac">
 <img src="https://img.shields.io/badge/account-none-2ea44f" alt="No account">
 <img src="https://img.shields.io/badge/telemetry-none-2ea44f" alt="No telemetry">
-<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL%20v3-blue" alt="GPL v3"></a>
 
 </div>
 
@@ -44,7 +44,7 @@ Both run on your Mac with [Cohere Transcribe 2](https://huggingface.co/handy-com
 
 There are a lot of dictation apps and a lot of meeting notetakers. These are the reasons to pick this one.
 
-- **It is free, with no catch.** No subscription, no weekly word limit, no trial, no account. The licence is MIT.
+- **It is free, with no catch.** No subscription, no weekly word limit, no trial, no account.
 - **What you say stays on your Mac.** Dictations and meetings are transcribed by a local process. The code is open, so you don't have to take my word for it: [SECURITY.md](SECURITY.md) lists every network request the app makes.
 - **One app for both jobs.** The key you dictate with and the meeting recorder share the same model and the same dictionary. Teach it a name once and it is right everywhere.
 - **No bot joins your call.** Staysaid records on your Mac, asks before it starts, and stops recording your microphone while you are muted.
@@ -54,18 +54,22 @@ There are a lot of dictation apps and a lot of meeting notetakers. These are the
 
 ### How it compares
 
-| | Staysaid | Cloud dictation apps | Cloud meeting notetakers |
+| App | What it does | Where it transcribes | Price |
 |---|---|---|---|
-| Price | Free | Usually a subscription after a free limit | Usually a subscription after a free limit |
-| Account | None | Usually required | Required |
-| Where your audio goes | Nowhere | Their servers | Their servers |
-| Joins the call as a bot | No | – | Often |
-| Keeps the audio to listen back | Yes, on your Mac | – | Varies |
-| Recognises a speaker in a later meeting | Yes, on your Mac | – | Some, in the cloud |
-| Dictation and meetings in one app | Yes | Some | Rarely |
-| Open source | Yes, MIT | Rarely | Rarely |
+| **Staysaid** | Dictation and meetings | On your Mac | Free |
+| Wispr Flow | Dictation and notetaker | Cloud | Free with weekly limits, Pro $15/month |
+| Aqua Voice | Dictation and notetaker | Cloud | Free up to 2,000 words and 3 meetings, Pro $12/month |
+| superwhisper | Dictation and meetings | On device or cloud | Free dictation with local models, Pro $8.49/month |
+| MacWhisper | Dictation and meetings | On device, optional cloud | Free, Pro €64 once |
+| Granola | Meetings | Cloud | Free with 30 days of history, Business $14/month |
+| Otter | Meetings, with a bot that joins | Cloud | Free up to 300 minutes a month, Pro $16.99/month |
+| Jamie | Meetings | Cloud | Free up to 10 notes a month, Plus €25/month |
+| Handy | Dictation | On device | Free |
+| anarlog | Meetings, dictation in Pro | On device by default | Free, Pro $14/month |
 
-Staysaid is not the only app that works locally. [Handy](https://github.com/cjpais/Handy) is a good free dictation app, [anarlog](https://github.com/fastrepl/anarlog) and [Meetily](https://github.com/Zackriya-Solutions/meetily) are open-source meeting notetakers, and MacWhisper and superwhisper are polished commercial apps that run local models. What I could not find in one place is this combination: free and open source, dictation and meetings together, and speakers remembered across meetings without anything leaving the Mac. If you know an app that does all three, [tell me](https://github.com/giacolaiacomo/staysaid/issues/new).
+<sub>Prices and features as published on each product's own site on 23 December 2026. If something here is out of date, <a href="https://github.com/giacolaiacomo/staysaid/issues/new">tell me</a> and I will fix it.</sub>
+
+These are good apps, and some do things Staysaid does not: summaries written for you, Windows and phone versions, team sharing. What Staysaid gives you is everything on the paid tiers that matters for one person on a Mac (unlimited dictation, unlimited meetings, speakers remembered from one meeting to the next, the audio to check every line) with nothing to pay and nothing uploaded.
 
 The trade-off: Staysaid runs only on a Mac with Apple Silicon, and it does not write summaries itself. It hands the transcript to the assistant you already use.
 
@@ -196,4 +200,10 @@ Settings, **Help** tab: write what went wrong or what you'd like and press Send.
 
 ## Licence
 
-[MIT](LICENSE)
+Copyright © 2026 Gianluca Colaiacomo.
+
+Staysaid is free software under the [GNU General Public License, version 3](LICENSE). You can read it, change it and share it; if you distribute it, changed or not, you have to do it under the same licence and with the source.
+
+The name "Staysaid" and its logo are not covered by the licence: a modified version needs its own name and icon.
+
+Versions up to 0.20.0 were published under the MIT licence.
