@@ -77,6 +77,14 @@ import VoceCore
         #expect(domanda.sistema.hasPrefix("Estrai fatti"))
         #expect(domanda.massimo == 2000)
         #expect(try schema(domanda, elenco: "punti", chi: "chi") == ["Luca", "Marta", "nessuno"])
+        try ordine(domanda, ["\"tipo\":{", "\"testo\":{", "\"chi\":{", "\"riga\":{"])
+    }
+
+    /// The model writes the fields in the schema's order: kind and sentence come before person and line.
+    private func ordine(_ domanda: DomandaRecap, _ chiavi: [String]) throws {
+        let scritto = String(decoding: try #require(domanda.schema), as: UTF8.self)
+        let posti = try chiavi.map { try #require(scritto.range(of: $0)).lowerBound }
+        #expect(posti == posti.sorted())
     }
 
     @Test func domandaInInglese() throws {
@@ -84,6 +92,7 @@ import VoceCore
 
         #expect(domanda.richiesta.contains("Below is the whole of a meeting transcript"))
         #expect(try schema(domanda, elenco: "points", chi: "who") == ["Luca", "Marta", "nobody"])
+        try ordine(domanda, ["\"type\":{", "\"text\":{", "\"who\":{", "\"line\":{"])
     }
 
     // MARK: answers

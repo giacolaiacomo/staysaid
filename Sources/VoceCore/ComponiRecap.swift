@@ -195,6 +195,8 @@ public enum ComponiRecap {
         }
     }
 
+    /// Written by hand and not from a dictionary: the model writes the fields in the schema's order, and it must know
+    /// what kind of point it is writing and what it says before it picks a person and a line. Sorted keys would put the person first.
     private static func schema(nomi: [String], lingua: LinguaRecap) -> Data? {
         let italiano = lingua == .italiano
         let elenco = italiano ? "punti" : "points"
@@ -202,22 +204,17 @@ public enum ComponiRecap {
         let testo = italiano ? "testo" : "text"
         let chi = italiano ? "chi" : "who"
         let riga = italiano ? "riga" : "line"
-        let voce: [String: Any] = [
-            "type": "object",
-            "properties": [
-                tipo: ["type": "string", "enum": PuntoRecap.Tipo.allCases.map { nome($0, lingua: lingua) }],
-                testo: ["type": "string"],
-                chi: ["type": "string", "enum": nomi.sorted() + [italiano ? "nessuno" : "nobody"]],
-                riga: ["type": "integer"],
-            ],
-            "required": [tipo, testo, chi, riga],
-        ]
-        let radice: [String: Any] = [
-            "type": "object",
-            "properties": [elenco: ["type": "array", "items": voce]],
-            "required": [elenco],
-        ]
-        return try? JSONSerialization.data(withJSONObject: radice, options: [.sortedKeys])
+        func lista(_ voci: [String]) -> String? {
+            (try? JSONSerialization.data(withJSONObject: voci)).map { String(decoding: $0, as: UTF8.self) }
+        }
+        guard let tipi = lista(PuntoRecap.Tipo.allCases.map { nome($0, lingua: lingua) }),
+              let persone = lista(nomi.sorted() + [italiano ? "nessuno" : "nobody"]) else { return nil }
+        let voce = #"{"type":"object","properties":{""# + tipo + #"":{"type":"string","enum":"# + tipi
+            + #"},""# + testo + #"":{"type":"string"},""# + chi + #"":{"type":"string","enum":"# + persone
+            + #"},""# + riga + #"":{"type":"integer"}},"required":[""# + [tipo, testo, chi, riga].joined(separator: #"",""#) + #""]}"#
+        let radice = #"{"type":"object","properties":{""# + elenco + #"":{"type":"array","items":"# + voce
+            + #"}},"required":[""# + elenco + #""]}"#
+        return Data(radice.utf8)
     }
 
     // MARK: requests
