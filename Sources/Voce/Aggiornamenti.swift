@@ -1,8 +1,8 @@
 import AppKit
 import Sparkle
 
-/// Gli aggiornamenti di Staysaid: Sparkle legge l'elenco delle versioni dall'ultimo rilascio su GitHub,
-/// scarica quella nuova, ne controlla la firma e la installa. Fuori dal pacchetto (in sviluppo) non fa niente.
+/// Staysaid's updates: Sparkle reads the list of versions from the latest GitHub release,
+/// downloads the new one, checks its signature and installs it. Outside the bundle (in development) it does nothing.
 @MainActor
 enum Aggiornamenti {
     private static let controllore: SPUStandardUpdaterController? = {
@@ -10,12 +10,12 @@ enum Aggiornamenti {
         return SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
     }()
 
-    /// Da chiamare all'avvio: da qui Sparkle controlla da solo, una volta al giorno.
+    /// Call at launch: from here on Sparkle checks on its own, once a day.
     static func avvia() { _ = controllore }
 
     static var disponibili: Bool { controllore != nil }
 
-    /// Il controllo chiesto a mano: mostra sempre una risposta, anche «sei aggiornato».
+    /// The check requested by hand: it always shows an answer, even «you're up to date».
     static func controlla() {
         NSApp.activate(ignoringOtherApps: true)
         controllore?.checkForUpdates(nil)

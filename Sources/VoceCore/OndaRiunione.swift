@@ -1,19 +1,19 @@
 import Foundation
 
-/// La forma di una riunione in poche barre: quanto forte si parla e se parli tu o gli altri.
-/// Si calcola una volta dall'audio e si tiene accanto alle tracce.
+/// The shape of a meeting in a few bars: how loud the talking is and whether it's you or the others.
+/// Computed once from the audio and kept next to the tracks.
 public struct OndaRiunione: Codable, Equatable, Sendable {
     public static let nomeFile = "onda.json"
     public static let barre = 120
 
-    /// Da 0 a 1, una per barra.
+    /// From 0 to 1, one per bar.
     public let livelli: [Float]
-    /// Per ogni barra: li' parli soprattutto tu.
+    /// For each bar: it's mostly you speaking there.
     public let tu: [Bool]
 
     public init(livelli: [Float], tu: [Bool]) { self.livelli = livelli; self.tu = tu }
 
-    /// `microfono` e `sistema`: volume per finestra, come li da' `MiscelaRiunione.volumi`.
+    /// `microfono` and `sistema`: volume per window, as returned by `MiscelaRiunione.volumi`.
     public static func calcola(microfono: [Float], sistema: [Float]) -> OndaRiunione {
         let esito = MiscelaRiunione.calcola(microfono: microfono, sistema: sistema)
         let n = max(microfono.count, sistema.count)
@@ -29,7 +29,7 @@ public struct OndaRiunione: Codable, Equatable, Sendable {
             livelli.append(forte)
             tu.append(miei > loro)
         }
-        // In scala sulla barra piu' alta tra le normali; la radice rende leggibili anche le voci basse.
+        // Scaled to the tallest of the normal bars; the square root keeps quiet voices readable too.
         let alto = max(livelli.sorted()[livelli.count * 95 / 100], 1e-5)
         return OndaRiunione(livelli: livelli.map { (min(1, $0 / alto)).squareRoot() }, tu: tu)
     }

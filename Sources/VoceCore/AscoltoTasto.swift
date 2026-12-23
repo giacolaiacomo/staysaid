@@ -3,13 +3,13 @@ import CoreGraphics
 import Foundation
 import os
 
-/// `altro`: un altro tasto della tastiera. `puntatore`: clic o rotella.
+/// `altro`: another keyboard key. `puntatore`: click or scroll wheel.
 public enum EventoTasto: Equatable, Sendable { case commandDestroGiu, commandDestroGiuConMaiuscole, commandDestroSu, altro, puntatore, esc }
-/// `premuto`: il tasto e' sceso da solo. `tocco`: rilasciato subito. `tenuta`: rilasciato dopo averlo tenuto.
-/// `disturbo`: mentre era giu' e' arrivato un altro tasto, quindi era una scorciatoia e non una dettatura.
+/// `premuto`: the key went down on its own. `tocco`: released right away. `tenuta`: released after being held.
+/// `disturbo`: another key arrived while it was down, so it was a shortcut and not a dictation.
 public enum AzioneTasto: Equatable, Sendable { case premuto, tocco, tenuta, disturbo, annulla, ripeti }
 
-/// Il tasto della dettatura: un modificatore, riconosciuto dal codice e dal suo bit nei flag dell'evento.
+/// The dictation key: a modifier, recognized by its code and its bit in the event flags.
 public enum TastoDettatura: String, CaseIterable, Sendable, Identifiable {
     case commandDestro, optionDestro, controlDestro, fn
     public var id: Self { self }
@@ -23,7 +23,7 @@ public enum TastoDettatura: String, CaseIterable, Sendable, Identifiable {
         }
     }
 
-    /// Bit del dispositivo nei flag; per Fn il flag e' quello pubblico.
+    /// Device bit in the flags; for Fn the flag is the public one.
     var bit: UInt64 {
         switch self {
         case .commandDestro: 0x10
@@ -34,16 +34,16 @@ public enum TastoDettatura: String, CaseIterable, Sendable, Identifiable {
     }
 }
 
-/// Decide, senza eventi veri, quando Command destro e' stato toccato da solo.
+/// Decides, without real events, when right Command was tapped on its own.
 public struct MacchinaTasto: Sendable {
     public var annullaAttivo = false
-    /// Oltre questa durata la pressione non e' piu' un tocco.
+    /// Beyond this duration the press is no longer a tap.
     static let durataMassima: TimeInterval = 0.4
 
     private var premuto = false
     private var inizio: TimeInterval = 0
     private var disturbato = false
-    /// Il tasto e' sceso con Maiuscole gia' giu': un tocco cosi' rimette l'ultima dettatura, non ne comincia una.
+    /// The key went down with Shift already held: a tap like this reinserts the last dictation, it doesn't start one.
     private var conMaiuscole = false
 
     public init() {}
@@ -72,7 +72,7 @@ public struct MacchinaTasto: Sendable {
             disturbato = true
             return .disturbo
         case .puntatore:
-            // Clic e rotella contano come scorciatoia solo all'inizio: chi tiene il tasto per dettare puo' scorrere.
+            // Clicks and scroll count as a shortcut only at the start: someone holding the key to dictate may scroll.
             guard premuto, !disturbato, tempo - inizio <= Self.durataMassima else { return nil }
             disturbato = true
             return .disturbo
@@ -84,12 +84,12 @@ public struct MacchinaTasto: Sendable {
     }
 }
 
-// MARK: - Tap di sistema
+// MARK: - System tap
 
 private let codiceEsc: Int64 = 53
-/// I bit di dispositivo dei due tasti Maiuscole.
+/// The device bits of the two Shift keys.
 private let bitMaiuscole: UInt64 = 0x06
-/// Tutti i bit di dispositivo dei modificatori (Control, Maiuscole, Command, Option, destri e sinistri) piu' Fn.
+/// All the device bits of the modifiers (Control, Shift, Command, Option, right and left) plus Fn.
 private let bitModificatori: UInt64 = 0x207F | CGEventFlags.maskSecondaryFn.rawValue
 
 private func bit(_ tipo: CGEventType) -> CGEventMask { CGEventMask(1) << CGEventMask(tipo.rawValue) }
@@ -100,14 +100,14 @@ private let callbackTap: CGEventTapCallBack = { _, tipo, evento, info in
     return canale.gestisci(tipo, evento)
 }
 
-/// Stato condiviso tra thread del tap, supervisione e MainActor.
+/// State shared between the tap thread, supervision and MainActor.
 private final class Condiviso: @unchecked Sendable {
     let macchina = OSAllocatedUnfairLock(initialState: MacchinaTasto())
     let tasto = OSAllocatedUnfairLock(initialState: TastoDettatura.commandDestro)
     let invia = OSAllocatedUnfairLock<(@Sendable (AzioneTasto) -> Void)?>(initialState: nil)
 }
 
-/// Un tap con il suo thread e il suo run loop. Si crea, si ferma, non si riusa.
+/// A tap with its own thread and run loop. You create it, stop it, don't reuse it.
 private final class CanaleTap: @unchecked Sendable {
     private struct Interno {
         var porta: CFMachPort?
@@ -122,7 +122,7 @@ private final class CanaleTap: @unchecked Sendable {
 
     init(condiviso: Condiviso) { self.condiviso = condiviso }
 
-    /// Falso se il tap non si crea (manca Accessibilita').
+    /// False if the tap can't be created (Accessibility is missing).
     func avvia() -> Bool {
         let pronto = DispatchSemaphore(value: 0)
         let thread = Thread { [self] in corpo(pronto) }
@@ -152,7 +152,7 @@ private final class CanaleTap: @unchecked Sendable {
         interno.withLockUnchecked { $0.porta = porta; $0.runLoop = runLoop; $0.vivo = true }
         pronto.signal()
 
-        // A giri brevi: se ferma() arriva prima che il loop giri, il flag basta comunque.
+        // In short turns: if ferma() arrives before the loop runs, the flag is still enough.
         while !interno.withLockUnchecked({ $0.fermato }) {
             CFRunLoopRunInMode(.defaultMode, 1, false)
         }
@@ -173,7 +173,7 @@ private final class CanaleTap: @unchecked Sendable {
         if vivo { _ = finito.wait(timeout: .now() + 2) }
     }
 
-    /// Vero se il tap esiste ed e' acceso.
+    /// True if the tap exists and is enabled.
     func sano() -> Bool {
         guard let porta = interno.withLockUnchecked({ $0.vivo ? $0.porta : nil }) else { return false }
         return CGEvent.tapIsEnabled(tap: porta)
@@ -184,7 +184,7 @@ private final class CanaleTap: @unchecked Sendable {
         CGEvent.tapEnable(tap: porta, enable: true)
     }
 
-    /// Gira sul thread del tap: solo macchina a stati e invio, niente altro.
+    /// Runs on the tap thread: only the state machine and dispatch, nothing else.
     func gestisci(_ tipo: CGEventType, _ evento: CGEvent) -> Unmanaged<CGEvent>? {
         let passa = Unmanaged.passUnretained(evento)
         if tipo == .tapDisabledByTimeout || tipo == .tapDisabledByUserInput {
@@ -203,14 +203,14 @@ private final class CanaleTap: @unchecked Sendable {
     private func traduci(_ tipo: CGEventType, _ evento: CGEvent) -> EventoTasto? {
         switch tipo {
         case .flagsChanged:
-            // I nomi degli eventi dicono «Command destro», ma valgono per il tasto scelto.
+            // The event names say «right Command», but they apply to the chosen key.
             let tasto = condiviso.tasto.withLock { $0 }
             guard evento.getIntegerValueField(.keyboardEventKeycode) == tasto.codice else { return .altro }
             let flag = evento.flags.rawValue
             guard flag & tasto.bit != 0 else { return .commandDestroSu }
-            // Un altro modificatore gia' giu': e' una scorciatoia.
+            // Another modifier already down: it's a shortcut.
             let altri = flag & bitModificatori & ~tasto.bit
-            // Solo Maiuscole (sinistro o destro): e' il gesto che rimette l'ultima dettatura.
+            // Only Shift (left or right): it's the gesture that reinserts the last dictation.
             if altri != 0 { return altri & ~bitMaiuscole == 0 ? .commandDestroGiuConMaiuscole : .altro }
             return .commandDestroGiu
         case .keyDown:
@@ -223,11 +223,11 @@ private final class CanaleTap: @unchecked Sendable {
     }
 }
 
-/// Possiede il canale corrente, lo controlla ogni 5 secondi e lo ricrea se serve.
+/// Owns the current channel, checks it every 5 seconds and recreates it if needed.
 private final class MotoreTasto: @unchecked Sendable {
     let condiviso = Condiviso()
     private let coda = DispatchQueue(label: "voce.tasto.supervisione", qos: .userInteractive)
-    // Solo sulla coda.
+    // Only on the queue.
     private var canale: CanaleTap?
     private var timer: DispatchSourceTimer?
     private var voluto = false
@@ -268,7 +268,7 @@ private final class MotoreTasto: @unchecked Sendable {
     private func creaCanale() -> Bool {
         let nuovo = CanaleTap(condiviso: condiviso)
         guard nuovo.avvia() else { return false }
-        // Un tasto rimasto "premuto" dal vecchio canale non deve contare.
+        // A key left "pressed" by the old channel must not count.
         condiviso.macchina.withLock { stato in
             var pulita = MacchinaTasto()
             pulita.annullaAttivo = stato.annullaAttivo
@@ -301,7 +301,7 @@ private final class MotoreTasto: @unchecked Sendable {
 
 @MainActor public final class AscoltoTasto {
     public var suAzione: ((AzioneTasto) -> Void)?
-    /// Vero solo mentre si registra: Esc annulla e non arriva all'app sotto.
+    /// True only while recording: Esc cancels and doesn't reach the app underneath.
     public var annullaAttivo = false {
         didSet { motore.imposta(annullaAttivo: annullaAttivo) }
     }
@@ -312,7 +312,7 @@ private final class MotoreTasto: @unchecked Sendable {
     public init() {
         motore.condiviso.invia.withLock { invia in
             invia = { [weak self] azione in
-                // Su main in ordine: il tap non aspetta mai il thread principale.
+                // On main in order: the tap never waits for the main thread.
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated { self?.suAzione?(azione) }
                 }
@@ -320,8 +320,8 @@ private final class MotoreTasto: @unchecked Sendable {
         }
     }
 
-    /// Falso se manca il permesso Accessibilita'. Si puo' richiamare: non crea due tap.
-    /// Il tasto che fa partire la dettatura. Si puo' cambiare mentre l'ascolto gira.
+    /// False if the Accessibility permission is missing. Safe to call again: it doesn't create two taps.
+    /// The key that starts dictation. Can be changed while listening is running.
     public var tasto: TastoDettatura = .commandDestro {
         didSet {
             let nuovo = tasto

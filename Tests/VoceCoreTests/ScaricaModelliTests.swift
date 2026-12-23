@@ -22,7 +22,7 @@ import Testing
         try await ScaricaModelli.scarica(m) { _ in }
         #expect(try Data(contentsOf: m.destinazione) == dati)
         #expect(!FileManager.default.fileExists(atPath: m.parziale.path))
-        // Gia' presente: non si tocca.
+        // Already there: leave it alone.
         try await ScaricaModelli.scarica(m) { _ in }
         #expect(m.presente)
     }
@@ -55,8 +55,8 @@ import Testing
     }
 }
 
-/// Prova vera sulla rete, solo a richiesta: VOCE_PROVA_RETE=<file locale del modello piccolo>.
-/// Mette sul disco la prima meta' e controlla che il resto arrivi con la ripresa.
+/// Real test over the network, only on request: VOCE_PROVA_RETE=<local file of the small model>.
+/// Puts the first half on disk and checks that the rest arrives by resuming.
 @Suite struct ScaricaModelliReteTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["VOCE_PROVA_RETE"] != nil))
     func riprendeDaMeta() async throws {

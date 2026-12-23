@@ -13,23 +13,23 @@ public actor RegistratoreMicrofono: Registratore {
     private let suSilenzio: @Sendable () -> Void
     private let suLivello: @Sendable (Float) -> Void
 
-    /// `suSilenzio` parte una volta dopo `silenzioMassimo` senza voce; `suLivello` porta 0...1 per l'indicatore.
+    /// `suSilenzio` fires once after `silenzioMassimo` with no voice; `suLivello` delivers 0...1 for the indicator.
     public init(silenzioMassimo: TimeInterval = 60, suSilenzio: @escaping @Sendable () -> Void = {}, suLivello: @escaping @Sendable (Float) -> Void = { _ in }) {
         self.silenzioMassimo = silenzioMassimo
         self.suSilenzio = suSilenzio
         self.suLivello = suLivello
     }
 
-    /// Vale dalla prossima registrazione.
+    /// Applies from the next recording.
     public func imposta(silenzioMassimo: TimeInterval) { self.silenzioMassimo = silenzioMassimo }
 
     public func avvia(su file: URL) async throws {
         guard case .ferma = stato else { throw ErroreRegistratore.giaInCorso }
-        // Lo stato cambia prima del primo await: un secondo avvia rientrante trova giaInCorso.
+        // State changes before the first await: a reentrant second avvia finds giaInCorso.
         stato = .avvio
         do {
             try await Self.verificaPermesso()
-            // Una sessione nuova a ogni avvio: motore e coda nuovi, anche se un avvio precedente è rimasto bloccato.
+            // A new session on every start: new engine and queues, even if a previous start got stuck.
             let sessione = try SessioneAudio(file: file, silenzioMassimo: silenzioMassimo, suSilenzio: suSilenzio, suLivello: suLivello)
             try await sessione.avvia(entro: 3)
             stato = .registra(sessione)
@@ -57,26 +57,26 @@ public actor RegistratoreMicrofono: Registratore {
 
 private let registro = Logger(subsystem: "voce", category: "registratore")
 
-/// Una registrazione. Il motore vive su `codaMotore`, convertitore, file e rilevatore su `codaScrittura`:
-/// ogni proprietà è toccata da una sola coda, da qui `@unchecked Sendable`.
+/// One recording. The engine lives on `codaMotore`; converter, file and detector on `codaScrittura`:
+/// each property is touched by a single queue, hence `@unchecked Sendable`.
 final class SessioneAudio: @unchecked Sendable {
     private let codaMotore = DispatchQueue(label: "voce.registratore.motore")
     private let codaScrittura = DispatchQueue(label: "voce.registratore.scrittura")
-    /// Letta dalla callback audio: falsa a sessione chiusa, i buffer che arrivano dopo si scartano.
+    /// Read by the audio callback: false once the session is closed, buffers arriving later are discarded.
     private let attiva = Atomic<Bool>(true)
 
     private let suSilenzio: @Sendable () -> Void
     private let suLivello: @Sendable (Float) -> Void
     private let formatoUscita: AVAudioFormat
 
-    // Solo su codaMotore.
+    // Only on codaMotore.
     private var motore: AVAudioEngine?
     private var osservatore: (any NSObjectProtocol)?
     private var generazione = 0
     private var idRiconfigurazione = 0
     private var finita = false
 
-    // Solo su codaScrittura.
+    // Only on codaScrittura.
     private let scrittore: ScrittoreWAV
     private var rilevatore: RilevatoreSilenzio
     private var convertitore: AVAudioConverter?
@@ -95,7 +95,7 @@ final class SessioneAudio: @unchecked Sendable {
         self.suLivello = suLivello
     }
 
-    // MARK: Avvio e arresto
+    // MARK: Start and stop
 
     func avvia(entro limite: TimeInterval) async throws {
         do {
@@ -106,21 +106,21 @@ final class SessioneAudio: @unchecked Sendable {
         }
     }
 
-    /// Ferma il motore, svuota la coda e il convertitore, chiude il file. Restituisce la durata scritta.
+    /// Stops the engine, drains the queue and the converter, closes the file. Returns the written duration.
     func ferma() async -> TimeInterval {
-        // Se la coda del motore è bloccata si chiude il file lo stesso: il blocco che smonta girerà quando si sblocca.
+        // If the engine queue is stuck, close the file anyway: the teardown block will run when it unblocks.
         _ = try? await Self.esegui(su: codaMotore, entro: 2) {
             self.smontaMotore()
             self.finita = true
         }
         attiva.store(false, ordering: .relaxed)
-        // La coda è seriale: questo blocco gira dopo tutti i buffer già consegnati.
+        // The queue is serial: this block runs after all the buffers already delivered.
         return await withCheckedContinuation { continuazione in
             codaScrittura.async { continuazione.resume(returning: self.chiudiScrittura(svuota: true)) }
         }
     }
 
-    /// Avvio fallito o scaduto: niente più audio, file chiuso, motore smontato appena la sua coda è libera.
+    /// Start failed or timed out: no more audio, file closed, engine torn down as soon as its queue is free.
     private func abbandona() {
         attiva.store(false, ordering: .relaxed)
         codaMotore.async {
@@ -130,7 +130,7 @@ final class SessioneAudio: @unchecked Sendable {
         codaScrittura.async { _ = self.chiudiScrittura(svuota: false) }
     }
 
-    // MARK: Motore (codaMotore)
+    // MARK: Engine (codaMotore)
 
     private func avviaMotore() throws {
         let nuovo = AVAudioEngine()
@@ -172,7 +172,7 @@ final class SessioneAudio: @unchecked Sendable {
         }
     }
 
-    /// Cuffie collegate o staccate: motore, tap e convertitore nuovi, stesso file.
+    /// Headphones plugged or unplugged: new engine, tap and converter, same file.
     private func cambioConfigurazione(di id: ObjectIdentifier) {
         guard !finita, let m = motore, ObjectIdentifier(m) == id else { return }
         idRiconfigurazione += 1
@@ -180,7 +180,7 @@ final class SessioneAudio: @unchecked Sendable {
         riprova(idRiconfigurazione, tentativo: 0)
     }
 
-    /// Primo tentativo subito, poi ogni 0,5 s fino a 5 s; se nessuno riesce la registrazione si chiude.
+    /// First attempt right away, then every 0.5 s up to 5 s; if none succeeds the recording is closed.
     private func riprova(_ id: Int, tentativo: Int) {
         guard !finita, id == idRiconfigurazione else { return }
         do {
@@ -205,9 +205,9 @@ final class SessioneAudio: @unchecked Sendable {
         }
     }
 
-    // MARK: Callback audio
+    // MARK: Audio callback
 
-    /// Thread audio: niente disco, niente attese. Copia il buffer e lo passa alla coda di scrittura.
+    /// Audio thread: no disk, no waiting. Copies the buffer and hands it to the writing queue.
     private func ricevi(_ buffer: AVAudioPCMBuffer, generazione: Int) {
         guard attiva.load(ordering: .relaxed), let copia = Self.copia(buffer) else { return }
         let pacchetto = Pacchetto(buffer: copia, generazione: generazione)
@@ -229,12 +229,12 @@ final class SessioneAudio: @unchecked Sendable {
         return copia
     }
 
-    // MARK: Scrittura (codaScrittura)
+    // MARK: Writing (codaScrittura)
 
     private func scrivi(_ pacchetto: Pacchetto) {
         guard !chiusa else { return }
         if convertitore == nil || pacchetto.generazione != generazioneConvertitore {
-            // Motore nuovo: il resto del convertitore vecchio va scritto prima di cambiarlo.
+            // New engine: the old converter's remainder must be written before replacing it.
             svuotaConvertitore()
             let nuovo = AVAudioConverter(from: pacchetto.buffer.format, to: formatoUscita)
             nuovo?.downmix = true
@@ -252,7 +252,7 @@ final class SessioneAudio: @unchecked Sendable {
         convertitore = nil
     }
 
-    /// Con un buffer lo converte; senza (`Fornitura(nil)`) chiude il flusso e scrive ciò che il convertitore tiene ancora.
+    /// With a buffer, converts it; without one (`Fornitura(nil)`) ends the stream and writes what the converter still holds.
     private func converti(_ conv: AVAudioConverter, _ fornitura: Fornitura) {
         let frameIngresso = Double(fornitura.frame)
         let capacita = AVAudioFrameCount(frameIngresso * formatoUscita.sampleRate / conv.inputFormat.sampleRate) + 1024
@@ -298,9 +298,9 @@ final class SessioneAudio: @unchecked Sendable {
         return scrittore.durata
     }
 
-    // MARK: Attese con scadenza
+    // MARK: Waits with a deadline
 
-    /// Esegue `lavoro` su `coda`. Se non finisce entro `limite` riprende con `nessunMicrofono` senza aspettarlo.
+    /// Runs `lavoro` on `coda`. If it doesn't finish within `limite`, resumes with `nessunMicrofono` without waiting.
     private static func esegui<T: Sendable>(su coda: DispatchQueue, entro limite: TimeInterval, _ lavoro: @escaping @Sendable () throws -> T) async throws -> T {
         try await withCheckedThrowingContinuation { continuazione in
             let unica = RipresaUnica(continuazione)
@@ -312,13 +312,13 @@ final class SessioneAudio: @unchecked Sendable {
     }
 }
 
-/// Buffer copiato dalla callback; passa a una sola coda, che ne diventa l'unica proprietaria.
+/// Buffer copied from the callback; passed to a single queue, which becomes its sole owner.
 private struct Pacchetto: @unchecked Sendable {
     let buffer: AVAudioPCMBuffer
     let generazione: Int
 }
 
-/// Ingresso del convertitore: il buffer si consegna una volta sola. Usata solo su codaScrittura.
+/// Converter input: the buffer is handed over only once. Used only on codaScrittura.
 private final class Fornitura: @unchecked Sendable {
     private var buffer: AVAudioPCMBuffer?
     let frame: AVAudioFrameCount
@@ -351,10 +351,10 @@ private final class RipresaUnica<T: Sendable>: Sendable {
     }
 }
 
-// MARK: - File WAV
+// MARK: - WAV file
 
-/// WAV PCM 16 bit mono 16 kHz scritto mentre si registra. L'intestazione nasce con lunghezze a zero
-/// e si aggiorna in `chiudi()`; se l'app muore prima, il motore legge la lunghezza vera del file.
+/// 16-bit mono 16 kHz PCM WAV written while recording. The header starts with zero lengths
+/// and is updated in `chiudi()`; if the app dies first, the engine reads the file's real length.
 final class ScrittoreWAV {
     static let frequenza = 16_000
     static let byteIntestazione = 44
@@ -375,10 +375,10 @@ final class ScrittoreWAV {
 
     deinit { try? handle.close() }
 
-    /// Scrive subito su disco: FileHandle non tiene buffer in memoria.
+    /// Writes straight to disk: FileHandle keeps no buffer in memory.
     func scrivi(_ campioni: UnsafeBufferPointer<Int16>) throws {
         guard !chiuso, !campioni.isEmpty else { return }
-        // Mac Intel e Apple Silicon sono little endian come il formato WAV.
+        // Intel and Apple Silicon Macs are little endian like the WAV format.
         try handle.write(contentsOf: Data(buffer: campioni))
         campioniScritti += campioni.count
     }
@@ -407,9 +407,9 @@ final class ScrittoreWAV {
         d.append(le(UInt16(1)))                       // PCM
         d.append(le(UInt16(1)))                       // mono
         d.append(le(UInt32(frequenza)))
-        d.append(le(UInt32(frequenza * 2)))           // byte al secondo
-        d.append(le(UInt16(2)))                       // byte per campione
-        d.append(le(UInt16(16)))                      // bit per campione
+        d.append(le(UInt32(frequenza * 2)))           // bytes per second
+        d.append(le(UInt16(2)))                       // bytes per sample
+        d.append(le(UInt16(16)))                      // bits per sample
         d.append(contentsOf: Array("data".utf8)); d.append(le(byteDati))
         return d
     }
@@ -419,10 +419,10 @@ final class ScrittoreWAV {
     }
 }
 
-// MARK: - Silenzio e livello
+// MARK: - Silence and level
 
-/// Lavora sui campioni a 16 kHz già convertiti. Silenzio: RMS sotto -50 dBFS su finestre di 0,1 s;
-/// livello: una misura ogni 0,05 s, da -60 dBFS (0) a -10 dBFS (1).
+/// Works on the already converted 16 kHz samples. Silence: RMS below -50 dBFS over 0.1 s windows;
+/// level: one measurement every 0.05 s, from -60 dBFS (0) to -10 dBFS (1).
 struct RilevatoreSilenzio: Sendable {
     struct Esito: Equatable, Sendable {
         var silenzio = false
@@ -442,7 +442,7 @@ struct RilevatoreSilenzio: Sendable {
     private var contaLivello = 0
 
     init(silenzioMassimo: TimeInterval) {
-        // Il margine evita che 0,3 × 10 = 3,000…04 diventi 4 finestre.
+        // The margin keeps 0.3 × 10 = 3.000…04 from becoming 4 windows.
         finestreMassime = max(1, Int((silenzioMassimo * 10 - 1e-6).rounded(.up)))
     }
 
@@ -475,7 +475,7 @@ struct RilevatoreSilenzio: Sendable {
         return esito
     }
 
-    /// dBFS dalla media dei quadrati: 20·log10(RMS) = 10·log10(media).
+    /// dBFS from the mean of squares: 20·log10(RMS) = 10·log10(mean).
     static func decibel(_ mediaQuadrati: Double) -> Double {
         mediaQuadrati > 0 ? 10 * log10(mediaQuadrati) : -.infinity
     }

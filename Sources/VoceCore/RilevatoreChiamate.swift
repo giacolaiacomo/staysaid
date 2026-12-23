@@ -2,7 +2,7 @@ import AppKit
 import CoreAudio
 import Foundation
 
-/// Un processo che ha l'audio aperto, come lo vede Core Audio.
+/// A process with audio open, as Core Audio sees it.
 public struct ProcessoAudio: Equatable, Sendable {
     public let bundle: String
     public let ingresso: Bool
@@ -12,14 +12,14 @@ public struct ProcessoAudio: Equatable, Sendable {
     }
 }
 
-/// Cosa e' cambiato per una radice di bundle.
+/// What changed for a bundle root.
 public enum PassoChiamata: Equatable, Sendable {
     case iniziata(String)
     case forseFinita(String)
     case finita(String)
 }
 
-/// Logica pura del rilevamento: riceve i processi a ogni giro e dice quali chiamate iniziano o finiscono.
+/// Pure detection logic: gets the processes on every pass and says which calls start or end.
 public struct MacchinaChiamate: Sendable {
     static let attesaInizio: TimeInterval = 4
     static let attesaForseFinita: TimeInterval = 120
@@ -31,7 +31,7 @@ public struct MacchinaChiamate: Sendable {
     ]
 
     private struct Stato {
-        /// Da quando ingresso e uscita sono attivi insieme, senza interruzioni (prima della chiamata).
+        /// Since when input and output have been active together, without interruption (before the call).
         var insiemeDa: TimeInterval?
         var inChiamata = false
         var ingressoSpentoDa: TimeInterval?
@@ -43,7 +43,7 @@ public struct MacchinaChiamate: Sendable {
 
     public init() {}
 
-    /// Radice del bundle, o nil se il processo va ignorato.
+    /// Bundle root, or nil if the process should be ignored.
     public static func radice(di bundle: String) -> String? {
         if bundle.isEmpty || ignorati.contains(bundle) { return nil }
         let radice: String
@@ -65,7 +65,7 @@ public struct MacchinaChiamate: Sendable {
             if p.uscita { uscita.insert(r) }
         }
         var passi: [PassoChiamata] = []
-        // Una radice sparita dall'elenco conta come ingresso e uscita spenti.
+        // A root that dropped off the list counts as input and output off.
         for r in Set(radici.keys).union(ingresso).union(uscita).sorted() {
             let i = ingresso.contains(r), u = uscita.contains(r)
             var s = radici[r] ?? Stato()
@@ -108,7 +108,7 @@ public struct MacchinaChiamate: Sendable {
     }
 }
 
-/// Guarda quali app usano insieme microfono e uscita audio.
+/// Watches which apps use the microphone and audio output together.
 @MainActor
 public final class RilevatoreChiamate {
     private let suEvento: @MainActor (EventoChiamata) -> Void
@@ -119,7 +119,7 @@ public final class RilevatoreChiamate {
         self.suEvento = suEvento
     }
 
-    /// Una seconda chiamata non crea un secondo giro.
+    /// A second call doesn't create a second loop.
     public func avvia() {
         guard giro == nil else { return }
         let consegna: @Sendable ([PassoChiamata]) async -> Bool = { [weak self] passi in
@@ -128,7 +128,7 @@ public final class RilevatoreChiamate {
         giro = Task.detached(priority: .utility) {
             var macchina = MacchinaChiamate()
             while !Task.isCancelled {
-                // Se la lettura fallisce il giro si salta: non conta come silenzio.
+                // If the read fails skip the pass: it doesn't count as silence.
                 if let processi = LetturaAudio.processi() {
                     let passi = macchina.aggiorna(processi, adesso: ProcessInfo.processInfo.systemUptime)
                     if !passi.isEmpty {
@@ -163,7 +163,7 @@ public final class RilevatoreChiamate {
         return true
     }
 
-    /// Nome dell'app dal suo file, senza `.app`; se non si trova, l'ultima componente della radice.
+    /// App name from its file, without `.app`; if not found, the last component of the root.
     nonisolated static func nome(perRadice radice: String) -> String {
         if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: radice) {
             var nome = FileManager.default.displayName(atPath: url.path)
@@ -174,9 +174,9 @@ public final class RilevatoreChiamate {
     }
 }
 
-/// Lettura dei processi audio con Core Audio. Va chiamata fuori dal main.
+/// Reads the audio processes with Core Audio. Must be called off the main thread.
 enum LetturaAudio {
-    /// nil se l'elenco non si legge: il chiamante salta il giro.
+    /// nil if the list can't be read: the caller skips the pass.
     static func processi() -> [ProcessoAudio]? {
         var indirizzo = AudioObjectPropertyAddress(
             mSelector: kAudioHardwarePropertyProcessObjectList,
@@ -193,7 +193,7 @@ enum LetturaAudio {
 
         var risultato: [ProcessoAudio] = []
         for oggetto in lista {
-            // Un processo che sparisce tra l'elenco e la lettura semplicemente non c'e' piu'.
+            // A process that vanishes between the list and the read is simply gone.
             guard let bundle = testo(oggetto, kAudioProcessPropertyBundleID),
                   let ingresso = intero(oggetto, kAudioProcessPropertyIsRunningInput),
                   let uscita = intero(oggetto, kAudioProcessPropertyIsRunningOutput) else { continue }

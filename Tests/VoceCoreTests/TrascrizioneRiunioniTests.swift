@@ -8,7 +8,7 @@ private let paroleAltri = [Parola(inizio: 0, fine: 1, testo: "buongiorno"), Paro
 private let turniFinti = [Turno(inizio: 0, fine: 2, persona: 0)]
 private func paroleTu(_ testo: String) -> [Parola] { [Parola(inizio: 3, fine: 4, testo: testo)] }
 
-/// Restituisce parole diverse per la traccia di sistema e per il resto, e conta le chiamate sovrapposte.
+/// Returns different words for the system track and for the rest, and counts overlapping calls.
 private actor FintoMotore: MotoreRiunioni {
     private(set) var chiamateParole: [URL] = []
     private(set) var chiamateTurni: [URL] = []
@@ -28,7 +28,7 @@ private actor FintoMotore: MotoreRiunioni {
     func faiFallireITurni() { turniFalliti = true }
     func cambiaTestoTu(_ testo: String) { testoTu = testo }
     func cambiaAltri(_ parole: [Parola], turni: [Turno]) { altri = parole; turniDegliAltri = turni }
-    /// Eseguito una volta, alla prossima chiamata di `parole`.
+    /// Run once, on the next call to `parole`.
     func allaProssimaParola(_ azione: @escaping @Sendable () async -> Void) { primaDiParole = azione }
 
     func parole(_ audio: URL) async throws -> [Parola] {
@@ -66,10 +66,10 @@ private actor FintoSeparatore: SeparatoreVoce {
     }
 }
 
-/// Compressione ed espansione finte: niente AAC nei test.
+/// Fake compression and expansion: no AAC in the tests.
 private actor FintaCompressione {
     private(set) var compressi: [URL] = []
-    /// Per ogni compressione: c'era gia' un testo nella cartella dei testi.
+    /// For each compression: whether a text was already in the texts folder.
     private(set) var testoGiaScritto: [Bool] = []
     private(set) var espansi: [URL] = []
     private var guasto = false
@@ -137,7 +137,7 @@ private final class Banco {
 
     func pulisci() { try? FileManager.default.removeItem(at: radice) }
 
-    /// Riunione chiusa con le tracce indicate scritte come WAV.
+    /// Closed meeting with the given tracks written as WAV.
     func riunione(tracce: Set<Traccia>, inizio: Date = Date(timeIntervalSince1970: 1_800_000_000),
                   durata: TimeInterval = 60) async throws -> Riunione {
         let r = try await archivio.crea(app: "Zoom", inizio: inizio)
@@ -377,7 +377,7 @@ private func leggi(_ percorso: String?) throws -> String {
     #expect(rifatta.testo == primo)
     #expect(b.fileDiTesto().count == 1)
     #expect(try leggi(primo) == atteso(r, tu: paroleTu("di nuovo"), altri: paroleAltri, turni: turniFinti))
-    // La seconda volta l'audio era gia' compresso: e' passato dall'espansione.
+    // The second time the audio was already compressed: it went through expansion.
     #expect(await b.compressione.espansi.count == 2)
     #expect(b.temporaneiRimasti().isEmpty)
 }
@@ -431,7 +431,7 @@ private func leggi(_ percorso: String?) throws -> String {
     #expect(await b.stato(nuova.id)?.trascrizione == .fatta)
     #expect(b.avvisi == [Avviso(testo: "Trascrizione non riuscita", errore: true), Avviso(testo: "Trascrizione pronta", errore: false)])
 
-    // Una fallita non torna in fila da sola.
+    // A failed one doesn't get back in the queue on its own.
     await b.giro()
     #expect(await b.motore.chiamateParole.count == 2)
 }
@@ -540,7 +540,7 @@ private func leggi(_ percorso: String?) throws -> String {
         let testo = try String(contentsOf: banco.testi.appendingPathComponent(file[0]), encoding: .utf8)
         #expect(testo.hasPrefix("# Con note\n"))
         #expect(testo.contains("nota mia"))
-        // Una nuova trascrizione non deve passarci sopra.
+        // A new transcription must not overwrite it.
         banco.trascrizione.riprova(r.id)
         await banco.trascrizione.attendi()
         #expect(banco.fileDiTesto().count == 2)
@@ -565,7 +565,7 @@ private func leggi(_ percorso: String?) throws -> String {
         let permessi = try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int
         #expect(permessi == 0o600)
 
-        // Una nuova trascrizione scrive un altro file: la correzione resta.
+        // A new transcription writes another file: the correction stays.
         banco.trascrizione.riprova(r.id)
         await banco.trascrizione.attendi()
         #expect(banco.fileDiTesto().count == 2)
@@ -633,7 +633,7 @@ private func leggi(_ percorso: String?) throws -> String {
         var testo = try String(contentsOfFile: try #require(await banco.stato(r.id)?.testo), encoding: .utf8)
         #expect(testo.contains("**Davide:** buongiorno"))
         #expect(!testo.contains("Marco"))
-        // Un esito senza persone le toglie: nel testo torna l'etichetta.
+        // An outcome without people removes them: the label comes back in the text.
         await banco.trascrizione.applica(EsitoRiunione(riunione: r.codice, versione: 3))
         testo = try String(contentsOfFile: try #require(await banco.stato(r.id)?.testo), encoding: .utf8)
         #expect(testo.contains("**Persona 1:** buongiorno"))
@@ -671,11 +671,11 @@ private func leggi(_ percorso: String?) throws -> String {
     }
 }
 
-/// Una persona che parla per 50 secondi di fila: supera il minimo per avere un'impronta.
+/// A person who speaks for 50 seconds straight: above the minimum for a voice print.
 private let paroleLunghe = (0..<50).map { Parola(inizio: Double($0), fine: Double($0 + 1), testo: "parola") }
 private let turnoLungo = [Turno(inizio: 0, fine: 50, persona: 0)]
 
-/// Impronte fisse per ogni persona chiesta; ricorda i WAV ricevuti e se in quel momento esistevano.
+/// Fixed voice prints for each requested person; remembers the WAVs received and whether they existed at that moment.
 private actor FintoCalcolatore: CalcolatoreImpronte {
     private(set) var chiamate: [URL] = []
     private(set) var esistevano: [Bool] = []
@@ -683,7 +683,7 @@ private actor FintoCalcolatore: CalcolatoreImpronte {
     private var guasto = false
     private var durante: (@Sendable () async -> Void)?
     func guastati() { guasto = true }
-    /// Eseguito una volta, durante il prossimo calcolo.
+    /// Run once, during the next computation.
     func alProssimoCalcolo(_ azione: @escaping @Sendable () async -> Void) { durante = azione }
 
     func impronte(wav: URL, tratti: [Int: [TrattoVoce]]) async throws -> [Int: [Float]] {
@@ -704,7 +704,7 @@ private actor FintoCalcolatore: CalcolatoreImpronte {
         await b.archivio.cartella(per: id).appendingPathComponent(VociRiunione.nomeFile)
     }
 
-    /// Banco con una persona che parla abbastanza e il calcolatore finto acceso.
+    /// Test bench with a person who speaks enough and the fake calculator on.
     private func bancoConVoci() async throws -> (Banco, FintoCalcolatore) {
         let b = try Banco()
         let calcolatore = FintoCalcolatore()
@@ -729,7 +729,7 @@ private actor FintoCalcolatore: CalcolatoreImpronte {
         let sis = await b.wav(r.id, .sistema)
         await b.giro()
         #expect(await calcolatore.chiamate == [sis])
-        // Il WAV c'era ancora: la compressione viene dopo.
+        // The WAV was still there: compression comes after.
         #expect(await calcolatore.esistevano == [true])
         #expect(await calcolatore.persone == [[1]])
         #expect(!b.esiste(sis))
@@ -740,7 +740,7 @@ private actor FintoCalcolatore: CalcolatoreImpronte {
     @Test func unCalcolatoreCheFallisceNonRovinaLaTrascrizione() async throws {
         let (b, calcolatore) = try await bancoConVoci(); defer { b.pulisci() }
         let r = try await b.riunione(tracce: [.microfono, .sistema])
-        // Le impronte di una trascrizione precedente non valgono piu', nemmeno se il calcolo nuovo fallisce.
+        // Voice prints from an earlier transcription no longer hold, not even if the new computation fails.
         try VociRiunione(modello: ImpronteCoreML.nomeModello, impronte: ["1": [0, 1, 0]]).scrivi(in: await b.archivio.cartella(per: r.id))
         await calcolatore.guastati()
         await b.giro()
@@ -775,7 +775,7 @@ private actor FintoCalcolatore: CalcolatoreImpronte {
 
     @Test func confermareDaIlNomeATutteLeBattute() async throws {
         let (b, _) = try await bancoConVoci(); defer { b.pulisci() }
-        // Pausa di oltre 2 secondi: due battute della stessa persona.
+        // A pause of more than 2 seconds: two lines by the same person.
         await b.motore.cambiaAltri([Parola(inizio: 0, fine: 1, testo: "Buongiorno."), Parola(inizio: 6, fine: 7, testo: "Eccoci.")],
                                    turni: [Turno(inizio: 0, fine: 7, persona: 0)])
         let r = try await b.riunione(tracce: [.sistema])
@@ -798,7 +798,7 @@ private actor FintoCalcolatore: CalcolatoreImpronte {
         let prima = file.map { b.esiste($0) }
         #expect(prima == [true, true])
         await b.trascrizione.cancellaVoci()
-        // Resta un file senza impronte: dice al recupero di non ricalcolarle.
+        // A file without voice prints remains: it tells recovery not to recompute them.
         let dopo = file.map { VociRiunione.leggi(in: $0.deletingLastPathComponent())?.impronte.isEmpty }
         #expect(dopo == [true, true])
         #expect(await b.stato(una.id)?.trascrizione == .fatta)
@@ -882,14 +882,14 @@ private actor FintoCalcolatore: CalcolatoreImpronte {
         b.trascrizione.calcolatoreImpronte = { calcolatore }
         b.trascrizione.recuperaVoci()
         await b.trascrizione.attendiRecupero()
-        // La traccia ormai e' un m4a: il calcolatore riceve il WAV espanso, che poi si toglie.
+        // The track is now an m4a: the calculator gets the expanded WAV, which is then removed.
         let m4a = await b.m4a(r.id, .sistema)
         #expect(await b.compressione.espansi.map(\.path) == [m4a.path])
         #expect(await calcolatore.esistevano == [true])
         #expect(VociRiunione.leggi(in: await b.archivio.cartella(per: r.id))?.impronte == ["1": [1, 0, 0]])
         #expect(b.temporaneiRimasti().isEmpty)
 
-        // Chi ha gia' il file non si rifa'.
+        // Whoever already has the file isn't redone.
         b.trascrizione.recuperaVoci()
         await b.trascrizione.attendiRecupero()
         #expect(await calcolatore.chiamate.count == 1)

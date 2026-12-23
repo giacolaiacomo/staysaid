@@ -9,7 +9,7 @@ final class ModelloDomanda {
     var domanda: Domanda?
 }
 
-/// Domanda in alto a destra dello schermo con il puntatore: si clicca senza togliere il fuoco all'app della chiamata.
+/// Prompt at the top right of the screen with the pointer: you click it without taking focus from the call app.
 @MainActor
 final class DomandaRiunione {
     private let modello = ModelloDomanda()
@@ -49,7 +49,7 @@ final class DomandaRiunione {
         pannello.contentView = fondo
     }
 
-    /// Visibile solo mentre il coordinatore aspetta una risposta.
+    /// Visible only while the coordinator is waiting for an answer.
     func segui(_ stato: StatoRiunioni) {
         switch stato {
         case .chiede(let chiamata): mostra(.inizio(chiamata.nome))
@@ -60,7 +60,7 @@ final class DomandaRiunione {
 
     private func risposta(_ si: Bool) {
         guard let domanda = modello.domanda else { return }
-        // Via subito: un doppio clic non deve rispondere due volte.
+        // Dismiss right away: a double click must not answer twice.
         nascondi()
         switch domanda {
         case .inizio: riunioni.rispondi(registra: si)
@@ -96,13 +96,13 @@ final class DomandaRiunione {
     }
 }
 
-/// Non diventa mai finestra chiave: il fuoco resta all'app della chiamata.
+/// Never becomes the key window: focus stays with the call app.
 private final class PannelloDomanda: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 }
 
-/// Il primo clic arriva ai pulsanti anche se la finestra non e' attiva.
+/// The first click reaches the buttons even if the window isn't active.
 private final class VistaCliccabile<Contenuto: View>: NSHostingView<Contenuto> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
@@ -150,7 +150,7 @@ private struct VistaDomanda: View {
             .padding(14)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.separator))
-            // Il pannello non e' mai attivo: senza questo i pulsanti sembrerebbero spenti.
+            // The panel is never active: without this the buttons would look disabled.
             .environment(\.appearsActive, true)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Self.titolo(domanda))

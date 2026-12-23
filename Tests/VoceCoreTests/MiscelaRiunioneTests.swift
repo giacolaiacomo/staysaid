@@ -3,7 +3,7 @@ import Testing
 @testable import VoceCore
 
 @Suite struct MiscelaRiunioneTests {
-    /// 60 s: gli altri parlano da 10 a 30 (e rientrano nel microfono a un quinto), tu da 40 a 50.
+    /// 60 s: the others speak from 10 to 30 (and leak into the microphone at one fifth), you from 40 to 50.
     private func scena(rientro: Float) -> (mic: [Float], sis: [Float]) {
         var mic = [Float](repeating: 0.001, count: 1200), sis = [Float](repeating: 0.0005, count: 1200)
         for i in 200..<600 { sis[i] = 0.2; mic[i] = 0.001 + 0.2 * rientro }
@@ -22,7 +22,7 @@ import Testing
     @Test func leDueVociSuonanoAllaPari() {
         let s = scena(rientro: 0.2)
         let esito = MiscelaRiunione.calcola(microfono: s.mic, sistema: s.sis)
-        // Tu a 0,05 e gli altri a 0,2: dopo il guadagno sono allo stesso livello.
+        // You at 0.05 and the others at 0.2: after the gain they're at the same level.
         #expect(abs(esito.guadagnoMicrofono * 0.05 - esito.guadagnoSistema * 0.2) < 0.001)
     }
 

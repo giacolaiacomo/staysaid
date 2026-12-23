@@ -3,17 +3,17 @@ import CoreText
 import SwiftUI
 import VoceCore
 
-/// Il carattere dei titoli: Bricolage Grotesque (licenza OFL), dentro l'app. Il testo corrente resta quello di sistema.
+/// The title typeface: Bricolage Grotesque (OFL license), bundled in the app. Body text stays the system one.
 enum Caratteri {
     private static let famiglia = "Bricolage Grotesque"
 
-    /// Vero se il file del carattere e' stato trovato e registrato per questo processo.
+    /// True if the font file was found and registered for this process.
     private static let pronto: Bool = {
         guard let url = file else { return false }
         return CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
     }()
 
-    /// Nel pacchetto sta in Resources/Caratteri; in sviluppo si cerca `risorse/Caratteri` salendo dall'eseguibile.
+    /// In the bundle it's in Resources/Caratteri; in development look for `risorse/Caratteri` walking up from the executable.
     private static var file: URL? {
         let nome = "Caratteri/BricolageGrotesque.ttf"
         if let url = Bundle.main.resourceURL?.appendingPathComponent(nome), FileManager.default.fileExists(atPath: url.path) {
@@ -28,10 +28,10 @@ enum Caratteri {
         return nil
     }
 
-    /// `peso` da 200 a 800, come gli assi del carattere variabile.
+    /// `peso` from 200 to 800, like the variable font's axes.
     static func titolo(_ misura: CGFloat, peso: CGFloat = 700) -> Font {
         guard pronto else { return .system(size: misura, weight: peso >= 700 ? .bold : .semibold) }
-        // Assi: wght, wdth, opsz (i numeri sono le quattro lettere del nome dell'asse).
+        // Axes: wght, wdth, opsz (the numbers are the four letters of the axis name).
         let assi: [NSNumber: NSNumber] = [2_003_265_652: NSNumber(value: Double(peso)), 2_003_072_104: 100,
                                           1_869_640_570: NSNumber(value: Double(min(max(misura, 12), 96)))]
         let descrittore = CTFontDescriptorCreateWithAttributes([
@@ -42,22 +42,22 @@ enum Caratteri {
 }
 
 extension Color {
-    /// La barra laterale.
+    /// The sidebar.
     static let sabbia = Color(.sRGB, red: 0xDC / 255, green: 0xCD / 255, blue: 0xB6 / 255)
-    /// Il rosso sulle superfici scure, un po' piu' chiaro per leggersi.
+    /// The red on dark surfaces, a bit lighter so it reads.
     static let brace = Color(.sRGB, red: 0xE8 / 255, green: 0x6A / 255, blue: 0x4C / 255)
-    /// Linee sottili su carta.
+    /// Thin lines on paper.
     static let filo = Color.inchiostro.opacity(0.09)
-    /// Testo secondario su carta: abbastanza scuro da leggersi (5,9:1).
+    /// Secondary text on paper: dark enough to read (5.9:1).
     static let grigio = Color(.sRGB, red: 0x6A / 255, green: 0x5E / 255, blue: 0x55 / 255)
 }
 
 extension Animation {
-    /// Parte veloce e si posa piano.
+    /// Starts fast and settles slowly.
     static func posa(_ durata: Double = 0.7) -> Animation { .timingCurve(0.16, 1, 0.3, 1, duration: durata) }
 }
 
-/// Un tasto disegnato, per dire quale tasto premere.
+/// A drawn key, to say which key to press.
 struct Tasto: View {
     let nome: String
     var scuro = false
@@ -81,16 +81,16 @@ struct Tasto: View {
     }
 }
 
-/// Le tre righe del marchio: prima onde di voce larghe quanto la finestra, poi la S.
-/// `forma` 0 = onde, 1 = S. `traccia` 0…1 disegna le righe da sinistra. Il centro e la misura della S si animano.
+/// The three lines of the mark: first voice waves as wide as the window, then the S.
+/// `forma` 0 = waves, 1 = S. `traccia` 0…1 draws the lines from the left. The S's center and size animate.
 struct SegnoVivo: Shape {
     var forma: CGFloat
     var traccia: CGFloat
     var centro: CGPoint
     var larghezza: CGFloat
-    /// Fa muovere le onde; non si anima, la porta avanti l'orologio.
+    /// Makes the waves move; it isn't animated, the clock drives it.
     var battito: Double = 0
-    /// Quanto sono alte le onde e distanti le righe: 1 per la finestra intera, meno per le strisce piccole.
+    /// How tall the waves are and how far apart the lines: 1 for the whole window, less for small strips.
     var ampiezza: CGFloat = 1
 
     var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGPoint.AnimatableData, CGFloat>> {
@@ -105,7 +105,7 @@ struct SegnoVivo: Shape {
 
     private static let punti = 72
     private static let righe: [[CGPoint]] = SegnoVoce.righe(punti: punti)
-    /// La S è più alta che larga: `larghezza` resta la misura di riferimento della vecchia V, l'altezza ne è una parte.
+    /// The S is taller than wide: `larghezza` is still the reference size of the old V, the height is a fraction of it.
     private static let altezzaSuLarghezza: CGFloat = 0.62
 
     func path(in rect: CGRect) -> Path {
@@ -134,7 +134,7 @@ struct SegnoVivo: Shape {
 
     private func puntoOnda(riga: Int, u: CGFloat, in rect: CGRect) -> CGPoint {
         let x = rect.minX - 30 + (rect.width + 60) * u
-        // La voce: piu' ampia al centro, con tre righe che non vanno mai insieme.
+        // The voice: wider at the center, with three lines that never move together.
         let involucro = pow(sin(.pi * u), 1.6) * (0.62 + 0.38 * sin(battito * 1.7 + Double(riga) * 2.1))
         let y = centro.y + CGFloat(riga - 1) * 30 * ampiezza
             + 24 * ampiezza * involucro * sin(u * 17 + CGFloat(battito) * 3.4 + CGFloat(riga) * 1.3)
@@ -145,21 +145,21 @@ struct SegnoVivo: Shape {
 
 
 extension Color {
-    /// La colonna degli elenchi: un tono piu' chiaro della sabbia.
+    /// The column of the lists: one shade lighter than sand.
     static let sabbiaChiara = Color(.sRGB, red: 0xE6 / 255, green: 0xD9 / 255, blue: 0xC5 / 255)
     private static func rgb(_ v: UInt32) -> Color {
         Color(.sRGB, red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
     }
     private static let persone: [UInt32] = [0x2F6B5E, 0xB07A1E, 0x3F6270, 0x7A4B3A, 0x5F702A]
     private static let personeSuScuro: [UInt32] = [0x6FB3A3, 0xD9A84A, 0x8FB4C4, 0xC99A84, 0xA9BC6A]
-    /// Un colore per persona, nell'ordine in cui parla. `suScuro`: la versione che si legge sul riquadro dell'ascolto.
+    /// One color per person, in speaking order. `suScuro`: the version that reads on the listening box.
     static func persona(_ n: Int, suScuro: Bool = false) -> Color {
         let tavola = suScuro ? personeSuScuro : persone
         return rgb(tavola[((n % tavola.count) + tavola.count) % tavola.count])
     }
 }
 
-/// Una forma d'onda a barre arrotondate. `colore` sceglie il colore di ogni barra; `fatto` (0...1) attenua quelle dopo.
+/// A waveform of rounded bars. `colore` picks each bar's color; `fatto` (0...1) dims the ones after it.
 struct Onda: View {
     let livelli: [Float]
     var fatto: Double? = nil
@@ -181,7 +181,7 @@ struct Onda: View {
     }
 }
 
-/// Pulsante a capsula: pieno vermiglio per l'azione principale, bianco per le altre.
+/// Capsule button: solid vermilion for the primary action, white for the others.
 struct PulsanteCapsula: ButtonStyle {
     var pieno = true
 

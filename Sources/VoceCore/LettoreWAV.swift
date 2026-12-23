@@ -1,12 +1,12 @@
 import Foundation
 
-/// Legge a tratti un WAV PCM 16 bit mono senza caricarlo intero.
-/// La lunghezza vera è quella del file: se l'app è morta mentre registrava, quella in testa è sbagliata.
+/// Reads a 16-bit mono PCM WAV in chunks without loading it whole.
+/// The real length is the file's: if the app died while recording, the one in the header is wrong.
 public struct LettoreWAV: Sendable {
     public static let frequenza = 16000
 
     public let url: URL
-    /// Campioni presenti davvero nel file.
+    /// Samples actually present in the file.
     public let campioni: Int
     private let inizioDati: UInt64
 
@@ -34,7 +34,7 @@ public struct LettoreWAV: Sendable {
 
         var posizione: UInt64 = 12
         var inizio: UInt64?
-        // I blocchi prima di `data` (fmt, LIST, ...) si saltano con la loro misura.
+        // The chunks before `data` (fmt, LIST, ...) are skipped by their size.
         for _ in 0..<64 {
             guard posizione + 8 <= dimensione else { break }
             try file.seek(toOffset: posizione)
@@ -45,7 +45,7 @@ public struct LettoreWAV: Sendable {
             if nome == "fmt " {
                 guard misura >= 16 else { throw ErroreAudio.illeggibile }
                 let fmt = try leggi(16)
-                // Un solo canale a 16 bit: altro non lo sappiamo leggere.
+                // A single 16-bit channel: we can't read anything else.
                 guard u16(fmt, 2) == 1, u16(fmt, 14) == 16 else { throw ErroreAudio.illeggibile }
             }
             posizione += 8 + misura + (misura & 1)
@@ -57,7 +57,7 @@ public struct LettoreWAV: Sendable {
 
     public var durata: TimeInterval { Double(campioni) / Double(Self.frequenza) }
 
-    /// Fino a `quanti` campioni a partire da `inizio`; meno (o nessuno) se il file finisce prima.
+    /// Up to `quanti` samples starting at `inizio`; fewer (or none) if the file ends first.
     public func leggi(da inizio: Int, quanti: Int) throws -> [Float] {
         let da = max(0, min(inizio, campioni))
         let n = max(0, min(quanti, campioni - da))
@@ -79,13 +79,13 @@ public struct LettoreWAV: Sendable {
     public func leggiTutto() throws -> [Float] { try leggi(da: 0, quanti: campioni) }
 }
 
-/// Dove tagliare un blocco lungo: nel punto più silenzioso.
+/// Where to cut a long block: at the quietest point.
 public enum TaglioBlocchi {
-    /// Indice (in `coda`) del centro della finestra con meno energia; a parità vince la prima.
-    /// `finestra` predefinita: 0,2 s a 16 kHz.
+    /// Index (in `coda`) of the center of the window with the least energy; on a tie the first wins.
+    /// Default `finestra`: 0.2 s at 16 kHz.
     public static func punto(in coda: [Float], finestra: Int = 3200) -> Int {
         guard finestra > 0, coda.count > finestra else { return coda.count / 2 }
-        // Somme cumulate dei quadrati: l'energia di ogni finestra è una sottrazione.
+        // Cumulative sums of squares: each window's energy is one subtraction.
         var somme = [Double](repeating: 0, count: coda.count + 1)
         for i in 0..<coda.count { somme[i + 1] = somme[i] + Double(coda[i]) * Double(coda[i]) }
         var migliore = 0

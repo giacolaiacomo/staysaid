@@ -1,5 +1,5 @@
 #!/bin/bash
-# Scarica transcribe.cpp al commit provato e ne costruisce la libreria per macOS.
+# Downloads transcribe.cpp at the tested commit and builds its library for macOS.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 C=fcdf11ce393741db1bf7a84c9d3b6d74c6684866

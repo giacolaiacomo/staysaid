@@ -7,14 +7,14 @@ import ServiceManagement
 import SwiftUI
 import VoceCore
 
-/// Scarica i modelli al primo avvio e dice alla finestra quando Voce e' pronta.
+/// Downloads the models on first launch and tells the window when Staysaid is ready.
 @MainActor @Observable
 final class Preparazione {
     enum Stato: Equatable { case daFare, inCorso, errore(String), fatto }
 
     private(set) var stato: Stato
     private(set) var scaricati: Int64 = 0
-    /// Vero finche' la schermata di benvenuto deve restare: si chiude con «Inizia».
+    /// True as long as the welcome screen must stay: it closes with «Inizia».
     private(set) var aperta: Bool
     let totale: Int64
     @ObservationIgnored private let modelli: [ModelloRemoto]
@@ -25,7 +25,7 @@ final class Preparazione {
         totale = modelli.reduce(0) { $0 + $1.byte }
         let mancano = modelli.contains { !$0.presente }
         stato = mancano ? .daFare : .fatto
-        // Il percorso torna anche dopo, se manca qualcosa senza cui Staysaid non detta.
+        // The flow also comes back later, if something Staysaid can't dictate without is missing.
         aperta = Anteprime.richieste == nil && (mancano || !UserDefaults.standard.bool(forKey: Self.chiaveFatto)
             || AVCaptureDevice.authorizationStatus(for: .audio) != .authorized || !AXIsProcessTrusted())
         scaricati = modelli.reduce(0) { $0 + ($1.presente ? $1.byte : ScaricaModelli.dimensione($1.parziale)) }
@@ -53,7 +53,7 @@ final class Preparazione {
                 scaricati = totale
                 stato = .fatto
             } catch where error is CancellationError || Task.isCancelled {
-                // Fermato apposta: anche quando lo scaricamento risponde «interrotto» invece dell'annullamento.
+                // Stopped on purpose: also when the download answers «interrotto» instead of the cancellation.
                 stato = .daFare
             } catch {
                 stato = .errore(Self.messaggio(error))
@@ -72,13 +72,13 @@ final class Preparazione {
         aperta = false
     }
 
-    /// Riapre il percorso dalla presentazione, come al primo avvio.
+    /// Reopens the flow from the intro, like on first launch.
     func ricomincia() {
         UserDefaults.standard.set(false, forKey: Self.chiaveFatto)
         aperta = true
     }
 
-    /// Falso al primissimo avvio: allora il percorso comincia dalla presentazione.
+    /// False on the very first launch: then the flow starts from the intro.
     var giaFatto: Bool { UserDefaults.standard.bool(forKey: Self.chiaveFatto) }
 
     private static func messaggio(_ errore: any Error) -> String {
@@ -91,7 +91,7 @@ final class Preparazione {
     }
 }
 
-/// Primo avvio: presentazione, poi un passo per schermata fino alla prima dettatura.
+/// First launch: intro, then one step per screen up to the first dictation.
 struct Benvenuto: View {
     let preparazione: Preparazione
 
@@ -100,7 +100,7 @@ struct Benvenuto: View {
 
     @State private var passo: Passo
     @State private var partito: Bool
-    /// Avanza da sola nella presentazione: logo, nome, frase, le tre cose che fa, pulsante.
+    /// The intro advances on its own: logo, name, tagline, the three things it does, button.
     @State private var fase: Int
     @State private var prova = ""
     @FocusState private var provaAttiva: Bool
@@ -110,7 +110,7 @@ struct Benvenuto: View {
     @State private var audio: ProvaAudio = UserDefaults.standard.bool(forKey: "audioChiamateFunziona") ? .funziona : .daProvare
     @State private var login = SMAppService.mainApp.status
 
-    /// `passoIniziale` e `faseIniziale` servono alle anteprime: mostrano un punto preciso del percorso, fermo.
+    /// `passoIniziale` and `faseIniziale` are for previews: they show a precise point of the flow, frozen.
     init(preparazione: Preparazione, passoIniziale: Int? = nil, faseIniziale: Int = 0) {
         self.preparazione = preparazione
         _passo = State(initialValue: passoIniziale.flatMap(Passo.init(rawValue:)) ?? .intro)
@@ -118,13 +118,13 @@ struct Benvenuto: View {
         _partito = State(initialValue: passoIniziale != nil)
     }
 
-    /// L'ultima fase della presentazione: tutto visibile.
+    /// The last phase of the intro: everything visible.
     private static let fine = 9
 
     var body: some View {
         GeometryReader { g in
             let colonna = min(300, g.size.width * 0.36)
-            // Fino alla fase 2 il vermiglio riempie la finestra; poi si ritira a sinistra e lascia la carta.
+            // Up to phase 2 vermilion fills the window; then it withdraws to the left and leaves the paper.
             let aperto = passo != .intro || fase >= 3
             ZStack(alignment: .topLeading) {
                 Color.carta
@@ -145,7 +145,7 @@ struct Benvenuto: View {
         .task {
             if !partito {
                 partito = true
-                // Si scarica da subito, mentre la persona legge e da' i permessi.
+                // Download right away, while the person reads and grants the permissions.
                 if preparazione.stato == .daFare { preparazione.scarica() }
                 if preparazione.giaFatto { passo = primoDaFare } else { await anima() }
             }
@@ -159,17 +159,17 @@ struct Benvenuto: View {
         }
     }
 
-    // MARK: presentazione
+    // MARK: intro
 
-    /// Le righe della voce attraversano la finestra, si piegano nella V, il vermiglio si ritira e arriva il testo.
+    /// The voice lines cross the window, bend into the V, the vermilion withdraws and the text arrives.
     private func anima() async {
         let passi: [(Duration, Animation)] = [
-            (.milliseconds(250), .easeOut(duration: 0.9)),                               // 1: le righe si disegnano
-            (.milliseconds(1500), .timingCurve(0.65, 0, 0.35, 1, duration: 0.9)),        // 2: diventano la V
-            (.milliseconds(1150), .posa(0.95)),                                          // 3: il vermiglio si ritira
-            (.milliseconds(450), .posa(0.6)), (.milliseconds(220), .posa(0.6)),          // 4, 5: nome e frase
+            (.milliseconds(250), .easeOut(duration: 0.9)),                               // 1: the lines draw themselves
+            (.milliseconds(1500), .timingCurve(0.65, 0, 0.35, 1, duration: 0.9)),        // 2: they become the V
+            (.milliseconds(1150), .posa(0.95)),                                          // 3: the vermilion withdraws
+            (.milliseconds(450), .posa(0.6)), (.milliseconds(220), .posa(0.6)),          // 4, 5: name and tagline
             (.milliseconds(260), .posa(0.6)), (.milliseconds(140), .posa(0.6)), (.milliseconds(140), .posa(0.6)),
-            (.milliseconds(260), .posa(0.6)),                                            // 9: pulsante
+            (.milliseconds(260), .posa(0.6)),                                            // 9: button
         ]
         for (n, passo) in passi.enumerated() {
             try? await Task.sleep(for: passo.0)
@@ -178,7 +178,7 @@ struct Benvenuto: View {
         }
     }
 
-    /// Il marchio vivo: grande al centro durante la presentazione, poi nella colonna, poi piccolo in alto nei passi.
+    /// The living mark: large and centered during the intro, then in the column, then small at the top in the steps.
     private func segno(in misura: CGSize, colonna: CGFloat, aperto: Bool) -> some View {
         let centro: CGPoint, larghezza: CGFloat
         if passo != .intro {
@@ -262,7 +262,7 @@ struct Benvenuto: View {
         .padding(.leading, 56)
         .padding(.trailing, 28)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        // Chi non vuole aspettare l'animazione clicca e vede tutto.
+        // Whoever doesn't want to wait for the animation clicks and sees everything.
         .contentShape(Rectangle())
         .onTapGesture { withAnimation(.posa(0.6)) { fase = Self.fine } }
     }
@@ -286,9 +286,9 @@ struct Benvenuto: View {
         .padding(.vertical, 13)
     }
 
-    // MARK: percorso
+    // MARK: flow
 
-    /// La colonna vermiglia durante i passi: nome, elenco dei passi, lo scaricamento sempre a vista.
+    /// The vermilion column during the steps: name, list of steps, the download always in view.
     private var pannello: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: "Staysaid")
@@ -312,7 +312,7 @@ struct Benvenuto: View {
                 .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(corrente ? Color.carta : .clear))
             }
             Spacer(minLength: 12)
-            // Nel passo dei modelli lo scaricamento sta gia' a destra.
+            // In the models step the download is already on the right.
             if passo != .modelli { scaricamentoInColonna }
         }
         .padding(.horizontal, 16)
@@ -415,7 +415,7 @@ struct Benvenuto: View {
         }
     }
 
-    /// Chi torna al percorso riparte dal primo passo che manca.
+    /// Whoever returns to the flow restarts from the first missing step.
     private var primoDaFare: Passo {
         if preparazione.stato != .fatto { return .modelli }
         if microfono != .authorized { return .microfono }
@@ -428,7 +428,7 @@ struct Benvenuto: View {
         withAnimation(.posa(0.55)) { passo = nuovo }
     }
 
-    // MARK: contenuto dei passi
+    // MARK: step content
 
     @ViewBuilder private var contenuto: some View {
         switch passo {
@@ -540,7 +540,7 @@ struct Benvenuto: View {
         }
     }
 
-    /// A cosa serve un permesso, e cosa Staysaid non ne fa.
+    /// What a permission is for, and what Staysaid doesn't do with it.
     private func motivi(_ righe: [(String, LocalizedStringKey)]) -> some View {
         VStack(alignment: .leading, spacing: 9) {
             ForEach(Array(righe.enumerated()), id: \.offset) { _, r in
@@ -609,7 +609,7 @@ struct Benvenuto: View {
         .controlSize(.small)
     }
 
-    /// In fondo alla colonna: lo scaricamento dei modelli, visibile in ogni passo.
+    /// At the bottom of the column: the model download, visible in every step.
     private var scaricamentoInColonna: some View {
         VStack(alignment: .leading, spacing: 8) {
             switch preparazione.stato {
@@ -684,7 +684,7 @@ struct Benvenuto: View {
 }
 
 private extension View {
-    /// Entra dal basso con una dissolvenza quando `visibile` diventa vero.
+    /// Enters from below with a fade when `visibile` becomes true.
     func comparsa(_ visibile: Bool) -> some View {
         opacity(visibile ? 1 : 0).offset(y: visibile ? 0 : 10)
     }

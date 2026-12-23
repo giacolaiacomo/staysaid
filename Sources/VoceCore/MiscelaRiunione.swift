@@ -1,45 +1,45 @@
 import AVFoundation
 
-/// Come riascoltare insieme le due tracce di una riunione: la tua voce (microfono) e quella degli altri (sistema).
-/// Senza cuffie il microfono risente gli altri dalle casse: mescolato cosi' com'e' fa eco. E le due tracce hanno
-/// volumi diversi. Qui si decide, dall'audio stesso, quando il microfono va aperto e quanto alzare ciascuna.
+/// How to play back a meeting's two tracks together: your voice (microphone) and the others' (system).
+/// Without headphones the microphone picks up the others from the speakers: mixed as is, it echoes. And the two tracks
+/// have different volumes. Here we decide, from the audio itself, when to open the microphone and how much to boost each.
 public enum MiscelaRiunione {
-    /// Secondi per finestra di misura.
+    /// Seconds per measurement window.
     public static let passo: TimeInterval = 0.05
 
     public struct Esito: Equatable, Sendable {
-        /// Per quanto moltiplicare le tracce perche' le due voci suonino alla pari.
+        /// How much to multiply the tracks so the two voices sound even.
         public let guadagnoMicrofono: Float
         public let guadagnoSistema: Float
-        /// Per ogni finestra: stai parlando tu (e non e' il ritorno degli altri).
+        /// For each window: you're speaking (and it isn't the others' bleed).
         public let microfonoAperto: [Bool]
-        /// Per ogni finestra: gli altri stanno parlando.
+        /// For each window: the others are speaking.
         public let sistemaAttivo: [Bool]
     }
 
-    /// Il volume a cui si portano le voci, e di quanto al massimo si alza una traccia registrata bassa.
+    /// The level voices are brought to, and the most a quietly recorded track gets boosted.
     static let livello: Float = 0.08
     static let guadagnoMassimo: Float = 16
-    /// Di quanto la tua voce deve superare il ritorno degli altri per aprire il microfono mentre parlano.
+    /// How much your voice must exceed the others' bleed to open the microphone while they speak.
     static let fattore: Float = 1.5
 
-    /// `microfono` e `sistema`: volume medio (RMS) per finestra, dal secondo zero. Una traccia che manca e' vuota.
+    /// `microfono` and `sistema`: mean volume (RMS) per window, from second zero. A missing track is empty.
     public static func calcola(microfono: [Float], sistema: [Float]) -> Esito {
         let n = max(microfono.count, sistema.count)
         let mic = microfono + [Float](repeating: 0, count: n - microfono.count)
         let sis = sistema + [Float](repeating: 0, count: n - sistema.count)
         let sogliaMic = soglia(mic), sogliaSis = soglia(sis)
         let sistemaAttivo = sis.map { $0 > sogliaSis }
-        // Il ritorno arriva con un po' di ritardo e di coda: si confronta con il massimo degli altri negli ultimi 0,3 s.
+        // The bleed arrives with a bit of delay and tail: compare with the others' maximum over the last 0.3 s.
         let vicino = (0..<n).map { i in sis[max(0, i - 6)...i].max() ?? 0 }
         let attivoVicino = (0..<n).map { i in sistemaAttivo[max(0, i - 6)...i].contains(true) }
 
-        // Quanto degli altri rientra nel microfono: il rapporto nei momenti in cui rientra di piu'.
+        // How much of the others leaks into the microphone: the ratio at the moments where it leaks the most.
         let rapporti = (0..<n).compactMap { sistemaAttivo[$0] ? mic[$0] / vicino[$0] : nil }.sorted()
         let rientro = rapporti.count >= 20 ? rapporti[rapporti.count * 9 / 10] : 0
 
         var grezzo = (0..<n).map { i in mic[i] > sogliaMic && (!attivoVicino[i] || mic[i] > rientro * vicino[i] * fattore) }
-        // Mentre parlano gli altri un guizzo isolato e' ancora ritorno: la tua voce dura almeno 0,2 s.
+        // While the others speak an isolated spike is still bleed: your voice lasts at least 0.2 s.
         var i = 0
         while i < n {
             guard grezzo[i] else { i += 1; continue }
@@ -48,7 +48,7 @@ public enum MiscelaRiunione {
             if fine - i < 4, attivoVicino[i..<fine].contains(true) { for k in i..<fine { grezzo[k] = false } }
             i = fine
         }
-        // Una voce non si apre e chiude a ogni sillaba: si anticipa di poco e si tiene per le pause brevi.
+        // A voice doesn't open and close on every syllable: open a bit early and hold through short pauses.
         var aperto = grezzo
         for i in 0..<n where !grezzo[i] {
             let dopo = grezzo[min(n - 1, i + 1)...min(n - 1, i + 2)].contains(true)
@@ -63,8 +63,8 @@ public enum MiscelaRiunione {
                      microfonoAperto: aperto, sistemaAttivo: sistemaAttivo)
     }
 
-    /// Scrive in `uscita` (WAV) le due tracce mescolate: voci alla pari, microfono aperto solo quando parli tu.
-    /// Un file solo resta in sincrono a qualunque velocita'.
+    /// Writes to `uscita` (WAV) the two tracks mixed: voices even, microphone open only when you speak.
+    /// A single file stays in sync at any speed.
     public static func mescola(microfono: URL, sistema: URL, esito: Esito, in uscita: URL) throws {
         let mic = try AVAudioFile(forReading: microfono), sis = try AVAudioFile(forReading: sistema)
         let formato = sis.processingFormat
@@ -80,7 +80,7 @@ public enum MiscelaRiunione {
               let fuori = AVAudioPCMBuffer(pcmFormat: scrittore.processingFormat, frameCapacity: capienza) else { throw ErroreAudio.conversioneNonRiuscita }
         let totale = max(mic.length, sis.length)
         var fatti: AVAudioFramePosition = 0
-        // Il guadagno del microfono si muove piano (circa 30 ms) per non fare clic.
+        // The microphone gain moves slowly (about 30 ms) to avoid clicks.
         var corrente: Float = 0
         let scatto = Float(1 / (formato.sampleRate * 0.03))
         while fatti < totale {
@@ -94,7 +94,7 @@ public enum MiscelaRiunione {
                 let meta: Float = finestra < esito.microfonoAperto.count && esito.microfonoAperto[finestra] ? esito.guadagnoMicrofono : 0
                 corrente += max(-scatto * esito.guadagnoMicrofono, min(scatto * esito.guadagnoMicrofono, meta - corrente))
                 let somma = (k < Int(a.frameLength) ? x[k] * corrente : 0) + (k < Int(b.frameLength) ? y[k] * esito.guadagnoSistema : 0)
-                // Sopra 0,8 si curva invece di tagliare.
+                // Above 0.8 bend the curve instead of clipping.
                 let forte = abs(somma)
                 z[k] = forte <= 0.8 ? somma : (somma < 0 ? -1 : 1) * (0.8 + 0.2 * tanh((forte - 0.8) / 0.2))
             }
@@ -104,7 +104,7 @@ public enum MiscelaRiunione {
         }
     }
 
-    /// Sopra il rumore di fondo: tre volte il livello delle finestre piu' quiete.
+    /// Above the background noise: three times the level of the quietest windows.
     private static func soglia(_ valori: [Float]) -> Float {
         guard !valori.isEmpty else { return .infinity }
         let ordinati = valori.sorted()
@@ -116,7 +116,7 @@ public enum MiscelaRiunione {
         return valori.sorted()[valori.count / 2]
     }
 
-    /// Il volume medio di un file audio, una misura per finestra.
+    /// The mean volume of an audio file, one measurement per window.
     public static func volumi(di url: URL) throws -> [Float] {
         let file = try AVAudioFile(forReading: url)
         let formato = file.processingFormat

@@ -2,11 +2,11 @@ import Foundation
 
 public enum ErroreArchivioRiunioni: Error, Equatable, Sendable {
     case riunioneSconosciuta
-    /// Una riunione che sta registrando non si elimina.
+    /// A meeting that is recording can't be deleted.
     case riunioneInCorso
 }
 
-/// Una cartella per riunione, con `riunione.json`, `microfono.wav` e `sistema.wav` (o i loro `.m4a` dopo la compressione).
+/// One folder per meeting, with `riunione.json`, `microfono.wav` and `sistema.wav` (or their `.m4a` after compression).
 public actor ArchivioRiunioni {
     private struct Voce {
         var riunione: Riunione
@@ -23,7 +23,7 @@ public actor ArchivioRiunioni {
         try self.init(cartella: cartella, spostaNelCestino: { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) })
     }
 
-    /// `spostaNelCestino` e' sostituibile perche' i test non devono toccare il Cestino vero.
+    /// `spostaNelCestino` is replaceable because tests must not touch the real Trash.
     init(cartella: URL, spostaNelCestino: @escaping @Sendable (URL) throws -> Void) throws {
         let fm = FileManager.default
         let riservato: [FileAttributeKey: Any] = [.posixPermissions: 0o700]
@@ -64,7 +64,7 @@ public actor ArchivioRiunioni {
         cartella(per: id).appendingPathComponent("\(traccia.rawValue).wav")
     }
 
-    /// Per un id sconosciuto restituisce un percorso dentro l'archivio che non esiste.
+    /// For an unknown id returns a path inside the store that doesn't exist.
     public func cartella(per id: UUID) -> URL {
         voci[id]?.cartella ?? cartella.appendingPathComponent("sconosciuta-\(id.uuidString)", isDirectory: true)
     }
@@ -77,12 +77,12 @@ public actor ArchivioRiunioni {
         voci[id] = voce
     }
 
-    /// Dalla piu' recente.
+    /// Newest first.
     public func riunioni() -> [Riunione] {
         voci.values.map(\.riunione).sorted { $0.inizio > $1.inizio }
     }
 
-    /// Sposta la cartella nel Cestino. Se il Cestino non risponde l'errore sale e non cambia niente.
+    /// Moves the folder to the Trash. If the Trash doesn't respond the error propagates and nothing changes.
     public func elimina(_ id: UUID) throws {
         guard let voce = voci[id] else { return }
         guard voce.riunione.stato != .inCorso else { throw ErroreArchivioRiunioni.riunioneInCorso }
@@ -90,7 +90,7 @@ public actor ArchivioRiunioni {
         voci[id] = nil
     }
 
-    /// Aggiunge un momento segnato, in secondi dall'inizio. Id sconosciuto: errore.
+    /// Adds a marked moment, in seconds from the start. Unknown id: error.
     public func aggiungiSegno(_ id: UUID, secondi: TimeInterval) throws {
         guard var voce = voci[id] else { throw ErroreArchivioRiunioni.riunioneSconosciuta }
         voce.riunione.segni = (voce.riunione.segni ?? []) + [secondi]
@@ -98,7 +98,7 @@ public actor ArchivioRiunioni {
         voci[id] = voce
     }
 
-    /// Aggiunge un tratto in pausa. Id sconosciuto: errore.
+    /// Adds a paused stretch. Unknown id: error.
     public func aggiungiPausa(_ id: UUID, _ pausa: Pausa) throws {
         guard var voce = voci[id] else { throw ErroreArchivioRiunioni.riunioneSconosciuta }
         voce.riunione.pause = (voce.riunione.pause ?? []) + [pausa]
@@ -106,7 +106,7 @@ public actor ArchivioRiunioni {
         voci[id] = voce
     }
 
-    /// Salva il nome, gia' pulito; nil lo toglie. Id sconosciuto: errore.
+    /// Saves the name, already cleaned; nil removes it. Unknown id: error.
     public func rinomina(_ id: UUID, nome: String?) throws {
         guard var voce = voci[id] else { throw ErroreArchivioRiunioni.riunioneSconosciuta }
         voce.riunione.nome = nome
@@ -114,7 +114,7 @@ public actor ArchivioRiunioni {
         voci[id] = voce
     }
 
-    /// Salva i nomi delle persone e la versione dell'esito da cui vengono. Id sconosciuto: errore.
+    /// Saves the people's names and the version of the outcome they come from. Unknown id: error.
     public func registraEsito(_ id: UUID, persone: [String: String], versione: Int) throws {
         guard var voce = voci[id] else { throw ErroreArchivioRiunioni.riunioneSconosciuta }
         voce.riunione.persone = persone.isEmpty ? nil : persone
@@ -123,7 +123,7 @@ public actor ArchivioRiunioni {
         voci[id] = voce
     }
 
-    /// Il testo ha cambiato posto: salva il percorso nuovo senza toccare il resto. Id sconosciuto: errore.
+    /// The text has moved: saves the new path without touching the rest. Unknown id: error.
     public func spostaTesto(_ id: UUID, testo: String) throws {
         guard var voce = voci[id] else { throw ErroreArchivioRiunioni.riunioneSconosciuta }
         voce.riunione.testo = testo
@@ -131,16 +131,16 @@ public actor ArchivioRiunioni {
         voci[id] = voce
     }
 
-    /// Toglie la cartella senza passare dal Cestino, anche se la riunione e' in corso.
-    /// Solo per un'importazione non riuscita: dentro c'e' solo la copia convertita, l'originale resta dov'era.
+    /// Removes the folder without going through the Trash, even if the meeting is in progress.
+    /// Only for a failed import: it holds just the converted copy, the original stays where it was.
     public func rimuovi(_ id: UUID) {
         guard let voce = voci[id] else { return }
         try? FileManager.default.removeItem(at: voce.cartella)
         voci[id] = nil
     }
 
-    /// Salva esito e percorso della trascrizione. Id sconosciuto: errore.
-    /// `errore` nil azzera l'errore; `testo` nil conserva il percorso che c'era. Se il salvataggio fallisce non cambia niente.
+    /// Saves the outcome and the transcript path. Unknown id: error.
+    /// A nil `errore` clears the error; a nil `testo` keeps the existing path. If saving fails nothing changes.
     public func aggiorna(_ id: UUID, trascrizione: StatoTrascrizione, testo: String? = nil, errore: String? = nil) throws {
         guard var voce = voci[id] else { throw ErroreArchivioRiunioni.riunioneSconosciuta }
         voce.riunione.trascrizione = trascrizione
@@ -150,7 +150,7 @@ public actor ArchivioRiunioni {
         voci[id] = voce
     }
 
-    /// L'audio di una traccia com'e' adesso sul disco: WAV, oppure m4a dopo la compressione. Nil se manca.
+    /// A track's audio as it is on disk now: WAV, or m4a after compression. Nil if missing.
     public func audio(per id: UUID, traccia: Traccia) -> URL? {
         let dir = cartella(per: id)
         let wav = dir.appendingPathComponent("\(traccia.rawValue).wav")
@@ -158,22 +158,22 @@ public actor ArchivioRiunioni {
         let m4a = Self.m4a(in: dir, traccia: traccia)
         return Self.eUnFile(m4a) ? m4a : nil
     }
-    /// Byte occupati da tutte le riunioni.
+    /// Bytes used by all meetings.
     public func spazio() -> Int64 {
         voci.values.reduce(0) { $0 + Self.byteAllocati(in: $1.cartella) }
     }
 
-    /// Byte liberi sul disco dell'archivio.
+    /// Free bytes on the store's disk.
     public func libero() -> Int64 {
-        // URL nuova a ogni lettura: una URL gia' usata tiene in cache i valori e non vede il disco che si riempie.
+        // New URL on every read: a URL already used caches the values and doesn't see the disk filling up.
         let url = URL(fileURLWithPath: cartella.path, isDirectory: true)
         let valori = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         return valori?.volumeAvailableCapacityForImportantUsage ?? 0
     }
 
-    // MARK: - Disco
+    // MARK: - Disk
 
-    /// `yyyy-MM-dd HH.mm <prime 8 cifre dell'id>`, nel fuso locale.
+    /// `yyyy-MM-dd HH.mm <first 8 digits of the id>`, in the local time zone.
     private static func nomeCartella(per riunione: Riunione) -> String {
         let formato = DateFormatter()
         formato.calendar = Calendar(identifier: .gregorian)
@@ -202,7 +202,7 @@ public actor ArchivioRiunioni {
         return somma
     }
 
-    /// Ripara i WAV presenti. Restituisce quanti ce n'erano e la durata piu' lunga tra quelli riparati.
+    /// Repairs the WAVs present. Returns how many there were and the longest duration among the repaired ones.
     private static func ripara(in dir: URL) -> (presenti: Int, durata: TimeInterval?) {
         var presenti = 0
         var durata: TimeInterval?
@@ -210,7 +210,7 @@ public actor ArchivioRiunioni {
             let url = dir.appendingPathComponent("\(traccia.rawValue).wav")
             guard FileManager.default.fileExists(atPath: url.path) else { continue }
             presenti += 1
-            // Un WAV che non si ripara non ferma l'altro e non viene toccato oltre.
+            // A WAV that can't be repaired doesn't stop the other one and isn't touched further.
             if let d = try? ScrittoreWAV.ripara(url) { durata = max(durata ?? 0, d) }
         }
         return (presenti, durata)
@@ -225,14 +225,14 @@ public actor ArchivioRiunioni {
         return FileManager.default.fileExists(atPath: url.path, isDirectory: &eCartella) && !eCartella.boolValue
     }
 
-    /// Un WAV con la sola intestazione (44 byte o meno) conta come mancante.
+    /// A WAV with only the header (44 bytes or less) counts as missing.
     private static func haCampioni(_ wav: URL) -> Bool {
         guard eUnFile(wav), let attributi = try? FileManager.default.attributesOfItem(atPath: wav.path),
               let taglia = (attributi[.size] as? NSNumber)?.int64Value else { return false }
         return taglia > Int64(ScrittoreWAV.byteIntestazione)
     }
 
-    /// Durata piu' lunga tra gli m4a delle tracce che non hanno un WAV con campioni.
+    /// Longest duration among the m4a files of tracks that have no WAV with samples.
     private static func durataM4A(in dir: URL) -> TimeInterval? {
         var durata: TimeInterval?
         for traccia in Traccia.allCases where !haCampioni(dir.appendingPathComponent("\(traccia.rawValue).wav")) {
@@ -243,7 +243,7 @@ public actor ArchivioRiunioni {
         return durata
     }
 
-    /// Legge una sottocartella. nil se non e' una riunione. Non lancia: un problema qui non deve fermare le altre.
+    /// Reads a subfolder. nil if it isn't a meeting. Doesn't throw: a problem here must not stop the others.
     private static func leggi(cartella dir: URL) -> Riunione? {
         let fm = FileManager.default
         let json = dir.appendingPathComponent(nomeJSON)
@@ -252,14 +252,14 @@ public actor ArchivioRiunioni {
         if haJSON, let dati = try? Data(contentsOf: json), var riunione = try? JSONDecoder().decode(Riunione.self, from: dati) {
             var cambiata = false
             if riunione.stato == .inCorso {
-                // L'app e' morta mentre registrava.
+                // The app died while recording.
                 let esito = ripara(in: dir)
                 if let d = esito.durata { riunione.durata = d }
                 riunione.stato = .interrotta
                 cambiata = true
             }
             if riunione.trascrizione == .inCorso {
-                // L'app e' morta mentre trascriveva: si rifa'.
+                // The app died while transcribing: redo it.
                 riunione.trascrizione = .daFare
                 cambiata = true
             }
@@ -267,7 +267,7 @@ public actor ArchivioRiunioni {
             return riunione
         }
 
-        // JSON mancante o illeggibile: se non c'e' audio, WAV o m4a, non c'e' niente da salvare.
+        // Missing or unreadable JSON: if there's no audio, WAV or m4a, there's nothing to save.
         let haAudio = Traccia.allCases.contains { traccia in
             fm.fileExists(atPath: dir.appendingPathComponent("\(traccia.rawValue).wav").path)
                 || eUnFile(m4a(in: dir, traccia: traccia))
@@ -279,7 +279,7 @@ public actor ArchivioRiunioni {
         let riunione = Riunione(inizio: creata, app: nil, durata: durata, stato: .interrotta)
 
         if haJSON {
-            // Il JSON rotto si conserva; se non si riesce a metterlo da parte non lo si sovrascrive.
+            // Keep the broken JSON; if it can't be set aside, don't overwrite it.
             let marca = Int(Date().timeIntervalSince1970)
             var destinazione = dir.appendingPathComponent("\(nomeJSON).rotto-\(marca)")
             var n = 1

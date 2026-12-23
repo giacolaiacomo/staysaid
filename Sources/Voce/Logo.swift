@@ -3,15 +3,15 @@ import SwiftUI
 import VoceCore
 
 extension Color {
-    /// Il colore di Voce, lo stesso dell'icona.
+    /// Staysaid's color, the same as the icon.
     static let vermiglio = Color(.sRGB, red: 0xD9 / 255, green: 0x58 / 255, blue: 0x3B / 255)
-    /// Fondo della finestra e segno sull'icona.
+    /// Window background and mark on the icon.
     static let carta = Color(.sRGB, red: 0xF1 / 255, green: 0xE9 / 255, blue: 0xDC / 255)
-    /// Testo e barra delle schede.
+    /// Text and tab bar.
     static let inchiostro = Color(.sRGB, red: 0x2C / 255, green: 0x1F / 255, blue: 0x1A / 255)
 }
 
-/// L'icona dell'app in piccolo: quadrato vermiglio con il segno color carta.
+/// The app icon in small: vermilion square with the paper-colored mark.
 struct IconaVoce: View {
     let lato: CGFloat
 
@@ -24,12 +24,12 @@ struct IconaVoce: View {
     }
 }
 
-/// Il segno di Voce come forma SwiftUI.
+/// Staysaid's mark as a SwiftUI shape.
 struct LogoVoce: Shape {
     func path(in rect: CGRect) -> Path { Path(SegnoVoce.percorso(in: rect)) }
 }
 
-/// Il glifo della barra dei menu: il segno, con un pallino mentre registra. Template, come le icone di sistema.
+/// The menu bar glyph: the mark, with a dot while recording. Template, like the system icons.
 enum GlifoBarra {
     static func immagine(registra: Bool, attenuato: Bool) -> NSImage {
         let img = NSImage(size: NSSize(width: 24, height: 16), flipped: true) { _ in
