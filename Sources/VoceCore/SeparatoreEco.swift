@@ -2,9 +2,9 @@ import Accelerate
 import Foundation
 import Synchronization
 
-/// Chi registra usa le casse, quindi il suo microfono sente anche gli altri. Con la traccia di sistema
-/// come riferimento: si allinea (GCC-PHAT), si stima l'eco per banda con i minimi quadrati, e il microfono
-/// senza eco resta solo dove il residuo supera l'eco stimata.
+/// The person recording uses speakers, so their microphone hears the others too. With the system track
+/// as reference: align (GCC-PHAT), estimate the echo per band with least squares, and keep the
+/// echo-free microphone only where the residual exceeds the estimated echo.
 public struct SeparatoreEco: SeparatoreVoce {
     public init() {}
 
@@ -13,7 +13,7 @@ public struct SeparatoreEco: SeparatoreVoce {
         let annullamento = AnnullamentoEco()
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (fine: CheckedContinuation<Void, any Error>) in
-                // Coda di GCD: il calcolo dura secondi e non deve occupare i thread della concorrenza.
+                // GCD queue: the computation takes seconds and must not occupy the concurrency threads.
                 DispatchQueue.global(qos: .userInitiated).async {
                     do {
                         try SeparazioneEco(annullamento: annullamento).esegui(microfono: microfono, sistema: sistema, uscita: uscita)
@@ -29,16 +29,16 @@ public struct SeparatoreEco: SeparatoreVoce {
     }
 }
 
-// MARK: - Parametri
+// MARK: - Parameters
 
 private enum ParametriEco {
     static let frequenza = 16_000
     static let lunghezzaFrame = 512
     static let passoFrame = 256
     static let bande = lunghezzaFrame / 2 + 1
-    /// Frame passati del riferimento nel filtro di ogni banda.
+    /// Past reference frames in each band's filter.
     static let coefficienti = 20
-    /// Blocco dei minimi quadrati (20 s) e contorno per lato (10 s), in frame.
+    /// Least-squares block (20 s) and context per side (10 s), in frames.
     static let bloccoFrame = 20 * frequenza / passoFrame
     static let contornoFrame = bloccoFrame / 2
 
@@ -46,23 +46,23 @@ private enum ParametriEco {
     static let passoRitardo = 2 * frequenza
     static let ricercaRitardo = frequenza / 2
     static let sogliaPicco = 12.0
-    /// Il riferimento arriva 30 ms prima dell'eco attesa.
+    /// The reference arrives 30 ms before the expected echo.
     static let anticipo = 480
 
-    /// Circa 190-3.700 Hz.
+    /// About 190-3,700 Hz.
     static let bandeVoce = 6..<120
     static let mediaFrame = 12
     static let soglia: Float = 1
     static let sopraRumore: Float = 8
-    /// Energia nella banda della voce di un rumore bianco a -65 dBFS: sotto, il microfono non si apre mai.
+    /// Voice-band energy of white noise at -65 dBFS: below it, the microphone never opens.
     static let energiaMinima = Float(bandeVoce.count * passoFrame) * 3.16e-7
     static let chiusura = 25
     static let apertura = 12
     static let dilatazione = 19
     static let rampa = 3
 
-    /// Radice di Hann periodica. In analisi mezza, perché la FFT di vDSP raddoppia: gli spettri
-    /// tornano nella scala di numpy. In sintesi divisa per la lunghezza, che la FFT inversa moltiplica.
+    /// Periodic root-Hann. Halved for analysis, because the vDSP FFT doubles: spectra
+    /// come back to numpy's scale. Divided by the length for synthesis, since the inverse FFT multiplies by it.
     static let finestraAnalisi: [Float] = radiceHann.map { $0 * 0.5 }
     static let finestraSintesi: [Float] = radiceHann.map { $0 / Float(lunghezzaFrame) }
     private static var radiceHann: [Float] {
@@ -70,7 +70,7 @@ private enum ParametriEco {
     }
 }
 
-// MARK: - Annullamento
+// MARK: - Cancellation
 
 private final class AnnullamentoEco: Sendable {
     private let annullato = Atomic<Bool>(false)
@@ -78,7 +78,7 @@ private final class AnnullamentoEco: Sendable {
     func verifica() throws { if annullato.load(ordering: .relaxed) { throw CancellationError() } }
 }
 
-// MARK: - Separazione
+// MARK: - Separation
 
 private struct EnergieEco {
     var residuo: [Float]
@@ -86,7 +86,7 @@ private struct EnergieEco {
     var microfono: [Float]
 }
 
-/// Ritardo del microfono sul sistema, costante a tratti: `valori[i]` vale da `inizi[i]` al tratto dopo.
+/// Delay of the microphone relative to the system, piecewise constant: `valori[i]` applies from `inizi[i]` to the next segment.
 private struct RitardiEco {
     var inizi: [Int]
     var valori: [Int]
@@ -112,7 +112,7 @@ private final class SeparazioneEco {
     func esegui(microfono: URL, sistema: URL, uscita: URL) throws {
         let mic: LettoreTracciaEco
         do { mic = try LettoreTracciaEco(url: microfono) } catch { throw ErroreAudio.illeggibile }
-        // Traccia di sistema mancante o illeggibile: nessuna eco da togliere.
+        // System track missing or unreadable: no echo to remove.
         let sis = try? LettoreTracciaEco(url: sistema)
         let n = mic.campioni
 
@@ -139,10 +139,10 @@ private final class SeparazioneEco {
         }
     }
 
-    // MARK: Ritardo
+    // MARK: Delay
 
-    /// GCC-PHAT su finestre di 6 s ogni 2 s; si tengono i picchi netti, mediana su 5, e ogni istante
-    /// prende la finestra più vicina.
+    /// GCC-PHAT on 6 s windows every 2 s; keep the sharp peaks, median over 5, and each instant
+    /// takes the nearest window.
     private func stimaRitardi(mic: LettoreTracciaEco, sis: LettoreTracciaEco?, n: Int) throws -> RitardiEco {
         let finestra = P.finestraRitardo, ricerca = P.ricercaRitardo
         guard let sis, sis.campioni > 0, n > finestra else { return .nessuno }
@@ -153,7 +153,7 @@ private final class SeparazioneEco {
         let bm = memoriaEco(lunghezza), bs = memoriaEco(lunghezza)
         let ar = memoriaEco(meta), ai = memoriaEco(meta), br = memoriaEco(meta), bi = memoriaEco(meta)
         defer { for p in [bm, bs, ar, ai, br, bi] { p.deallocate() } }
-        // La FFT di vDSP raddoppia: il termine che evita la divisione per zero va scalato come |A·B̄|.
+        // The vDSP FFT doubles: the term that avoids division by zero must be scaled like |A·B̄|.
         let piccolo: Float = 4e-6
 
         var centri: [Int] = [], valori: [Int] = []
@@ -166,7 +166,7 @@ private final class SeparazioneEco {
             (bs + finestra).update(repeating: 0, count: lunghezza - finestra)
             fft.avanti(bm, re: ar, im: ai)
             fft.avanti(bs, re: br, im: bi)
-            // A·B̄ / |A·B̄|; in posizione 0 ci sono la continua (re) e Nyquist (im), entrambe reali.
+            // A·B̄ / |A·B̄|; position 0 holds DC (re) and Nyquist (im), both real.
             let c0 = ar[0] * br[0], cn = ai[0] * bi[0]
             ar[0] = c0 / (abs(c0) + piccolo)
             ai[0] = cn / (abs(cn) + piccolo)
@@ -186,7 +186,7 @@ private final class SeparazioneEco {
         }
         guard !valori.isEmpty else { return .nessuno }
 
-        // Mediana su 5 con la finestra accorciata ai bordi.
+        // Median over 5, with the window shortened at the edges.
         let mediane = valori.indices.map { i -> Int in
             let vicini = valori[max(0, i - 2)...min(valori.count - 1, i + 2)].sorted()
             return vicini[vicini.count / 2]
@@ -196,7 +196,7 @@ private final class SeparazioneEco {
         return RitardiEco(inizi: inizi, valori: mediane)
     }
 
-    /// Ritardo in campioni del picco tra ±`ricerca`, se supera 12 deviazioni.
+    /// Delay in samples of the peak within ±`ricerca`, if it exceeds 12 deviations.
     private func piccoCorrelazione(_ r: UnsafePointer<Float>, lunghezza: Int, ricerca: Int) -> Int? {
         var somma = 0.0, quadrati = 0.0, massimo = -Double.infinity, indice = 0
         for i in 0..<(2 * ricerca) {
@@ -212,7 +212,7 @@ private final class SeparazioneEco {
         return indice - ricerca
     }
 
-    /// Il sistema riallineato sul microfono e anticipato di 30 ms; zero fuori dalla riunione.
+    /// The system track realigned to the microphone and advanced by 30 ms; zero outside the meeting.
     private func leggiRiferimento(sis: LettoreTracciaEco?, ritardi: RitardiEco, n: Int, da inizio: Int, quanti: Int, in uscita: UnsafeMutablePointer<Float>) throws {
         guard let sis else { uscita.update(repeating: 0, count: quanti); return }
         var fatti = 0
@@ -236,10 +236,10 @@ private final class SeparazioneEco {
         }
     }
 
-    // MARK: Eco lineare
+    // MARK: Linear echo
 
-    /// Toglie l'eco stimata a blocchi di 20 s, scrive il microfono ripulito in `url` e restituisce
-    /// per ogni frame le energie nella banda della voce.
+    /// Removes the estimated echo in 20 s blocks, writes the cleaned microphone to `url` and returns
+    /// the voice-band energies for each frame.
     private func togliEco(mic: LettoreTracciaEco, sis: LettoreTracciaEco?, n: Int, ritardi: RitardiEco, in url: URL) throws -> EnergieEco {
         let N = P.lunghezzaFrame, H = P.passoFrame, F = P.bande, L = P.coefficienti
         let B = P.bloccoFrame, C = P.contornoFrame
@@ -286,9 +286,9 @@ private final class SeparazioneEco {
             let a = max(0, k0 - C), b = min(frame, k1 + C)
             let tb = b - a, c0 = k0 - a, cn = k1 - k0
 
-            // Frame del microfono [a, b) e del riferimento [a - L + 1, b): il frame k copre [kH - N, kH).
+            // Microphone frames [a, b) and reference frames [a - L + 1, b): frame k covers [kH - N, kH).
             try mic.leggi(da: a * H - N, quanti: (tb - 1) * H + N, in: campioni, limite: n)
-            // Dove il microfono e' a zero (in muto nella chiamata) non c'e' eco da cui imparare.
+            // Where the microphone is zero (muted in the call) there's no echo to learn from.
             let vivi = trattiViviEco(campioni, frame: tb, passo: H, lunghezza: N)
             analizza(tb, re: mr, im: mi, passo: capienza)
             try leggiRiferimento(sis: sis, ritardi: ritardi, n: n, da: (a - L + 1) * H - N, quanti: (tb + L - 2) * H + N, in: campioni)
@@ -323,7 +323,7 @@ private final class SeparazioneEco {
                 }
             }
 
-            // Sintesi a sovrapposizione: dopo il frame k sono definitivi i campioni [kH - N, kH - N + H).
+            // Overlap-add synthesis: after frame k, samples [kH - N, kH - N + H) are final.
             pcm.removeAll(keepingCapacity: true)
             P.finestraSintesi.withUnsafeBufferPointer { finestra in
                 for u in 0..<cn {
@@ -351,14 +351,14 @@ private final class SeparazioneEco {
         return energie
     }
 
-    // MARK: Chi parla
+    // MARK: Who is speaking
 
-    /// Guadagno per frame, da 0 a 1: aperto dove il residuo supera l'eco stimata e il rumore di fondo.
+    /// Gain per frame, 0 to 1: open where the residual exceeds the estimated echo and the background noise.
     private func voceDiChiRegistra(_ energie: EnergieEco) -> [Float] {
         let e = mediaMobileEco(energie.residuo, P.mediaFrame)
         let y = mediaMobileEco(energie.eco, P.mediaFrame)
         let x = mediaMobileEco(energie.microfono, P.mediaFrame)
-        // I tratti in muto sono zeri esatti: contarli porterebbe a zero il rumore di fondo.
+        // Muted stretches are exact zeros: counting them would drive the background noise to zero.
         let rumore = percentileEco(x.filter { $0 > P.energiaMinima * 1e-4 }, 0.1)
         let minimo = max(P.sopraRumore * rumore, P.energiaMinima)
         var aperto = e.indices.map { e[$0] > P.soglia * y[$0] && e[$0] > minimo }
@@ -368,7 +368,7 @@ private final class SeparazioneEco {
         return mediaMobileEco(aperto.map { $0 ? 1 : 0 }, P.rampa)
     }
 
-    /// Microfono ripulito per il guadagno, interpolato tra i centri dei frame.
+    /// Cleaned microphone times the gain, interpolated between frame centers.
     private func applica(_ guadagni: [Float], da lineare: URL, campioni n: Int, in url: URL) throws {
         let H = P.passoFrame
         let lettore = try LettoreTracciaEco(url: lineare)
@@ -383,7 +383,7 @@ private final class SeparazioneEco {
             let q = min(passo, n - t0)
             try lettore.leggi(da: t0, quanti: q, in: buffer, limite: n)
             for i in 0..<q {
-                // Il frame k ha il centro nel campione H(k - 1).
+                // Frame k is centered on sample H(k - 1).
                 let t = t0 + i
                 let k = (t + H) / H
                 let frazione = Float((t + H) % H) / Float(H)
@@ -399,16 +399,16 @@ private final class SeparazioneEco {
     }
 }
 
-// MARK: - Minimi quadrati per banda
+// MARK: - Least squares per band
 
-/// Filtro complesso che porta il riferimento sul microfono in una banda. `x` ha `frame + coefficienti - 1`
-/// valori: il frame t del microfono usa x[t ..< t + coefficienti].
+/// Complex filter mapping the reference onto the microphone in one band. `x` has `frame + coefficienti - 1`
+/// values: microphone frame t uses x[t ..< t + coefficienti].
 private final class MinimiQuadratiEco {
     let coefficienti: Int
     private(set) var hr: [Float]
     private(set) var hi: [Float]
     private var gr: [Double], gi: [Double], br: [Double], bi: [Double]
-    /// Prodotti del tratto corrente, prima di sommarli a `gr` e `gi`.
+    /// Products of the current segment, before adding them to `gr` and `gi`.
     private var pr: [Double], pi: [Double]
     private let prodotto = memoriaEco(2)
 
@@ -426,7 +426,7 @@ private final class MinimiQuadratiEco {
 
     deinit { prodotto.deallocate() }
 
-    /// `xn` è la parte immaginaria di `x` cambiata di segno. Contano solo i frame di `tratti`.
+    /// `xn` is the imaginary part of `x` with its sign flipped. Only the frames in `tratti` count.
     func stima(xr: UnsafeMutablePointer<Float>, xi: UnsafeMutablePointer<Float>, xn: UnsafeMutablePointer<Float>,
                mr: UnsafeMutablePointer<Float>, mi: UnsafeMutablePointer<Float>, tratti: [Range<Int>]) {
         let L = coefficienti
@@ -443,7 +443,7 @@ private final class MinimiQuadratiEco {
                 gr[d] += pr[d]
                 gi[d] += pi[d]
             }
-            // Ogni riga di G viene dalla precedente: si toglie il primo prodotto e si aggiunge quello dopo l'ultimo.
+            // Each row of G comes from the previous one: drop the first product and add the one after the last.
             for i in 1..<L {
                 let ar0 = Double(xr[t0 + i - 1]), ai0 = Double(xi[t0 + i - 1])
                 let ar1 = Double(xr[t1 + i - 1]), ai1 = Double(xi[t1 + i - 1])
@@ -473,7 +473,7 @@ private final class MinimiQuadratiEco {
             for j in 0..<L { hr[j] = 0; hi[j] = 0 }
             return
         }
-        // L w = b, poi Lᴴ h = w; w resta in b.
+        // L w = b, then Lᴴ h = w; w stays in b.
         for i in 0..<L {
             var sr = br[i], si = bi[i]
             for k in 0..<i {
@@ -498,7 +498,7 @@ private final class MinimiQuadratiEco {
         }
     }
 
-    /// Cholesky sul posto nel triangolo inferiore di G. Falso se G non è definita positiva.
+    /// In-place Cholesky on the lower triangle of G. False if G isn't positive definite.
     private func cholesky() -> Bool {
         let L = coefficienti
         for j in 0..<L {
@@ -523,7 +523,7 @@ private final class MinimiQuadratiEco {
         return true
     }
 
-    /// Σ a·b su `n` valori complessi.
+    /// Σ a·b over `n` complex values.
     private func puntoEco(_ ar: UnsafeMutablePointer<Float>, _ ai: UnsafeMutablePointer<Float>,
                           _ br: UnsafeMutablePointer<Float>, _ bi: UnsafeMutablePointer<Float>, _ n: Int) -> (Double, Double) {
         var a = DSPSplitComplex(realp: ar, imagp: ai)
@@ -534,10 +534,10 @@ private final class MinimiQuadratiEco {
     }
 }
 
-// MARK: - FFT reale
+// MARK: - Real FFT
 
-/// FFT reale di vDSP. Lo spettro è impacchettato: in posizione 0 la continua (re) e Nyquist (im).
-/// L'andata raddoppia rispetto alla DFT; il ritorno moltiplica per la lunghezza.
+/// vDSP real FFT. The spectrum is packed: position 0 holds DC (re) and Nyquist (im).
+/// The forward pass doubles relative to the DFT; the inverse multiplies by the length.
 private final class FFTEco {
     private let log2n: vDSP_Length
     private let setup: FFTSetup
@@ -559,7 +559,7 @@ private final class FFTEco {
         vDSP_fft_zrip(setup, &spettro, 1, log2n, FFTDirection(kFFTDirection_Forward))
     }
 
-    /// Distrugge `re` e `im`.
+    /// Destroys `re` and `im`.
     func indietro(re: UnsafeMutablePointer<Float>, im: UnsafeMutablePointer<Float>, in segnale: UnsafeMutablePointer<Float>) {
         var spettro = DSPSplitComplex(realp: re, imagp: im)
         vDSP_fft_zrip(setup, &spettro, 1, log2n, FFTDirection(kFFTDirection_Inverse))
@@ -569,10 +569,10 @@ private final class FFTEco {
     }
 }
 
-// MARK: - Lettura a tratti
+// MARK: - Chunked reading
 
-/// WAV a 16 kHz, PCM 16 bit o float 32 bit; dei canali tiene il primo. Se l'intestazione ha la lunghezza
-/// a zero o oltre la fine (file rimasto aperto), vale quella del file.
+/// 16 kHz WAV, 16-bit PCM or 32-bit float; keeps only the first channel. If the header length
+/// is zero or past the end (file left open), the file's length applies.
 private final class LettoreTracciaEco {
     let campioni: Int
     private let handle: FileHandle
@@ -625,12 +625,12 @@ private final class LettoreTracciaEco {
 
     deinit { try? handle.close() }
 
-    /// Scrive `quanti` campioni da `inizio`; zero prima dell'inizio e da `limite` o dalla fine del file in poi.
+    /// Writes `quanti` samples starting at `inizio`; zero before the start and from `limite` or the end of the file on.
     func leggi(da inizio: Int, quanti: Int, in uscita: UnsafeMutablePointer<Float>, limite: Int) throws {
         uscita.update(repeating: 0, count: quanti)
         let primo = max(inizio, 0), fine = min(inizio + quanti, min(campioni, limite))
         guard primo < fine else { return }
-        // FileHandle lascia i dati letti nel pool di autorelease: su una coda di GCD resterebbero fino alla fine.
+        // FileHandle leaves the data read in the autorelease pool: on a GCD queue it would stay until the end.
         try autoreleasepool {
             try handle.seek(toOffset: inizioDati + UInt64(primo * bytePerFrame))
             guard let dati = try handle.read(upToCount: (fine - primo) * bytePerFrame) else { return }
@@ -661,7 +661,7 @@ private final class LettoreTracciaEco {
     }
 }
 
-// MARK: - Aiuti
+// MARK: - Helpers
 
 private func memoriaEco(_ quanti: Int) -> UnsafeMutablePointer<Float> {
     let p = UnsafeMutablePointer<Float>.allocate(capacity: quanti)
@@ -674,7 +674,7 @@ private func quantizzaEco(_ v: Float) -> Int16 {
     return Int16(min(max((v * 32768).rounded(), -32768), 32767))
 }
 
-/// Media mobile centrata con i bordi riflessi, come `uniform_filter1d`.
+/// Centered moving average with reflected edges, like `uniform_filter1d`.
 private func mediaMobileEco(_ v: [Float], _ larghezza: Int) -> [Float] {
     let n = v.count
     guard n > 0 else { return [] }
@@ -693,7 +693,7 @@ private func mediaMobileEco(_ v: [Float], _ larghezza: Int) -> [Float] {
     return uscita
 }
 
-/// Tratti di frame in cui il microfono non e' a zero: un frame conta se sono vive tutte e due le sue meta'.
+/// Frame stretches where the microphone isn't zero: a frame counts if both of its halves are live.
 private func trattiViviEco(_ campioni: UnsafePointer<Float>, frame: Int, passo: Int, lunghezza: Int) -> [Range<Int>] {
     let pezzi = frame + lunghezza / passo - 1
     let vivo = (0..<pezzi).map { p -> Bool in
@@ -710,7 +710,7 @@ private func trattiViviEco(_ campioni: UnsafePointer<Float>, frame: Int, passo: 
     return tratti
 }
 
-/// Percentile con interpolazione lineare, come `numpy.percentile`.
+/// Percentile with linear interpolation, like `numpy.percentile`.
 private func percentileEco(_ v: [Float], _ quota: Double) -> Float {
     guard !v.isEmpty else { return 0 }
     let ordinati = v.sorted()
@@ -720,7 +720,7 @@ private func percentileEco(_ v: [Float], _ quota: Double) -> Float {
     return ordinati[basso] + (ordinati[alto] - ordinati[basso]) * frazione
 }
 
-/// Conteggio degli aperti nella finestra [i - prima, i + dopo], tagliata ai bordi.
+/// Count of open frames in the window [i - prima, i + dopo], clipped at the edges.
 private func finestraEco(_ v: [Bool], prima: Int, dopo: Int, _ regola: (_ aperti: Int, _ lunghezza: Int) -> Bool) -> [Bool] {
     let n = v.count
     var somme = [Int](repeating: 0, count: n + 1)
@@ -731,9 +731,9 @@ private func finestraEco(_ v: [Bool], prima: Int, dopo: Int, _ regola: (_ aperti
     }
 }
 
-/// Erosione e dilatazione con un elemento di `larghezza` frame; la dilatazione usa l'elemento
-/// riflesso, così apertura e chiusura restano esatte anche con larghezza pari. Fuori dai bordi
-/// non si guarda: l'inizio e la fine della riunione non si chiudono da soli.
+/// Erosion and dilation with an element of `larghezza` frames; dilation uses the reflected
+/// element, so opening and closing stay exact even with an even width. Nothing outside the edges
+/// is looked at: the start and end of the meeting don't close on their own.
 private func erosioneEco(_ v: [Bool], _ larghezza: Int) -> [Bool] {
     let centro = larghezza / 2
     return finestraEco(v, prima: centro, dopo: larghezza - 1 - centro) { $0 == $1 }

@@ -22,7 +22,7 @@ import Testing
         #expect(rimasti.isEmpty)
     }
 
-    /// In muto a tratti: gli zeri non devono far passare l'eco nei momenti in cui il microfono e' acceso.
+    /// Muted at times: the zeros must not let the echo through while the microphone is on.
     @Test func mutoATrattiNonLasciaPassareLEco() async throws {
         let cartella = try CartellaEco()
         let n = 60 * Self.fs
@@ -42,7 +42,7 @@ import Testing
         let n = 40 * Self.fs
         let mia = voceSinteticaEco(secondi: 40, seme: 3, ampiezza: 0.1)
         let mic = sommaEco(mia.campioni, rumoreEco(n, seme: 4, livello: 1e-3))
-        // Casse mute: la traccia di sistema c'è ma è silenzio.
+        // Speakers muted: the system track exists but it's silence.
         let uscita = try await cartella.separa(microfono: mic, sistema: [Float](repeating: 0, count: n))
 
         #expect(uscita.count == n)
@@ -63,7 +63,7 @@ import Testing
         #expect(uscita.count == n)
         let tenuta = tenutaEco(uscita: uscita, voce: mia.campioni, tratti: mia.tratti)
         #expect(tenuta.energia > 0.8)
-        // Tenendo il microfono com'è, eco compresa, l'errore sarebbe circa 0,06.
+        // Keeping the microphone as is, echo included, the error would be about 0.06.
         #expect(tenuta.errore < 0.02)
     }
 
@@ -96,7 +96,7 @@ import Testing
         let uscita = try await cartella.separa(microfono: mic, sistema: altri.campioni)
 
         #expect(uscita.count == n)
-        // Fuori da tre secondi per parte attorno al salto.
+        // Outside three seconds on each side of the jump.
         let prima = 0..<(salto - 3 * Self.fs), dopo = (salto + 3 * Self.fs)..<n
         let zeri = (frazioneZeriEco(uscita, prima) * Double(prima.count) + frazioneZeriEco(uscita, dopo) * Double(dopo.count))
             / Double(prima.count + dopo.count)
@@ -109,7 +109,7 @@ import Testing
     func lunghezzaUgualeAlMicrofono(campioni: Int) async throws {
         let cartella = try CartellaEco()
         let mic = rumoreEco(campioni, seme: 12, livello: 0.05)
-        // Sistema più corto del microfono: dove manca vale zero.
+        // System shorter than the microphone: where it's missing it counts as zero.
         let sistema = rumoreEco(campioni / 2, seme: 13, livello: 0.05)
         let uscita = try await cartella.separa(microfono: mic, sistema: sistema)
         #expect(uscita.count == campioni)
@@ -143,7 +143,7 @@ import Testing
     }
 }
 
-// MARK: - Cartella di prova
+// MARK: - Test folder
 
 private final class CartellaEco {
     let url: URL
@@ -155,7 +155,7 @@ private final class CartellaEco {
 
     deinit { try? FileManager.default.removeItem(at: url) }
 
-    /// `sistema` nil: file mancante. Restituisce l'uscita letta dal WAV, controllandone l'intestazione.
+    /// `sistema` nil: missing file. Returns the output read from the WAV, checking its header.
     func separa(microfono: [Float], sistema: [Float]?) async throws -> [Float] {
         let id = UUID().uuidString
         let mic = url.appendingPathComponent("\(id).mic.wav")
@@ -204,7 +204,7 @@ private func leggiWAVEco(_ url: URL) throws -> [Float] {
     }
 }
 
-// MARK: - Segnali
+// MARK: - Signals
 
 private struct CasualeEco {
     var stato: UInt64
@@ -228,12 +228,12 @@ private struct CasualeEco {
 
 private struct VoceSinteticaEco {
     var campioni: [Float]
-    /// Tratti in cui parla, in campioni.
+    /// Stretches where it speaks, in samples.
     var tratti: [Range<Int>]
 }
 
-/// Rumore in banda vocale modulato a sillabe, in tratti di 1,5-3,5 s con pause di 1-2,5 s.
-/// `ampiezza` è il valore efficace dentro i tratti, a meno della modulazione.
+/// Voice-band noise modulated in syllables, in 1.5-3.5 s stretches with 1-2.5 s pauses.
+/// `ampiezza` is the RMS value within the stretches, modulation aside.
 private func voceSinteticaEco(secondi: Double, seme: UInt64, ampiezza: Float) -> VoceSinteticaEco {
     var casuale = CasualeEco(stato: seme)
     let fs = 16_000
@@ -271,7 +271,7 @@ private func voceSinteticaEco(secondi: Double, seme: UInt64, ampiezza: Float) ->
     return VoceSinteticaEco(campioni: campioni, tratti: tratti)
 }
 
-/// Eco dalle casse: tre riflessioni, con un ritardo che può cambiare nel tempo.
+/// Echo from the speakers: three reflections, with a delay that can change over time.
 private func ecoSinteticaEco(_ s: [Float], lunghezza n: Int, guadagno: Float, ritardo: (Int) -> Int) -> [Float] {
     func campione(_ i: Int) -> Float { i >= 0 && i < s.count ? s[i] : 0 }
     return (0..<n).map { t in
@@ -306,8 +306,8 @@ private func frazioneZeriEco(_ v: [Float], _ intervallo: Range<Int>) -> Double {
     return Double(r.filter { v[$0] == 0 }.count) / Double(r.count)
 }
 
-/// Nei tratti in cui parla, accorciati di 0,1 s per lato: quanta energia della voce resta in uscita
-/// e quanto l'uscita se ne scosta, entrambi rispetto all'energia della voce.
+/// In the stretches where it speaks, shortened by 0.1 s per side: how much of the voice energy remains in the output
+/// and how much the output deviates from it, both relative to the voice energy.
 private func tenutaEco(uscita: [Float], voce: [Float], tratti: [Range<Int>]) -> (energia: Double, errore: Double) {
     var voceTot = 0.0, uscitaTot = 0.0, erroreTot = 0.0
     for tratto in tratti {

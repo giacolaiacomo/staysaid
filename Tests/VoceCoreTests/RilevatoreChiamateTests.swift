@@ -6,7 +6,7 @@ private func proc(_ bundle: String, i: Bool = false, u: Bool = false) -> Process
     ProcessoAudio(bundle: bundle, ingresso: i, uscita: u)
 }
 
-/// Un giro ogni 2 secondi, da `da` a `a` compresi; `processi` dice cosa si vede a ogni istante.
+/// One cycle every 2 seconds, from `da` to `a` inclusive; `processi` says what is seen at each instant.
 private func corri(
     _ m: inout MacchinaChiamate, da: TimeInterval = 0, a: TimeInterval, passo: TimeInterval = 2,
     _ processi: (TimeInterval) -> [ProcessoAudio]
@@ -91,7 +91,7 @@ private let zoom = "us.zoom.xos"
 
 @Test func laChiamataFinisce_aTrentaSecondiDiSilenzio() {
     var m = MacchinaChiamate()
-    // Attivo fino a 20 (compreso), spento dal giro a 22: finita a 22 + 30 = 52.
+    // Active up to 20 (inclusive), off from the cycle at 22: ended at 22 + 30 = 52.
     let visti = corri(&m, a: 80) { t in t <= 20 ? [proc(zoom, i: true, u: true)] : [] }
     #expect(visti.map { $0.1 } == [.iniziata(zoom), .finita(zoom)])
     #expect(visti.last?.0 == 52)
@@ -99,7 +99,7 @@ private let zoom = "us.zoom.xos"
 
 @Test func forseFinita_aCentoVentiSecondi_unaVoltaSola() {
     var m = MacchinaChiamate()
-    // Ingresso spento dal giro a 10; l'uscita resta: forse finita a 130, poi niente.
+    // Input off from the cycle at 10; output stays: maybe ended at 130, then nothing.
     let visti = corri(&m, a: 400) { t in t < 10 ? [proc(zoom, i: true, u: true)] : [proc(zoom, u: true)] }
     #expect(visti.map { $0.1 } == [.iniziata(zoom), .forseFinita(zoom)])
     #expect(visti.last?.0 == 130)

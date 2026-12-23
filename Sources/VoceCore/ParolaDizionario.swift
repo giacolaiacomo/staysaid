@@ -1,7 +1,7 @@
 import Foundation
 
-/// Una parola del dizionario come la vede chi usa l'app: la forma giusta e tutti i modi in cui viene sentita.
-/// Sul disco restano le voci a coppie di `Dizionario`.
+/// A dictionary word as the app user sees it: the correct form and every way it gets heard.
+/// On disk they remain the pair entries of `Dizionario`.
 public struct ParolaDizionario: Identifiable, Equatable, Sendable {
     public let id: UUID
     public var scritto: String
@@ -10,7 +10,7 @@ public struct ParolaDizionario: Identifiable, Equatable, Sendable {
 }
 
 extension Array where Element == ParolaDizionario {
-    /// Le voci con la stessa forma giusta stanno insieme, nell'ordine in cui compaiono.
+    /// Entries with the same correct form are grouped, in order of appearance.
     public init(_ dizionario: Dizionario) {
         self = []
         for voce in dizionario.voci {
@@ -19,7 +19,7 @@ extension Array where Element == ParolaDizionario {
         }
     }
 
-    /// In ordine alfabetico, senza badare a maiuscole e accenti. Si cerca nella forma giusta e negli errori.
+    /// In alphabetical order, ignoring case and accents. Searches the correct form and the mishearings.
     public func inOrdine(cercando testo: String = "") -> [ParolaDizionario] {
         filter { p in testo.isEmpty || ([p.scritto] + p.sentiti).contains { $0.localizedStandardContains(testo) } }
             .sorted { $0.scritto.localizedStandardCompare($1.scritto) == .orderedAscending }
@@ -29,8 +29,8 @@ extension Array where Element == ParolaDizionario {
         Dizionario(voci: flatMap { p in p.sentiti.map { VoceDizionario(sentito: $0, scritto: p.scritto) } })
     }
 
-    /// Aggiunge un modo di sentire a una parola, che nasce se non c'e'. Un modo gia' presente altrove si sposta qui.
-    /// Falso se manca una delle due parti.
+    /// Adds a way of hearing to a word, creating it if missing. One already present elsewhere moves here.
+    /// False if either part is missing.
     @discardableResult
     public mutating func aggiungi(sentito: String, scritto: String) -> Bool {
         let sentito = sentito.trimmingCharacters(in: .whitespacesAndNewlines)

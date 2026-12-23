@@ -1,9 +1,9 @@
 import Foundation
 
-/// Scrive una traccia tenendola allineata all'orologio: dove mancano campioni mette silenzio,
-/// dove ce ne sono troppi li scarta. Da usare da una sola coda.
+/// Writes a track keeping it aligned to the clock: where samples are missing it adds silence,
+/// where there are too many it drops them. Use from a single queue.
 final class ScrittoreAllineato {
-    /// Scarto ammesso prima di correggere: sotto, e' solo irregolarita' delle consegne.
+    /// Drift allowed before correcting: below it, it's just irregular delivery.
     static let tolleranza: TimeInterval = 0.1
 
     private let scrittore: ScrittoreWAV
@@ -16,7 +16,7 @@ final class ScrittoreAllineato {
         self.origine = origine
     }
 
-    /// `host` e' l'istante del primo campione.
+    /// `host` is the timestamp of the first sample.
     func scrivi(_ campioni: UnsafeBufferPointer<Int16>, host: UInt64) throws {
         let atteso = Self.campioni(origine.secondi(a: host))
         let scarto = atteso - scrittore.campioniScritti
@@ -52,7 +52,7 @@ final class ScrittoreAllineato {
 }
 
 extension ScrittoreWAV {
-    /// Rimette le lunghezze giuste a un file rimasto aperto quando l'app e' morta. Restituisce la durata.
+    /// Restores the correct lengths of a file left open when the app died. Returns the duration.
     static func ripara(_ url: URL) throws -> TimeInterval {
         let h = try FileHandle(forUpdating: url)
         defer { try? h.close() }

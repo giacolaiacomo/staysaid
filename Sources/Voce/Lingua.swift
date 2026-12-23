@@ -2,15 +2,15 @@ import Foundation
 import VoceCore
 
 extension String {
-    /// La scritta nella lingua del Mac. Le chiavi sono le frasi italiane del codice; l'inglese sta in en.lproj
-    /// ed e' la lingua di base: la vede chiunque non abbia il Mac in italiano.
+    /// The text in the Mac's language. Keys are the Italian phrases from the code; English lives in en.lproj
+    /// and is the base language: anyone whose Mac isn't set to Italian sees it.
     var loc: String { NSLocalizedString(self, comment: "") }
 
-    /// Come `loc`, con i pezzi variabili al posto dei %@.
+    /// Like `loc`, with the variable parts in place of the %@.
     func loc(_ pezzi: any CVarArg...) -> String { String(format: loc, arguments: pezzi) }
 }
 
-/// La lingua di Staysaid: quella del Mac, oppure una scelta nelle Impostazioni. Cambia al riavvio dell'app.
+/// Staysaid's language: the Mac's, or one chosen in Settings. Takes effect when the app restarts.
 enum LinguaApp: String, CaseIterable, Identifiable {
     case sistema, en, it
     var id: Self { self }
@@ -40,7 +40,7 @@ enum LinguaApp: String, CaseIterable, Identifiable {
 }
 
 extension TastoDettatura {
-    /// Il nome del tasto nella lingua dell'app.
+    /// The key's name in the app's language.
     var nome: String {
         switch self {
         case .commandDestro: "Command destro".loc

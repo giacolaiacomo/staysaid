@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import VoceCore
 
-/// Solo a mano, con VOCELY_PROVA_VOCI=<cartella wespeaker_v2.mlmodelc>: il modello vero su un audio finto.
+/// Manual only, with VOCELY_PROVA_VOCI=<wespeaker_v2.mlmodelc folder>: the real model on fake audio.
 @Suite("impronta con il modello vero")
 struct ImprontaVeraTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["VOCELY_PROVA_VOCI"] != nil))
@@ -13,7 +13,7 @@ struct ImprontaVeraTests {
         defer { try? FileManager.default.removeItem(at: cartella) }
         let wav = cartella.appendingPathComponent("prova.wav")
         let scrittore = try ScrittoreWAV(url: wav)
-        // 60 secondi: due «voci» fatte di toni diversi, 30 secondi l'una.
+        // 60 seconds: two «voices» made of different tones, 30 seconds each.
         for secondo in 0..<60 {
             let base = secondo < 30 ? 140.0 : 230.0
             try scrittore.scrivi((0..<16_000).map { n in

@@ -11,16 +11,16 @@ import Testing
 
     @Test func maiuscoleEUnToccoRimettonoLUltimaDettatura() {
         var m = MacchinaTasto()
-        // Nessun «premuto»: tenendolo giu' non parte una registrazione.
+        // No «premuto»: holding it down doesn't start a recording.
         #expect(m.ricevi(.commandDestroGiuConMaiuscole, al: 10) == nil)
         #expect(m.ricevi(.commandDestroSu, al: 10.2) == .ripeti)
-        // Con un altro tasto in mezzo e' una scorciatoia; tenuto a lungo non fa niente.
+        // With another key in between it's a shortcut; held long, it does nothing.
         _ = m.ricevi(.commandDestroGiuConMaiuscole, al: 20)
         _ = m.ricevi(.altro, al: 20.1)
         #expect(m.ricevi(.commandDestroSu, al: 20.2) == nil)
         _ = m.ricevi(.commandDestroGiuConMaiuscole, al: 30)
         #expect(m.ricevi(.commandDestroSu, al: 31) == nil)
-        // Il tocco dopo torna normale.
+        // The next tap is back to normal.
         #expect(m.ricevi(.commandDestroGiu, al: 40) == .premuto)
         #expect(m.ricevi(.commandDestroSu, al: 40.2) == .tocco)
     }

@@ -1,26 +1,26 @@
 import Foundation
 
-/// Le impronte delle voci di una riunione, nel file `voci.json` dentro la sua cartella.
-/// Restano su questo Mac: non entrano in `Riunione`, nelle segnalazioni ne' nel server per gli assistenti.
+/// The voice prints of a meeting's voices, in the file `voci.json` inside its folder.
+/// They stay on this Mac: they don't go into `Riunione`, into feedback reports or into the server for assistants.
 public struct VociRiunione: Codable, Equatable, Sendable {
     public static let nomeFile = "voci.json"
-    /// Il modello che ha calcolato le impronte: impronte di modelli diversi non si confrontano.
+    /// The model that computed the voice prints: prints from different models aren't compared.
     public var modello: String
-    /// Numero di «Persona N» (come stringa, per il JSON) → impronta.
+    /// «Persona N» number (as a string, for the JSON) → voice print.
     public var impronte: [String: [Float]]
-    /// Numero di persona → nomi proposti a cui l'utente ha detto no.
+    /// Person number → suggested names the user has rejected.
     public var rifiutate: [String: [String]]
 
     public init(modello: String, impronte: [String: [Float]] = [:], rifiutate: [String: [String]] = [:]) {
         self.modello = modello; self.impronte = impronte; self.rifiutate = rifiutate
     }
 
-    /// Nil se il file manca o non si legge.
+    /// Nil if the file is missing or unreadable.
     public static func leggi(in cartella: URL) -> VociRiunione? {
         guard let dati = try? Data(contentsOf: cartella.appendingPathComponent(nomeFile)) else { return nil }
         return try? JSONDecoder().decode(VociRiunione.self, from: dati)
     }
-    /// Scrittura atomica, leggibile solo dall'utente (0600).
+    /// Atomic write, readable only by the user (0600).
     public func scrivi(in cartella: URL) throws {
         let file = cartella.appendingPathComponent(Self.nomeFile)
         try JSONEncoder().encode(self).write(to: file, options: .atomic)
@@ -31,14 +31,14 @@ public struct VociRiunione: Codable, Equatable, Sendable {
     }
 }
 
-/// Una voce a cui l'utente ha dato un nome in una riunione.
+/// A voice the user has named in a meeting.
 public struct VoceNota: Equatable, Sendable {
     public let nome: String
     public let impronta: [Float]
     public init(nome: String, impronta: [Float]) { self.nome = nome; self.impronta = impronta }
 }
 
-/// «Persona `numero` sembra `nome`»: si mostra, non si applica da sola.
+/// «Persona `numero` sounds like `nome`»: shown, never applied automatically.
 public struct PropostaVoce: Equatable, Sendable, Identifiable {
     public let numero: Int
     public let nome: String
@@ -47,14 +47,14 @@ public struct PropostaVoce: Equatable, Sendable, Identifiable {
     public init(numero: Int, nome: String, somiglianza: Float) { self.numero = numero; self.nome = nome; self.somiglianza = somiglianza }
 }
 
-/// Una proposta in attesa, con una frase di quella voce: si conferma senza aprire la riunione.
+/// A pending suggestion, with a sentence from that voice: confirm it without opening the meeting.
 public struct VoceDaConfermare: Identifiable, Equatable, Sendable {
     public let riunione: UUID
     public let proposta: PropostaVoce
-    /// La battuta piu' lunga di quella persona, e il suo secondo nell'audio.
+    /// That person's longest line, and its second in the audio.
     public let estratto: String
     public let tempo: TimeInterval
-    /// Dove finisce nell'audio: l'inizio della battuta dopo, al massimo 15 secondi.
+    /// Where it ends in the audio: the start of the next line, 15 seconds at most.
     public let fine: TimeInterval
     public var id: String { "\(riunione.uuidString)-\(proposta.numero)" }
     public init(riunione: UUID, proposta: PropostaVoce, estratto: String, tempo: TimeInterval, fine: TimeInterval) {
@@ -62,7 +62,7 @@ public struct VoceDaConfermare: Identifiable, Equatable, Sendable {
     }
 }
 
-/// Una voce che l'app sa riconoscere: il nome e in quante riunioni ha la sua impronta.
+/// A voice the app can recognize: the name and how many meetings have its voice print.
 public struct VoceConosciuta: Equatable, Sendable, Identifiable {
     public let nome: String
     public let riunioni: Int
@@ -71,12 +71,12 @@ public struct VoceConosciuta: Equatable, Sendable, Identifiable {
 }
 
 public enum ConfrontoVoci {
-    /// Somiglianza minima per proporre un nome. Misurata su sette riunioni: stessa persona mai sotto 0,69, persone diverse mai sopra 0,50.
+    /// Minimum similarity to suggest a name. Measured on seven meetings: same person never below 0.69, different people never above 0.50.
     public static let soglia: Float = 0.60
-    /// Secondi di voce pulita sotto i quali una persona non ha impronta.
+    /// Seconds of clean speech below which a person gets no voice print.
     public static let voceMinima: TimeInterval = 40
 
-    /// Coseno tra due impronte; 0 se sono vuote o di lunghezza diversa.
+    /// Cosine between two voice prints; 0 if empty or of different length.
     public static func somiglianza(_ a: [Float], _ b: [Float]) -> Float {
         guard !a.isEmpty, a.count == b.count else { return 0 }
         var prodotto: Float = 0, normaA: Float = 0, normaB: Float = 0
@@ -87,7 +87,7 @@ public enum ConfrontoVoci {
         return prodotto / (normaA.squareRoot() * normaB.squareRoot())
     }
 
-    /// I tratti di ogni «Persona N» dalle battute appena composte. Vedi il brief del pezzo `confronto`.
+    /// The segments of each «Persona N» from the freshly composed lines. See the brief for the `confronto` piece.
     public static func tratti(da battute: [Battuta]) -> [Int: [TrattoVoce]] {
         puliti(battute.map { battuta -> Intervento in
             if case .persona(let numero) = battuta.parlante { return (numero, battuta.inizio, battuta.fine) }
@@ -95,18 +95,18 @@ public enum ConfrontoVoci {
         })
     }
 
-    /// Lo stesso per una riunione gia' trascritta, dal suo Markdown e da `battute.json`. Nil se non combaciano.
+    /// The same for an already transcribed meeting, from its Markdown and `battute.json`. Nil if they don't match.
     public static func tratti(markdown: String, tempi: [TempiBattuta], persone: [String: String]) -> [Int: [TrattoVoce]]? {
         let righe = TestoRiunione.leggi(markdown).righe.filter { $0.chi != nil }
-        // Con un conteggio diverso i tempi finirebbero sulla voce di un altro.
+        // With a different count, the times would end up on someone else's voice.
         guard righe.count == tempi.count else { return nil }
         return puliti(zip(righe, tempi).map { riga, tempo -> Intervento in
             (numero(di: riga.chi, persone: persone), tempo.inizio, tempo.fine)
         })
     }
 
-    /// Per le riunioni trascritte prima che esistesse `battute.json`: dal solo Markdown, che ha l'inizio di ogni battuta
-    /// al secondo. La fine e' l'inizio della battuta dopo, al massimo 20 secondi; i bordi si accorciano perche' incerti.
+    /// For meetings transcribed before `battute.json` existed: from the Markdown alone, which has each line's start
+    /// to the second. The end is the start of the next line, 20 seconds at most; edges are trimmed because they're uncertain.
     public static func tratti(markdown: String, persone: [String: String]) -> [Int: [TrattoVoce]] {
         let righe = TestoRiunione.leggi(markdown).righe.filter { $0.chi != nil }
         return puliti(righe.indices.map { i -> Intervento in
@@ -116,11 +116,11 @@ public enum ConfrontoVoci {
         })
     }
 
-    /// La battuta piu' lunga di una persona: basta a riconoscerla a colpo d'occhio.
+    /// A person's longest line: enough to recognize them at a glance.
     public static func estratto(markdown: String, numero: Int, persone: [String: String]) -> (testo: String, tempo: TimeInterval, fine: TimeInterval)? {
         let righe = TestoRiunione.leggi(markdown).righe.filter { $0.chi != nil }
         let sue = righe.indices.filter { self.numero(di: righe[$0].chi, persone: persone) == numero }
-        // A parita' vince la prima: l'ordine non deve cambiare tra una lettura e l'altra.
+        // On a tie the first wins: the order must not change between one read and the next.
         guard let i = sue.max(by: { (righe[$0].testo.count, -$0) < (righe[$1].testo.count, -$1) }) else { return nil }
         let dopo = i + 1 < righe.count ? righe[i + 1].tempo : righe[i].tempo + 15
         return (righe[i].testo, righe[i].tempo, max(righe[i].tempo + 2, min(dopo, righe[i].tempo + 15)))
@@ -128,12 +128,12 @@ public enum ConfrontoVoci {
 
     private static func numero(di chi: String?, persone: [String: String]) -> Int? {
         if let generico = chi.flatMap(numeroGenerico) { return generico }
-        // Un nome dato a due persone non dice di chi e' la voce.
+        // A name given to two people doesn't say whose voice it is.
         let chiavi = persone.filter { $0.value == chi }.map(\.key)
         return chiavi.count == 1 ? Int(chiavi[0]) : nil
     }
 
-    /// Le voci con un nome nelle altre riunioni.
+    /// Named voices from the other meetings.
     public static func note(da riunioni: [(riunione: Riunione, voci: VociRiunione)], esclusa: UUID, modello: String) -> [VoceNota] {
         var trovate: [VoceNota] = []
         for (riunione, voci) in riunioni where riunione.id != esclusa && voci.modello == modello {
@@ -145,11 +145,11 @@ public enum ConfrontoVoci {
         return trovate
     }
 
-    /// Le proposte per le persone ancora senza nome di una riunione.
+    /// Suggestions for a meeting's still unnamed people.
     public static func proposte(riunione: Riunione, voci: VociRiunione, note: [VoceNota]) -> [PropostaVoce] {
         let presi = Set((riunione.persone ?? [:]).values.compactMap { nomeVero($0)?.lowercased() })
         let nomi = Set(note.map(\.nome)).sorted()
-        // Per nome: la stessa voce nota non si propone a due persone.
+        // By name: the same known voice isn't suggested to two people.
         var migliori: [String: PropostaVoce] = [:]
         for numero in voci.impronte.keys.compactMap({ Int($0) }).sorted() {
             let chiave = String(numero)
@@ -167,10 +167,10 @@ public enum ConfrontoVoci {
         return migliori.values.sorted { $0.numero < $1.numero }
     }
 
-    /// Chi parla in un intervallo; `persona` nil per chi non ha impronta ma copre comunque la voce degli altri.
+    /// Who speaks in an interval; `persona` nil for someone with no voice print who still covers others' speech.
     private typealias Intervento = (persona: Int?, inizio: TimeInterval, fine: TimeInterval)
 
-    /// Toglie le sovrapposizioni con gli altri, gli spezzoni sotto 1 s e le persone con troppo poca voce.
+    /// Removes overlaps with others, fragments under 1 s and people with too little speech.
     private static func puliti(_ interventi: [Intervento]) -> [Int: [TrattoVoce]] {
         var tratti: [Int: [TrattoVoce]] = [:]
         for intervento in interventi {
@@ -188,7 +188,7 @@ public enum ConfrontoVoci {
         return tratti.filter { $0.value.reduce(into: TimeInterval(0)) { $0 += $1.fine - $1.inizio } >= voceMinima }
     }
 
-    /// N di «Persona N» o «Person N»: un'etichetta, non un nome.
+    /// N of «Persona N» or «Person N»: a label, not a name.
     private static func numeroGenerico(_ nome: String) -> Int? {
         let pezzi = nome.split(separator: " ")
         guard pezzi.count == 2, pezzi[0] == "Persona" || pezzi[0] == "Person" else { return nil }

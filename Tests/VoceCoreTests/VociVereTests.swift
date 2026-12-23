@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import VoceCore
 
-/// Solo a mano: VOCELY_PROVA_VOCI=<cartella .mlmodelc> e VOCELY_PROVA_ARCHIVIO=<COPIA della cartella riunioni>.
-/// Fa girare il recupero vero su riunioni vere e stampa solo numeri: mai testo, mai nomi.
+/// Manual only: VOCELY_PROVA_VOCI=<.mlmodelc folder> and VOCELY_PROVA_ARCHIVIO=<COPY of the meetings folder>.
+/// Runs the real recovery on real meetings and prints only numbers: never text, never names.
 @Suite("voci su riunioni vere")
 struct VociVereTests {
     private struct NessunMotore: MotoreRiunioni {
@@ -53,7 +53,7 @@ struct VociVereTests {
             print(String(format: "VOCI stacco alla soglia: ultima sopra %.2f, prima sotto %.2f", ultimaSopra.0, primaSotto.0))
         }
 
-        // Do un nome di prova, solo nella copia, alla persona che ha piu' somiglianze sopra soglia; poi chiedo le proposte altrove.
+        // Give a test name, only in the copy, to the person with the most similarities above threshold; then ask for suggestions elsewhere.
         guard let migliore = coppie.first, migliore.0 >= ConfrontoVoci.soglia else { print("VOCI nessuna coppia sopra soglia"); return }
         let quante = Dictionary(grouping: tutte.indices) { i in
             tutte.indices.filter { $0 != i && tutte[$0].r != tutte[i].r && ConfrontoVoci.somiglianza(tutte[$0].v, tutte[i].v) >= ConfrontoVoci.soglia }.count

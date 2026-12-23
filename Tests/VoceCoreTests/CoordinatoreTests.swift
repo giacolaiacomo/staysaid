@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import VoceCore
 
-// MARK: finti
+// MARK: fakes
 
 private actor Cancello {
     private var aperto = false
@@ -29,10 +29,10 @@ private actor FintoTrascrittore: Trascrittore {
     private let archivio: Archivio?
     private let bloccata: Int
     private(set) var chiamate: [(audio: URL, stile: Stile)] = []
-    /// Per ogni chiamata: la voce era gia' in cronologia?
+    /// For each call: was the entry already in history?
     private(set) var voceGiaSalvata: [Bool] = []
 
-    /// `cancello` ferma solo la chiamata numero `bloccata` (la prima se non detto) finche' non si apre.
+    /// `cancello` holds only call number `bloccata` (the first if not specified) until it opens.
     init(_ risposte: [RispostaFinta] = [], cancello: Cancello? = nil, archivio: Archivio? = nil, bloccata: Int = 1) {
         self.risposte = risposte; self.cancello = cancello; self.archivio = archivio; self.bloccata = bloccata
     }
@@ -90,14 +90,14 @@ private actor FintoInseritore: Inseritore {
     var testi: [String] = []
 }
 
-/// Cursore finto: i test lo spostano tra l'inizio e la fine della dettatura.
+/// Fake cursor: tests move it between the start and end of the dictation.
 @MainActor private final class Cursore {
     var punto: PuntoInserimento? = PuntoInserimento(programma: "prova", processo: 1,
                                                     finestra: AXUIElementCreateApplication(1), campo: nil)
     var invii = 0
 }
 
-// MARK: aiuti
+// MARK: helpers
 
 @MainActor
 private struct Banco {
@@ -138,7 +138,7 @@ private func inErrore(_ s: StatoDettatura) -> Bool { if case .errore = s { true 
     }
 }
 
-// MARK: test
+// MARK: tests
 
 @MainActor @Suite struct CoordinatoreTests {
     @Test func giroCompleto() async throws {
@@ -165,7 +165,7 @@ private func inErrore(_ s: StatoDettatura) -> Bool { if case .errore = s { true 
     @Test func ripetiRimetteLUltimaDettaturaSenzaInvio() async throws {
         let b = try Banco(risposte: [.testo("prima frase"), .testo("seconda frase")], invio: true)
         defer { b.pulisci() }
-        // Senza dettature non c'e' niente da rimettere.
+        // With no dictations there's nothing to put back.
         b.coordinatore.ripeti()
         await b.coordinatore.attendiComandi()
         #expect(await b.inseritore.testi.isEmpty)
@@ -175,7 +175,7 @@ private func inErrore(_ s: StatoDettatura) -> Bool { if case .errore = s { true 
             await b.coordinatore.attendiComandi()
             b.coordinatore.tocco()
             await b.coordinatore.attendi()
-            // Oltre la finestra del doppio tocco: il prossimo tocco comincia una dettatura nuova.
+            // Past the double-tap window: the next tap starts a new dictation.
             try await Task.sleep(for: .seconds(Coordinatore.doppioTocco + 0.1))
         }
         let invii = b.cursore.invii
@@ -185,7 +185,7 @@ private func inErrore(_ s: StatoDettatura) -> Bool { if case .errore = s { true 
         #expect(inseriti == ["prima frase", "seconda frase", "seconda frase"])
         #expect(b.cursore.invii == invii)
 
-        // Mentre si detta non si rimette niente.
+        // While dictating, nothing is put back.
         b.coordinatore.tocco()
         await b.coordinatore.attendiComandi()
         b.coordinatore.ripeti()
@@ -210,14 +210,14 @@ private func inErrore(_ s: StatoDettatura) -> Bool { if case .errore = s { true 
         await detta()
         #expect(b.cursore.invii == 1)
 
-        // Doppio tocco alla fine: incolla soltanto, e non parte una registrazione nuova.
+        // Double tap at the end: only pastes, and no new recording starts.
         await detta(doppio: true)
         #expect(b.cursore.invii == 1)
         #expect(b.coordinatore.stato == .ferma)
-        // Passato il tempo del doppio tocco, il tasto torna a far partire la dettatura.
+        // Once the double-tap time has passed, the key starts dictation again.
         try await Task.sleep(for: .milliseconds(500))
 
-        // Cursore spostato durante la dettatura.
+        // Cursor moved during the dictation.
         await detta(prima: {
             b.cursore.punto = PuntoInserimento(programma: "prova", processo: 1,
                                                finestra: AXUIElementCreateApplication(2), campo: nil)
@@ -253,13 +253,13 @@ private func inErrore(_ s: StatoDettatura) -> Bool { if case .errore = s { true 
     @Test func toccoDopoLaPressioneLasciaAccesoEIlSecondoFerma() async throws {
         let b = try Banco(risposte: [.testo("tocco")])
         defer { b.pulisci() }
-        // Tocco lento: la registrazione parte dalla pressione, il rilascio la lascia accesa.
+        // Slow tap: recording starts on press, release leaves it on.
         b.coordinatore.premuto()
         await finche { registra(b.coordinatore.stato) }
         b.coordinatore.tocco()
         await b.coordinatore.attendiComandi()
         #expect(registra(b.coordinatore.stato))
-        // Secondo tocco, veloce: pressione e rilascio prima che scatti l'attesa.
+        // Second tap, quick: press and release before the hold delay fires.
         b.coordinatore.premuto()
         b.coordinatore.tocco()
         await b.coordinatore.attendi()
@@ -402,7 +402,7 @@ private func inErrore(_ s: StatoDettatura) -> Bool { if case .errore = s { true 
         #expect(await b.inseritore.testi == ["ciao"])
         #expect(b.coordinatore.stato == .ferma)
 
-        // Da ferma il silenzio non fa niente.
+        // While idle, silence does nothing.
         b.coordinatore.silenzioRaggiunto()
         await b.coordinatore.attendi()
         #expect(await b.registratore.avvii.count == 1)

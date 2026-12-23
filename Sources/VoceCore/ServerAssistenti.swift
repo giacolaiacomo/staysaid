@@ -1,6 +1,6 @@
 import Foundation
 
-/// Dove Staysaid tiene i suoi dati. `VOCELY_DATI` li porta altrove: serve alle anteprime e alle prove.
+/// Where Staysaid keeps its data. `VOCELY_DATI` moves it elsewhere: used by previews and tests.
 public enum CartellaDati {
     public static let url = ProcessInfo.processInfo.environment["VOCELY_DATI"].map { URL(fileURLWithPath: $0, isDirectory: true) }
         ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -8,8 +8,8 @@ public enum CartellaDati {
     public static var riunioni: URL { url.appendingPathComponent("riunioni", isDirectory: true) }
 }
 
-/// Le riunioni lette dal disco senza toccare niente: per i programmi che girano accanto a Staysaid.
-/// `ArchivioRiunioni` invece ripara e riscrive, e aperto mentre Staysaid registra rovinerebbe la riunione in corso.
+/// Meetings read from disk without touching anything: for programs running alongside Staysaid.
+/// `ArchivioRiunioni` instead repairs and rewrites, and opening it while Staysaid records would ruin the meeting in progress.
 public enum RiunioniInLettura {
     public static func tutte(in cartella: URL) -> [Riunione] {
         let fm = FileManager.default
@@ -22,8 +22,8 @@ public enum RiunioniInLettura {
     }
 }
 
-/// Il server MCP di Staysaid: fa leggere e cercare le riunioni a un assistente (Claude, ChatGPT, Cursor…) sullo stesso Mac.
-/// Parla JSON-RPC, una riga per messaggio. Legge soltanto, e solo le riunioni gia' trascritte.
+/// Staysaid's MCP server: lets an assistant (Claude, ChatGPT, Cursor…) on the same Mac read and search meetings.
+/// Speaks JSON-RPC, one line per message. Read-only, and only meetings already transcribed.
 public struct ServerAssistenti: Sendable {
     let cartella: URL
     let versione: String
@@ -32,7 +32,7 @@ public struct ServerAssistenti: Sendable {
         self.cartella = cartella; self.versione = versione
     }
 
-    /// La risposta a una riga ricevuta; nil per le notifiche, che non ne vogliono.
+    /// The reply to a received line; nil for notifications, which want none.
     public func rispondi(a riga: String) -> String? {
         guard let dati = riga.data(using: .utf8), let messaggio = try? JSONSerialization.jsonObject(with: dati) as? [String: Any] else {
             return Self.testo(["jsonrpc": "2.0", "id": NSNull(), "error": ["code": -32700, "message": "Parse error"]])
@@ -68,7 +68,7 @@ public struct ServerAssistenti: Sendable {
         return Self.testo(risposta)
     }
 
-    // MARK: strumenti
+    // MARK: tools
 
     private static var strumenti: [[String: Any]] { [
         strumento("list_meetings", "List the meetings transcribed by Staysaid, newest first: code, date, title, duration and people.", [
@@ -152,7 +152,7 @@ public struct ServerAssistenti: Sendable {
         return ("\(totale) lines found.\n\n" + righe.joined(separator: "\n"), false)
     }
 
-    /// Date nell'ora del Mac, scritte sempre allo stesso modo.
+    /// Dates in the Mac's time zone, always written the same way.
     private static func formato(_ schema: String) -> DateFormatter {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = schema

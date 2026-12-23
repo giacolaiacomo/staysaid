@@ -4,11 +4,11 @@ import SwiftUI
 import UniformTypeIdentifiers
 import VoceCore
 
-/// Le riunioni: a sinistra l'elenco, a destra quella scelta, da leggere e ascoltare senza cambiare schermata.
+/// Meetings: the list on the left, the selected one on the right, to read and listen without switching screens.
 struct VistaRiunioni: View {
     let riunioni: CoordinatoreRiunioni?
     let trascrizione: TrascrizioneRiunioni?
-    /// Solo per le anteprime.
+    /// Only for previews.
     var apriPrima = false
     var cerca = ""
     var correggi = false
@@ -24,7 +24,7 @@ struct VistaRiunioni: View {
     }
 }
 
-/// Cio' che si puo' fare su una riunione, dal menu della riga e da quello del lettore.
+/// What you can do with a meeting, from the row menu and the player menu.
 struct AzioniRiunione {
     let riprova: (() -> Void)?
     let rinomina: (String) -> Void
@@ -39,20 +39,20 @@ private struct ColonneRiunioni: View {
     var cercaSubito = ""
     var correggiSubito = false
     var revisioneSubito = false
-    /// Le voci che aspettano un si' o un no, in tutte le riunioni.
+    /// Voices waiting for a yes or no, across all meetings.
     @State private var daConfermare: [VoceDaConfermare] = []
     @State private var revisione = false
     @State private var apertaPrima = false
-    /// La riunione aperta nel dettaglio. Nil: si vede l'elenco.
+    /// The meeting open in the detail view. Nil: the list is shown.
     @State private var scelta: UUID?
     @State private var ricerca = ""
-    /// Le battute che contengono il testo cercato, per riunione.
+    /// Lines containing the searched text, per meeting.
     @State private var trovate: [UUID: TrovataRiunione] = [:]
     @State private var cercatore = RicercaRiunioni()
-    /// Il punto da cui aprire il lettore: la battuta scelta tra quelle trovate.
+    /// Where to open the player from: the line chosen among the matches.
     @State private var apriA: TimeInterval?
     @State private var filtro: Filtro = .tutte
-    /// Solo le riunioni con questa persona.
+    /// Only meetings with this person.
     @State private var persona: String?
     @State private var inCalendario: [(titolo: String, inizio: Date)] = []
     @State private var permessoCalendario = CalendarioRiunioni.permesso
@@ -78,14 +78,14 @@ private struct ColonneRiunioni: View {
         }
     }
 
-    /// Le persone che compaiono in piu' riunioni, le prime cinque.
+    /// People who appear in several meetings, the top five.
     private var persone: [(nome: String, volte: Int)] {
         var conta: [String: Int] = [:]
         for r in riunioni.riunioni { for nome in Set((r.persone ?? [:]).values) { conta[nome, default: 0] += 1 } }
         return conta.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.prefix(5).map { ($0.key, $0.value) }
     }
 
-    /// Ore registrate negli ultimi sette giorni.
+    /// Hours recorded in the last seven days.
     private var oreSettimana: String {
         let da = Date().addingTimeInterval(-7 * 24 * 3600)
         let minuti = Int(riunioni.riunioni.filter { $0.inizio >= da }.reduce(0) { $0 + $1.durata } / 60)
@@ -95,7 +95,7 @@ private struct ColonneRiunioni: View {
     @State private var importa = false
     @State private var importando = false
     @State private var erroreImportazione: String?
-    /// Due file senza un nome che dica quale e' il microfono.
+    /// Two files without a name saying which one is the microphone.
     @State private var daAssegnare: Coppia?
 
     private struct Coppia: Identifiable {
@@ -105,10 +105,10 @@ private struct ColonneRiunioni: View {
 
     private var inCorso: UUID? { riunioni.stato.riunioneInCorso?.id }
 
-    /// Senza id nello stato (avvio, chiude) si protegge quella ancora aperta sul disco.
+    /// With no id in the state (starting, closing), protect the one still open on disk.
     private func attiva(_ r: Riunione) -> Bool { r.id == inCorso || (r.stato == .inCorso && riunioni.stato.haFileAperti) }
 
-    /// Le riunioni per giorno, dal piu' recente.
+    /// Meetings by day, newest first.
     private var giorni: [(giorno: Date, riunioni: [Riunione])] {
         let calendario = Calendar.current
         let cerca = ricerca.trimmingCharacters(in: .whitespaces)
@@ -130,7 +130,7 @@ private struct ColonneRiunioni: View {
             colonna
             dettaglio.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        // Un file audio trascinato sulla finestra si importa come dal pulsante.
+        // An audio file dragged onto the window is imported as with the button.
         .dropDestination(for: URL.self) { file, _ in
             guard !importando, !file.isEmpty else { return false }
             scegli(file)
@@ -159,25 +159,25 @@ private struct ColonneRiunioni: View {
             }
             Button("Annulla", role: .cancel) {}
         }
-        // Si ricarica all'apertura e a ogni cambio di stato, non a giro.
+        // Reloaded on appear and on every state change, not by polling.
         .task(id: riunioni.stato) {
             await riunioni.ricarica()
-            // Eliminata mentre era aperta: si torna all'elenco.
+            // Deleted while open: go back to the list.
             if aperta == nil { scelta = nil }
             if !cercaSubito.isEmpty, ricerca.isEmpty { ricerca = cercaSubito }
             if apriPrima, !apertaPrima { apertaPrima = true; scelta = riunioni.riunioni.max { $0.inizio < $1.inizio }?.id }
             inCalendario = CalendarioRiunioni.oggi()
         }
-        // Un nome dato, una trascrizione finita o le impronte appena calcolate cambiano cio' che c'e' da confermare.
+        // A name given, a finished transcription or freshly computed voice prints change what needs confirming.
         .task(id: riunioni.riunioni.map { "\($0.id)|\($0.trascrizione)|\(($0.persone ?? [:]).sorted { $0.key < $1.key })" }) {
             await aggiornaVoci()
             if revisioneSubito, !apertaPrima { apertaPrima = true; revisione = true }
         }
     }
 
-    // MARK: colonna
+    // MARK: column
 
-    /// La colonna guida: registrare, importare, cercare. L'elenco sta a destra, in grande.
+    /// The guide column: record, import, search. The list is on the right, large.
     private var colonna: some View {
         Colonna(titolo: "Riunioni") {
             VStack(alignment: .leading, spacing: 8) {
@@ -262,7 +262,7 @@ private struct ColonneRiunioni: View {
         }
     }
 
-    /// L'elenco delle riunioni, per giorno: un clic apre la riunione.
+    /// The meeting list, by day: one click opens the meeting.
     private var elenco: some View {
         VStack(spacing: 10) {
             HStack {
@@ -305,7 +305,7 @@ private struct ColonneRiunioni: View {
         }
         .padding(.top, 30)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        // Si cerca dentro i testi poco dopo l'ultimo tasto, non a ogni lettera.
+        // Search inside the texts shortly after the last keystroke, not on every letter.
         .task(id: ricerca) {
             let cerca = ricerca.trimmingCharacters(in: .whitespaces)
             guard cerca.count >= 2 else { trovate = [:]; return }
@@ -331,7 +331,7 @@ private struct ColonneRiunioni: View {
                               elimina: { daEliminare = r })
     }
 
-    /// Registra, oppure ferma quella in corso: gli stessi comandi del menu.
+    /// Records, or stops the current one: the same commands as the menu.
     @ViewBuilder private var pulsanteRegistra: some View {
         switch riunioni.stato {
         case .registra, .chiedeFine:
@@ -366,7 +366,7 @@ private struct ColonneRiunioni: View {
         .frame(maxWidth: .infinity)
     }
 
-    // MARK: dettaglio
+    // MARK: detail
 
     @ViewBuilder private var dettaglio: some View {
         if let r = aperta {
@@ -444,7 +444,7 @@ extension Riunione {
         return "\(minuti / 60) h \(String(format: "%02d", minuti % 60)) min"
     }
 
-    /// Lo stato in una parola, quando la trascrizione non e' pronta. Nil se e' pronta.
+    /// The state in one word, when the transcript isn't ready. Nil if it's ready.
     func statoBreve(attiva: Bool, lavora: Bool) -> String? {
         if attiva { return "In corso" }
         if lavora { return "Trascrivo…" }
@@ -458,7 +458,7 @@ extension Riunione {
     }
 }
 
-/// Torna all'elenco delle riunioni. Anche con Esc.
+/// Goes back to the meeting list. Also with Esc.
 struct TornaAlleRiunioni: View {
     let azione: () -> Void
 
@@ -474,8 +474,8 @@ struct TornaAlleRiunioni: View {
     }
 }
 
-/// Una riunione nell'elenco: nome, da dove viene, la sua onda e quanto dura. Un clic la apre.
-/// Sotto una riunione, le battute che contengono il testo cercato: un clic apre il lettore in quel punto.
+/// A meeting in the list: name, where it comes from, its waveform and how long it lasts. One click opens it.
+/// Under a meeting, the lines containing the searched text: one click opens the player at that point.
 private struct BraniTrovati: View {
     let trovata: TrovataRiunione
     let cercato: String
@@ -561,7 +561,7 @@ private struct VoceElenco: View {
                         if lavora { BarraLavoro().frame(width: 150) }
                     }
                 } else if let onda, !onda.livelli.isEmpty {
-                    // Una barra ogni due: nell'elenco basta la sagoma.
+                    // One bar out of two: in the list the outline is enough.
                     let mezze = stride(from: 0, to: onda.livelli.count - 1, by: 2).map { max(onda.livelli[$0], onda.livelli[$0 + 1]) }
                     Onda(livelli: mezze) { n in onda.tu[min(onda.tu.count - 1, n * 2)] ? Color.vermiglio : Color.persona(0) }
                         .frame(width: 190, height: 26)
@@ -589,7 +589,7 @@ private struct VoceElenco: View {
     }
 }
 
-/// Le voci del menu di una riunione. Cambiare nome si fa dal titolo, con un doppio clic.
+/// A meeting's menu items. Renaming is done from the title, with a double click.
 struct MenuRiunione: View {
     let azioni: AzioniRiunione
 
@@ -601,7 +601,7 @@ struct MenuRiunione: View {
     }
 }
 
-/// Il titolo di una riunione nel dettaglio: un doppio clic (o «Dai un nome») lo cambia.
+/// A meeting's title in the detail view: a double click (or «Name it») changes it.
 struct TitoloRiunione: View {
     let riunione: Riunione
     let rinomina: ((String) -> Void)?
@@ -640,7 +640,7 @@ struct TitoloRiunione: View {
         guard rinomina != nil else { return }
         bozza = riunione.nome ?? ""
         cambia = true
-        // Il campo nasce in questo giro: il cursore ci entra al prossimo.
+        // The field is created in this cycle: the cursor enters it on the next one.
         Task { dentro = true }
     }
 
@@ -651,7 +651,7 @@ struct TitoloRiunione: View {
     }
 }
 
-/// Il dettaglio di una riunione che non si puo' ancora leggere: in corso, in attesa, in trascrizione o non riuscita.
+/// The detail of a meeting that can't be read yet: in progress, waiting, transcribing or failed.
 private struct AttesaRiunione: View {
     let riunione: Riunione
     let attiva: Bool
@@ -712,7 +712,7 @@ private struct AttesaRiunione: View {
     }
 }
 
-/// Le voci da confermare, raccolte per nome: una frase di ognuna, e si dice si' o no senza aprire la riunione.
+/// Voices to confirm, grouped by name: one sentence from each, and you say yes or no without opening the meeting.
 private struct RevisioneVoci: View {
     let voci: [VoceDaConfermare]
     let riunioni: [Riunione]
@@ -825,17 +825,17 @@ private struct RevisioneVoci: View {
     }
 }
 
-/// Fa sentire la frase di una scheda: solo quel pezzo dell'audio degli altri, poi si ferma.
+/// Plays a card's sentence: just that piece of the others' audio, then stops.
 @MainActor @Observable
 private final class AscoltoEstratto {
-    /// La scheda che sta suonando.
+    /// The card that is playing.
     private(set) var attiva: String?
     @ObservationIgnored private var lettore: AVAudioPlayer?
     @ObservationIgnored private var fine: Task<Void, Never>?
 
     func suona(_ voce: VoceDaConfermare, file: [URL]) {
         ferma()
-        // Le altre persone stanno nella traccia di sistema; una riunione importata ha un file solo.
+        // The other people are on the system track; an imported meeting has a single file.
         guard let traccia = file.first(where: { $0.lastPathComponent.hasPrefix(Traccia.sistema.rawValue) }) ?? file.first,
               let nuovo = try? AVAudioPlayer(contentsOf: traccia) else { return }
         nuovo.currentTime = min(voce.tempo, max(0, nuovo.duration - 1))

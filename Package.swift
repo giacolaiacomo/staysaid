@@ -6,7 +6,7 @@ let package = Package(
     platforms: [.macOS(.v15)],
     dependencies: [
         .package(path: "terze/transcribe.cpp/bindings/swift"),
-        // Aggiornamenti dentro l'app (Sources/Voce/Aggiornamenti.swift). pacchetto.sh lo mette in Contents/Frameworks.
+        // In-app updates (Sources/Voce/Aggiornamenti.swift). pacchetto.sh puts it in Contents/Frameworks.
         .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.10.0"),
     ],
     targets: [
@@ -14,7 +14,7 @@ let package = Package(
         .executableTarget(name: "voce-motore", dependencies: ["VoceCore", .product(name: "TranscribeCpp", package: "swift")]),
         .executableTarget(name: "Voce", dependencies: ["VoceCore", .product(name: "Sparkle", package: "Sparkle")],
                           linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]),
-        // Il server MCP: fa leggere le riunioni agli assistenti. Solo VoceCore, niente motore.
+        // The MCP server: lets assistants read the meetings. VoceCore only, no engine.
         .executableTarget(name: "vocely-mcp", dependencies: ["VoceCore"]),
         .executableTarget(name: "voce-icona", dependencies: ["VoceCore"]),
         .testTarget(name: "VoceCoreTests", dependencies: ["VoceCore"]),

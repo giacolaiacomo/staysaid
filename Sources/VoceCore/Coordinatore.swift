@@ -2,19 +2,19 @@ import AppKit
 import Foundation
 import Observation
 
-/// Tiene il giro di una dettatura: registra, salva, trascrive, inserisce.
-/// I comandi (tocco, annulla, silenzio) si elaborano uno alla volta nell'ordine di arrivo;
-/// le trascrizioni stanno in una fila separata, così una registrazione nuova parte mentre la precedente si trascrive.
+/// Runs one dictation cycle: record, save, transcribe, insert.
+/// Commands (tap, cancel, silence) are processed one at a time in arrival order;
+/// transcriptions sit in a separate queue, so a new recording can start while the previous one is transcribed.
 @MainActor @Observable
 public final class Coordinatore {
     public private(set) var stato: StatoDettatura = .ferma
-    /// Tutte le dettature, dalla piu' recente.
+    /// All dictations, newest first.
     public private(set) var ultime: [Dettatura] = []
-    /// Esito di ogni inserimento, per l'indicatore.
+    /// Outcome of each insertion, for the indicator.
     @ObservationIgnored public var suInserimento: ((EsitoInserimento) -> Void)?
-    /// Dettature finite senza testo, per l'indicatore.
+    /// Dictations that ended with no text, for the indicator.
     @ObservationIgnored public var suAvviso: ((AvvisoDettatura) -> Void)?
-    /// Stile e lingua scelti dall'utente.
+    /// Style and language chosen by the user.
     @ObservationIgnored public var opzioni: @MainActor () -> OpzioniDettatura = { OpzioniDettatura(lingua: "it") }
 
     @ObservationIgnored private let trascrittore: any Trascrittore
@@ -25,13 +25,13 @@ public final class Coordinatore {
     @ObservationIgnored private let invio: InvioDopoDettatura?
 
     private enum Comando { case tocco(Date), annulla, silenzio, premuto(Date), avviaDaPressione(Date), tenuta, disturbo, ripeti }
-    /// Il tasto e' giu' e non si sa ancora se sara' un tocco, una tenuta o una scorciatoia.
+    /// The key is down and it's not known yet whether it'll be a tap, a hold or a shortcut.
     @ObservationIgnored private var pressione: Date?
-    /// La registrazione in corso e' partita dalla pressione ancora aperta: il rilascio decide che cosa farne.
+    /// The current recording started from the press still held: the release decides what to do with it.
     @ObservationIgnored private var avviataDaPressione = false
-    /// Tenuto giu' per questo tempo senza altri tasti, il tasto fa partire la registrazione.
+    /// Held down this long with no other keys, the key starts recording.
     static let attesaPressione: TimeInterval = 0.15
-    /// L'ultima dettatura chiusa con il tasto: un secondo tocco entro `doppioTocco` vuol dire «incolla senza Invio».
+    /// The last dictation ended with the key: a second tap within `doppioTocco` means «paste without Return».
     @ObservationIgnored private var ultimaFermata: (id: UUID, quando: Date)?
     @ObservationIgnored private var senzaInvio: Set<UUID> = []
     static let doppioTocco: TimeInterval = 0.45
@@ -40,12 +40,12 @@ public final class Coordinatore {
     @ObservationIgnored private var errore: String?
     @ObservationIgnored private var codaComandi: Task<Void, Never>?
     @ObservationIgnored private var codaTrascrizioni: Task<Void, Never>?
-    /// Voci eliminate dall'utente: una trascrizione in corso non le salva e non le inserisce.
+    /// Entries deleted by the user: a transcription in progress neither saves nor inserts them.
     @ObservationIgnored private var eliminate: Set<UUID> = []
 
     static let durataMinima: TimeInterval = 0.3
 
-    /// `appunti` serve ai test; se manca si usano gli appunti di sistema.
+    /// `appunti` is for tests; if missing, the system clipboard is used.
     public init(trascrittore: any Trascrittore, registratore: any Registratore, inseritore: any Inseritore,
                 archivio: Archivio, appunti: (@MainActor (String) -> Void)? = nil, invio: InvioDopoDettatura? = nil) {
         self.invio = invio
@@ -63,21 +63,21 @@ public final class Coordinatore {
         p.setString(testo, forType: .string)
     }
 
-    // MARK: comandi
+    // MARK: commands
 
     public func tocco() { accoda(.tocco(Date())) }
     public func annulla() { accoda(.annulla) }
-    /// Rimette l'ultima dettatura riuscita dove sta il cursore: per quando e' finita nel posto sbagliato.
+    /// Puts the last successful dictation back at the cursor: for when it ended up in the wrong place.
     public func ripeti() { accoda(.ripeti) }
-    /// Il tasto e' sceso: se resta giu' si registra finche' lo si tiene.
+    /// The key went down: if it stays down, recording lasts as long as it's held.
     public func premuto() { accoda(.premuto(Date())) }
-    /// Rilasciato dopo averlo tenuto: la dettatura partita dalla pressione finisce qui.
+    /// Released after being held: the dictation started by the press ends here.
     public func tenuta() { accoda(.tenuta) }
-    /// Era una scorciatoia: la registrazione partita dalla pressione si butta senza dire niente.
+    /// It was a shortcut: the recording started by the press is silently discarded.
     public func disturbo() { accoda(.disturbo) }
     public func silenzioRaggiunto() { accoda(.silenzio) }
 
-    /// Ritrascrive una dettatura dal suo audio e mette il testo negli appunti.
+    /// Re-transcribes a dictation from its audio and puts the text on the clipboard.
     public func riprova(_ id: UUID) {
         errore = nil
         inAttesa += 1
@@ -95,7 +95,7 @@ public final class Coordinatore {
 
     public func ricarica() async { ultime = await archivio.dettature() }
 
-    /// Aspetta che comandi e trascrizioni in fila siano finiti.
+    /// Waits for queued commands and transcriptions to finish.
     func attendi() async {
         while true {
             let c = codaComandi, t = codaTrascrizioni
@@ -105,7 +105,7 @@ public final class Coordinatore {
         }
     }
 
-    /// Aspetta solo i comandi in fila, non le trascrizioni.
+    /// Waits only for queued commands, not transcriptions.
     func attendiComandi() async {
         while true {
             let c = codaComandi
@@ -141,7 +141,7 @@ public final class Coordinatore {
                 self.accoda(.avviaDaPressione(quando))
             }
         case .avviaDaPressione(let quando):
-            // Solo se il tasto e' ancora giu', non si registra gia' e non e' il secondo tocco di un doppio tocco.
+            // Only if the key is still down, not already recording, and not the second tap of a double tap.
             guard pressione == quando, corrente == nil else { return }
             if let u = ultimaFermata, quando.timeIntervalSince(u.quando) < Self.doppioTocco { return }
             await avviaRegistrazione()
@@ -159,7 +159,7 @@ public final class Coordinatore {
         case .tocco(let quando):
             pressione = nil
             if avviataDaPressione {
-                // Tocco breve dopo che la registrazione era gia' partita: resta accesa fino al prossimo tocco.
+                // Short tap after recording had already started: it stays on until the next tap.
                 avviataDaPressione = false
             } else if corrente != nil {
                 await fermaRegistrazione(tocco: quando)
@@ -176,7 +176,7 @@ public final class Coordinatore {
                 await fermaRegistrazione(tocco: nil)
             }
         case .ripeti:
-            // Mai sopra una dettatura in corso, e senza Invio: si rimette solo il testo.
+            // Never over a dictation in progress, and without Return: only the text is put back.
             guard corrente == nil, let testo = ultime.first(where: { $0.testo?.isEmpty == false })?.testo else { return }
             let esito = await inseritore.inserisci(testo)
             suInserimento?(esito)
@@ -186,7 +186,7 @@ public final class Coordinatore {
         }
     }
 
-    // MARK: registrazione
+    // MARK: recording
 
     private func avviaRegistrazione() async {
         let id = UUID()
@@ -223,7 +223,7 @@ public final class Coordinatore {
             suAvviso?(.troppoCorta)
             return
         }
-        // In cronologia con l'audio prima di trascrivere: se qualcosa va storto la voce resta.
+        // Into history with the audio before transcribing: if something goes wrong, the entry stays.
         let dettatura = Dettatura(id: r.id, data: r.inizio, durata: durata, audio: r.file.path)
         try? await archivio.salva(dettatura)
         inAttesa += 1
@@ -242,7 +242,7 @@ public final class Coordinatore {
         if avvisa { suAvviso?(.annullata) }
     }
 
-    // MARK: trascrizione
+    // MARK: transcription
 
     private func trascrivi(_ dettatura: Dettatura, punto: PuntoInserimento?, fermata: Date?) async {
         defer { senzaInvio.remove(dettatura.id) }
@@ -262,11 +262,11 @@ public final class Coordinatore {
             d.errore = nil
             try? await archivio.salva(d)
             await ricarica()
-            // Eliminata mentre si salvava: si toglie di nuovo e non si inserisce.
+            // Deleted while being saved: remove it again and don't insert it.
             guard !eliminate.contains(d.id) else { return await rimuoviEliminata(d.id) }
             let esito = await inseritore.inserisci(testo)
             if let invio {
-                // Il programma sotto deve finire di incollare, e il secondo tocco deve avere il tempo di arrivare.
+                // The program underneath must finish pasting, and the second tap needs time to arrive.
                 let attesa = max(0.12, fermata.map { Self.doppioTocco + 0.05 - Date().timeIntervalSince($0) } ?? 0)
                 try? await Task.sleep(for: .seconds(attesa))
                 await attendiComandi()
@@ -320,7 +320,7 @@ public final class Coordinatore {
         await ricarica()
     }
 
-    /// Una voce eliminata durante un salvataggio in corso: la si toglie di nuovo, con il suo audio.
+    /// An entry deleted while a save was in progress: remove it again, along with its audio.
     private func rimuoviEliminata(_ id: UUID) async {
         let audio = await archivio.dettature().first { $0.id == id }?.audio
         try? await archivio.elimina(id)
@@ -328,7 +328,7 @@ public final class Coordinatore {
         await ricarica()
     }
 
-    /// Stile pulito, poi dizionario. Vuoto se non c'e' niente da scrivere.
+    /// Clean style, then dictionary. Empty if there's nothing to write.
     private func testoPulito(da file: URL) async throws -> String {
         let scelte = opzioni()
         let grezzo = try await trascrittore.trascrivi(file, stile: scelte.stile, lingua: scelte.lingua)
@@ -337,7 +337,7 @@ public final class Coordinatore {
         return await archivio.dizionario().applica(a: grezzo).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    // MARK: stato
+    // MARK: state
 
     private func aggiornaStato() {
         let nuovo: StatoDettatura
