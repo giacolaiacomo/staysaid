@@ -187,6 +187,21 @@ struct LettoreRiunione: View {
     /// Proposals are requested when the open meeting changes, or the name of one of its people.
     private struct ChiaveProposte: Equatable { let riunione: UUID; let persone: [String: String]? }
 
+    /// Nil when meetings have no recap available: then the reader shows nothing about it.
+    @Environment(PorteRecap.self) private var porte: PorteRecap?
+    /// Transcript or recap. It stays as chosen when moving from one meeting to another.
+    @State private var modo: ModoLettore = Anteprime.apreRecap ? .recap : .testo
+    /// What the disk says about the open meeting: kept here so `body` never reads it.
+    @State private var haRecap = false
+    @State private var scriveQui = false
+    /// The recap is read again when the meeting changes or a recap file does.
+    private struct ChiaveRecap: Equatable { let riunione: UUID; let giro: Int? }
+
+    /// The switch shows when recaps are on, or when this meeting already has one.
+    private var conSelettore: Bool { porte != nil && (Scelte.recap || haRecap) }
+    /// Without the switch the reader always shows the transcript.
+    private var suRecap: Bool { conSelettore && modo == .recap }
+
     private var file: URL? { riunione.testo.map { URL(fileURLWithPath: $0) } }
 
     /// One color per person, in the order they speak. «Tu» is always Staysaid red.
@@ -268,7 +283,7 @@ struct LettoreRiunione: View {
                     Text(sottotitolo).font(.system(size: 13)).foregroundStyle(Color.grigio).lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                CampoCerca(testo: $ricerca).frame(width: 190)
+                if !suRecap { CampoCerca(testo: $ricerca).frame(width: 190) }
                 Menu {
                     Button((copiato ? "Copiato: incollalo nell'assistente" : "Copia per ChatGPT o Claude").loc) {
                         NSPasteboard.general.clearContents()
@@ -282,6 +297,7 @@ struct LettoreRiunione: View {
                     if let file { Button("Apri il file") { NSWorkspace.shared.open(file) } }
                     Button("Esporta sottotitoli (SRT)…") { esportaSottotitoli() }
                     Button("Esporta PDF…") { esportaPdf() }
+                    if let porte { vociRecap(porte) }
                     if let azioni {
                         Divider()
                         MenuRiunione(azioni: azioni)
@@ -303,7 +319,7 @@ struct LettoreRiunione: View {
                 .accessibilityLabel("Altre azioni".loc)
             }
 
-            if testo.persone.count > 1 { persone }
+            if testo.persone.count > 1, !suRecap { persone }
             barraAudio
             if caricato, passi.isEmpty, riproduttore.disponibile, !testo.righe.isEmpty, let riprova = azioni?.riprova {
                 HStack(spacing: 8) {
@@ -322,7 +338,14 @@ struct LettoreRiunione: View {
                 avvisoVoce(proposta).transition(.opacity)
             }
 
-            if caricato && testo.righe.isEmpty {
+            // Same left margin as the lines of the transcript.
+            if conSelettore { SelettoreLettore(modo: $modo).padding(.leading, 12) }
+
+            if suRecap, let porte {
+                VistaRecap(riunione: riunione, testo: testo, porte: porte,
+                           ascolta: { riproduttore.ascolta(da: $0) }, colore: { colore($0, suScuro: false) })
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            } else if caricato && testo.righe.isEmpty {
                 Text("Nessuna parola riconosciuta.").font(.system(size: 14)).foregroundStyle(Color.grigio).padding(.top, 20)
                 Spacer()
             } else if visibili.isEmpty && caricato {
@@ -377,11 +400,19 @@ struct LettoreRiunione: View {
         .onChange(of: riunione.persone) { leggiTesto() }
         .onChange(of: riunione.nome) { leggiTesto() }
         // A meeting's proposals must not stay on screen over another one.
-        .onChange(of: riunione.id) { proposte = [] }
+        .onChange(of: riunione.id) { proposte = []; haRecap = false }
         .task(id: ChiaveProposte(riunione: riunione.id, persone: riunione.persone)) {
             let nuove = await trascrizione?.proposteVoci(per: riunione.id) ?? []
             if !Task.isCancelled { proposte = nuove }
         }
+        .task(id: ChiaveRecap(riunione: riunione.id, giro: porte?.coordinatore.giro)) {
+            guard let porte else { return }
+            scriveQui = porte.pronto() == .mac
+            let salvato = await porte.coordinatore.leggi(riunione.id) != nil
+            if !Task.isCancelled { haRecap = salvato }
+        }
+        // A line left open for correction isn't on screen in the recap: it must not keep the space bar.
+        .onChange(of: suRecap) { _, recap in if recap { inModifica = nil } }
         .onDisappear { riproduttore.libera() }
         .alert("Audio non salvato".loc, isPresented: $audioNonSalvato) {
             Button("OK") {}
@@ -475,10 +506,12 @@ struct LettoreRiunione: View {
     private func lineaDelTempo(_ onda: OndaRiunione) -> some View {
         let durata = max(1, max(riproduttore.durata, riunione.durata))
         let chi = parlanti(barre: onda.livelli.count, durata: durata)
+        // The filter by person belongs to the transcript: over the recap the waveform stays whole.
+        let filtro = suRecap ? nil : soloDi
         return GeometryReader { g in
             Onda(livelli: onda.livelli, fatto: riproduttore.disponibile ? riproduttore.tempo / durata : nil) { n in
-                if let nome = chi[n] { return colore(nome, suScuro: true).opacity(soloDi != nil && soloDi != nome ? 0.25 : 1) }
-                return (onda.tu[n] ? Color.brace : Color.persona(0, suScuro: true)).opacity(soloDi == nil ? 1 : 0.25)
+                if let nome = chi[n] { return colore(nome, suScuro: true).opacity(filtro != nil && filtro != nome ? 0.25 : 1) }
+                return (onda.tu[n] ? Color.brace : Color.persona(0, suScuro: true)).opacity(filtro == nil ? 1 : 0.25)
             }
             .overlay(alignment: .leading) {
                 RoundedRectangle(cornerRadius: 1.5)
@@ -722,6 +755,39 @@ struct LettoreRiunione: View {
         }
     }
 
+    // MARK: recap
+
+    /// The entries of the menu about the recap.
+    @ViewBuilder private func vociRecap(_ porte: PorteRecap) -> some View {
+        if haRecap { Button("Copia recap".loc) { copiaRecap(porte) } }
+        if Scelte.recap, scriveQui {
+            Button((haRecap ? "Rifai il recap" : "Scrivi il recap").loc) {
+                porte.coordinatore.chiedi(riunione.id)
+                modo = .recap
+            }
+        }
+        if haRecap {
+            Button("Elimina il recap".loc) {
+                let id = riunione.id
+                Task { await porte.coordinatore.cancella(id) }
+            }
+        }
+    }
+
+    private func copiaRecap(_ porte: PorteRecap) {
+        let id = riunione.id
+        Task {
+            guard let recap = await porte.coordinatore.leggi(id) else { return }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(scritto(recap), forType: .string)
+        }
+    }
+
+    /// The recap as it goes to the clipboard and to the PDF.
+    private func scritto(_ recap: RecapRiunione) -> String {
+        recap.comeTesto(titoli: .locali, tipi: Scelte.recapTipi, nome: { $0.nomeMostrato })
+    }
+
     // MARK: export
 
     private func esportaSottotitoli() {
@@ -737,12 +803,17 @@ struct LettoreRiunione: View {
     }
 
     private func esportaPdf() {
-        let corretto = testo
+        // Taken before the panel, as for the subtitles.
+        let corretto = testo, id = riunione.id, titolo = riunione.titolo
         guard let uscita = scegliUscita(estensione: "pdf", tipo: .pdf) else { return }
         let riga = [riunione.inizio.formatted(date: .long, time: .shortened), riunione.durataBreve,
                     corretto.persone.map(\.nomeMostrato).joined(separator: ", ")]
             .filter { !$0.isEmpty }.joined(separator: " · ")
-        scriviEsportato(PdfRiunione.dati(titolo: riunione.titolo, sottotitolo: riga, testo: corretto, nome: { $0.nomeMostrato }), in: uscita)
+        Task {
+            let recap = await porte?.coordinatore.leggi(id)
+            scriviEsportato(PdfRiunione.dati(titolo: titolo, sottotitolo: riga, testo: corretto,
+                                             recap: recap.map { scritto($0) }, nome: { $0.nomeMostrato }), in: uscita)
+        }
     }
 
     /// Asks where to save, proposing the meeting's title as the name. Nil if cancelled.

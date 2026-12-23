@@ -7,9 +7,9 @@ private func riga(_ id: Int, _ testo: String, tempo: Double = 0, chi: String? = 
     TestoRiunione.Riga(id: id, tempo: tempo, chi: chi, testo: testo)
 }
 
-private func documento(_ righe: [TestoRiunione.Riga], nome: (String) -> String = { $0 }) -> PDFDocument? {
+private func documento(_ righe: [TestoRiunione.Riga], recap: String? = nil, nome: (String) -> String = { $0 }) -> PDFDocument? {
     PDFDocument(data: PdfRiunione.dati(titolo: "Riunione di prova", sottotitolo: "Sottotitolo di prova",
-                                       testo: TestoRiunione(righe: righe), nome: nome))
+                                       testo: TestoRiunione(righe: righe), recap: recap, nome: nome))
 }
 
 @Suite struct PdfRiunioneTests {
@@ -47,5 +47,19 @@ private func documento(_ righe: [TestoRiunione.Riga], nome: (String) -> String =
         let scritto = pdf.string ?? ""
         #expect(scritto.contains("Anna"))
         #expect(!scritto.contains("Persona 2"))
+    }
+
+    @Test func recapComesBeforeTheTranscript() throws {
+        let pdf = try #require(documento([riga(0, "cominciamo pure")],
+                                         recap: "Recap\n\nDecisions\n- [00:05] Print three hundred copies."))
+        let scritto = pdf.string ?? ""
+        let punto = try #require(scritto.range(of: "Print three hundred copies."))
+        let battuta = try #require(scritto.range(of: "cominciamo pure"))
+        #expect(punto.lowerBound < battuta.lowerBound)
+    }
+
+    @Test func noRecapTitleWithoutARecap() throws {
+        let pdf = try #require(documento([riga(0, "cominciamo pure")]))
+        #expect(pdf.string?.contains("Recap") == false)
     }
 }

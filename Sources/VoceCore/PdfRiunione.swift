@@ -10,15 +10,17 @@ public enum PdfRiunione {
     private static let altezzaPiede: CGFloat = 30
 
     /// A4 pages. `sottotitolo` is the line under the title (date, length, people), already written out.
+    /// `recap` is the recap already written out, its title on the first line: it goes before the transcript.
     /// `nome` turns the name stored in the file into the one to show.
-    public static func dati(titolo: String, sottotitolo: String, testo: TestoRiunione, nome: (String) -> String) -> Data {
+    public static func dati(titolo: String, sottotitolo: String, testo: TestoRiunione, recap: String? = nil,
+                            nome: (String) -> String) -> Data {
         let uscita = NSMutableData()
         var foglio = CGRect(x: 0, y: 0, width: 595, height: 842)
         let informazioni = [kCGPDFContextTitle as String: titolo] as CFDictionary
         guard let consumatore = CGDataConsumer(data: uscita),
               let contesto = CGContext(consumer: consumatore, mediaBox: &foglio, informazioni) else { return Data() }
 
-        let documento = componi(titolo: titolo, sottotitolo: sottotitolo, testo: testo, nome: nome)
+        let documento = componi(titolo: titolo, sottotitolo: sottotitolo, testo: testo, recap: recap, nome: nome)
         let impaginatore = CTFramesetterCreateWithAttributedString(documento as CFAttributedString)
         let utile = CGPath(rect: foglio.insetBy(dx: margine, dy: margine), transform: nil)
         var inizio = 0, pagina = 1
@@ -40,7 +42,7 @@ public enum PdfRiunione {
     }
 
     /// The whole document as one string, without a final line break so that no empty page follows.
-    private static func componi(titolo: String, sottotitolo: String, testo: TestoRiunione,
+    private static func componi(titolo: String, sottotitolo: String, testo: TestoRiunione, recap: String?,
                                 nome: (String) -> String) -> NSAttributedString {
         let scuro = grigio(0x14), chiaro = grigio(0x6B)
         let normale = NSFont.systemFont(ofSize: 10.5)
@@ -54,6 +56,20 @@ public enum PdfRiunione {
                                stile: intestazione(dopo: conSottotitolo ? 4 : 14)))
         if conSottotitolo {
             paragrafi.append(pezzo(suUnaRiga(sottotitolo), normale, chiaro, stile: intestazione(dopo: 14)))
+        }
+
+        if let recap = recap?.trimmingCharacters(in: .whitespacesAndNewlines), !recap.isEmpty {
+            // Empty lines are kept: they are what separates the sections.
+            let righe = recap.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+            let corpo = NSMutableParagraphStyle()
+            corpo.lineHeightMultiple = 1.25
+            let ultima = NSMutableParagraphStyle()
+            ultima.lineHeightMultiple = 1.25
+            ultima.paragraphSpacing = 20
+            for (n, riga) in righe.enumerated() {
+                paragrafi.append(pezzo(String(riga), n == 0 ? forte : normale, scuro,
+                                       stile: n == righe.count - 1 ? ultima : corpo))
+            }
         }
 
         let stile = NSMutableParagraphStyle()
