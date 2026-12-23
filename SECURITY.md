@@ -18,7 +18,7 @@ Staysaid has no account, no telemetry and no crash reporting. It makes three kin
 - **AI assistants**: Staysaid ships a read-only MCP server (`staysaid-mcp`) that an assistant on your Mac can start, if you configure it, to list, read and search transcribed meetings. Staysaid itself sends nothing; what the assistant reads goes to that assistant's service.
 - **Reports**, only when you press Send in Settings, Help: your text, the email if you typed one, Staysaid's and macOS's
   version, the Mac model, the languages, and which permissions and models are present. You can read it all before sending.
-  It goes to `staysaid.gianlucola.it` ([its code](servizio/segnala.js)), which files it in a private repository and keeps
+  It goes to `vocely.gianlucola.it` ([its code](servizio/segnala.js)), which files it in a private repository and keeps
   no copy and no IP address.
 
 Transcription runs in a separate local process (`voce-motore`). Audio and text are never sent anywhere.
