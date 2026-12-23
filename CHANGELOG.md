@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.24.0
+- Quick texts. Say a phrase on its own and Staysaid writes the text you saved for it: a signature, an address, a reply you send often. They are in the Dictionary, next to the words.
+- Export a meeting as subtitles (SRT) or as a PDF, from the menu of the reader.
+- "Import audio" also takes mp4 and mov videos and uses their audio.
+- Settings, Dictation: pause what is playing while you dictate. Off by default.
+- Settings, Meetings: stop asking whether to record, for every call or for the apps you choose. The call is still recognised: a recording you start by hand follows your mute and ends with the call.
+- Settings, Advanced: `staysaid://` addresses let Shortcuts and other apps start and stop dictation and meetings. Off by default.
+
 ## 0.23.0
 - Lighter on memory. The speech model takes more than 2 GB while it is loaded. Staysaid now gives it back sooner when the Mac runs short on memory, and the copy kept for dictation leaves when a meeting starts transcribing.
 - Settings, Advanced: choose how long the model stays in memory after a dictation (1 minute, 10 minutes or 1 hour).

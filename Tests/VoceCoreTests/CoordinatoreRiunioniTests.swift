@@ -59,9 +59,14 @@ private actor FintaTraccia: RegistratoreTraccia {
 
 private actor FintoMuto: LettoreMuto {
     private var valore: Bool?
+    /// The apps whose mute was read.
+    private(set) var app: Set<String> = []
     init(_ valore: Bool?) { self.valore = valore }
     func imposta(_ v: Bool?) { valore = v }
-    func inMuto(app: String) async -> Bool? { valore }
+    func inMuto(app: String) async -> Bool? {
+        self.app.insert(app)
+        return valore
+    }
 }
 
 @MainActor private final class Avvisi {
@@ -87,7 +92,8 @@ private struct Banco {
     init(durataMicrofono: TimeInterval = 5, durataSistema: TimeInterval = 7,
          microfonoFallisce: Bool = false, sistemaFallisce: Bool = false, sbarra: Sbarra? = nil,
          attesaRecupero: Duration = .seconds(60), muto: FintoMuto? = nil,
-         interruttore: InterruttoreMuto = InterruttoreMuto(), attesaMuto: Duration = .seconds(60)) throws {
+         interruttore: InterruttoreMuto = InterruttoreMuto(), attesaMuto: Duration = .seconds(60),
+         chiedere: @escaping (Chiamata) -> Bool = { _ in true }) throws {
         cartella = FileManager.default.temporaryDirectory.appendingPathComponent("voce-riunioni-test-\(UUID().uuidString)")
         // A "Trash" that deletes: tests must not fill the real Trash.
         archivio = try ArchivioRiunioni(cartella: cartella, spostaNelCestino: { try FileManager.default.removeItem(at: $0) })
@@ -95,6 +101,7 @@ private struct Banco {
         sistema = FintaTraccia(durata: durataSistema, fallisce: sistemaFallisce, sbarra: sbarra)
         coordinatore = CoordinatoreRiunioni(microfono: microfono, sistema: sistema, archivio: archivio, attesaRecupero: attesaRecupero,
                                             lettoreMuto: muto, interruttore: interruttore, attesaMuto: attesaMuto)
+        coordinatore.chiedere = chiedere
         let avvisi = self.avvisi
         coordinatore.suAvviso = { testo, errore in
             MainActor.assumeIsolated { avvisi.voci.append((testo, errore)) }
@@ -590,6 +597,164 @@ private func chiedeFine(_ s: StatoRiunioni) -> Bool { if case .chiedeFine = s { 
         await c.elimina(inCorso.id)
         #expect(await b.archivio.riunioni().isEmpty)
         #expect(c.riunioni.isEmpty)
+    }
+}
+
+// MARK: calls not asked about
+
+@MainActor @Suite struct CoordinatoreRiunioniSenzaDomandaTests {
+    @Test func senzaDomandaLaChiamataRestaNota() async throws {
+        let b = try Banco(chiedere: { _ in false })
+        defer { b.pulisci() }
+        let c = b.coordinatore
+
+        c.ricevi(.iniziata(zoom))
+        await c.attendi()
+        #expect(c.stato == .nessuna)
+        #expect(c.chiamataAperta == zoom)
+    }
+
+    @Test func senzaDomandaAManoSiLegaAllaChiamataELeggeIlMuto() async throws {
+        let lettore = FintoMuto(true), interruttore = InterruttoreMuto()
+        let b = try Banco(muto: lettore, interruttore: interruttore, chiedere: { _ in false })
+        defer { b.pulisci() }
+        let c = b.coordinatore
+
+        c.ricevi(.iniziata(zoom))
+        c.avviaAMano()
+        await c.attendi()
+        #expect(staRegistrando(c.stato))
+        #expect(c.inMuto == true)
+        #expect(interruttore.inMuto)
+        #expect(await lettore.app == [zoom.id])
+
+        c.ferma()
+        await c.attendi()
+        #expect(await b.archivio.riunioni().first?.app == "Zoom")
+    }
+
+    @Test func senzaDomandaLaFineDellaChiamataChiudeQuellaAMano() async throws {
+        let b = try Banco(chiedere: { _ in false })
+        defer { b.pulisci() }
+        let c = b.coordinatore
+
+        c.ricevi(.iniziata(zoom))
+        c.avviaAMano()
+        c.ricevi(.forseFinita(zoom))
+        await c.attendi()
+        #expect(chiedeFine(c.stato))
+
+        c.ricevi(.finita(zoom))
+        await c.attendi()
+        #expect(c.stato == .nessuna)
+        #expect(await b.microfono.fermate.count == 1)
+        #expect(await b.sistema.fermate.count == 1)
+        #expect(await b.archivio.riunioni().count == 1)
+        #expect(b.avvisi.testi == ["Riunione salvata"])
+    }
+
+    @Test func dopoNonOraAManoSiLegaAllaChiamataAncoraAperta() async throws {
+        let b = try Banco()
+        defer { b.pulisci() }
+        let c = b.coordinatore
+
+        c.ricevi(.iniziata(zoom))
+        c.rispondi(registra: false)
+        await c.attendi()
+        #expect(c.stato == .nessuna)
+
+        c.avviaAMano()
+        await c.attendi()
+        #expect(staRegistrando(c.stato))
+        c.ricevi(.finita(zoom))
+        await c.attendi()
+        #expect(c.stato == .nessuna)
+        #expect(await b.archivio.riunioni().first?.app == "Zoom")
+    }
+
+    @Test func laChiamataApertaELUltimaIniziataTraQuelleAperte() async throws {
+        let b = try Banco()
+        defer { b.pulisci() }
+        let c = b.coordinatore
+
+        c.ricevi(.iniziata(zoom))
+        c.ricevi(.finita(zoom))
+        await c.attendi()
+        #expect(c.chiamataAperta == nil)
+
+        c.ricevi(.iniziata(zoom))
+        c.ricevi(.iniziata(meet))
+        c.ricevi(.forseFinita(meet))
+        await c.attendi()
+        #expect(c.chiamataAperta == meet)
+
+        c.ricevi(.finita(meet))
+        await c.attendi()
+        #expect(c.chiamataAperta == zoom)
+    }
+
+    @Test func senzaDomandaPerUnAppLeAltreSiChiedono() async throws {
+        let b = try Banco(chiedere: { $0.id != zoom.id })
+        defer { b.pulisci() }
+        let c = b.coordinatore
+
+        c.ricevi(.iniziata(zoom))
+        await c.attendi()
+        #expect(c.stato == .nessuna)
+        c.ricevi(.iniziata(meet))
+        await c.attendi()
+        #expect(c.stato == .chiede(meet))
+    }
+
+    @Test func laChiamataInSospesoNonSiChiedeSeNelFrattempoNonSiVuole() async throws {
+        let b = try Banco()
+        defer { b.pulisci() }
+        let c = b.coordinatore
+
+        c.ricevi(.iniziata(zoom))
+        c.rispondi(registra: true)
+        c.ricevi(.iniziata(meet))
+        await c.attendi()
+        #expect(staRegistrando(c.stato))
+
+        c.chiedere = { _ in false }
+        c.ferma()
+        await c.attendi()
+        #expect(c.stato == .nessuna)
+        #expect(c.chiamataAperta == meet)
+    }
+
+    @Test func unaChiamataCheNonUsaPiuIlMicrofonoNonLegaLaRegistrazioneAMano() async throws {
+        let b = try Banco(chiedere: { _ in false })
+        defer { b.pulisci() }
+        let c = b.coordinatore
+        c.viva = { _ in false }
+        c.ricevi(.iniziata(zoom))
+        c.avviaAMano()
+        await aspettaChe { if case .registra = c.stato { true } else { false } }
+        guard case .registra(let riunione) = c.stato else { Issue.record("not recording"); return }
+        #expect(riunione.app == nil)
+        // The stale call ends: the recording goes on.
+        c.ricevi(.finita(zoom))
+        try await Task.sleep(for: .milliseconds(80))
+        guard case .registra = c.stato else { Issue.record("the recording stopped by itself"); return }
+        c.ferma()
+        await aspettaChe { c.stato == .nessuna }
+    }
+
+    @Test func senzaChiamateAperteAManoRegistraSenzaApp() async throws {
+        let b = try Banco()
+        defer { b.pulisci() }
+        let c = b.coordinatore
+
+        c.avviaAMano()
+        await c.attendi()
+        #expect(staRegistrando(c.stato))
+        c.ferma()
+        await c.attendi()
+        let salvate = await b.archivio.riunioni()
+        #expect(salvate.count == 1)
+        #expect(salvate.first?.app == nil)
     }
 }
 

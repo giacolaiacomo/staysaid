@@ -33,9 +33,55 @@ final class Delegato: NSObject, NSApplicationDelegate {
     private(set) lazy var finestra = FinestraPrincipale(ambiente: ambiente)
     private lazy var menuDestro = MenuDestro(ambiente: ambiente, finestra: finestra)
 
+    /// The address that launched the app arrives before launch is over: it waits until everything is mounted.
+    private var avviato = false
+    private var inAttesa: ComandoEsterno?
+
     func applicationWillFinishLaunching(_ notification: Notification) {
         if Anteprime.richieste != nil { return }
         IstanzaUnica.esciSeGiaAperta()
+        NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(riceviIndirizzo(_:risposta:)),
+                                                     forEventClass: AEEventClass(kInternetEventClass),
+                                                     andEventID: AEEventID(kAEGetURL))
+    }
+
+    /// A `staysaid://` address opened from outside; anything unknown does nothing.
+    @objc private func riceviIndirizzo(_ event: NSAppleEventDescriptor, risposta: NSAppleEventDescriptor) {
+        guard let testo = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.stringValue,
+              let url = URL(string: testo), let comando = ComandoEsterno(url: url) else { return }
+        guard avviato else {
+            inAttesa = comando
+            return
+        }
+        esegui(comando)
+    }
+
+    func esegui(_ comando: ComandoEsterno) {
+        if comando.vuoleIlPermesso && !Scelte.comandiEsterni {
+            ambiente.indicatore.avviso("Comandi da fuori spenti: si accendono in Impostazioni › Avanzate".loc,
+                                       errore: true, per: .seconds(4))
+            return
+        }
+        switch comando {
+        case .apri(let sezione):
+            finestra.mostra(sezione: sezione)
+        case .dettatura(let azione):
+            let coordinatore = ambiente.coordinatore
+            switch coordinatore.stato {
+            case .ferma, .errore: if azione != .ferma { coordinatore.tocco() }
+            case .registra: if azione != .avvia { coordinatore.tocco() }
+            case .trascrive: if azione == .alterna { coordinatore.tocco() }
+            }
+        case .riunione(let azione):
+            guard let riunioni = ambiente.riunioni else { return }
+            switch riunioni.stato {
+            case .nessuna: if azione != .ferma { riunioni.avviaAMano() }
+            case .chiede: if azione != .ferma { riunioni.rispondi(registra: true) }
+            case .registra: if azione != .avvia { riunioni.ferma() }
+            case .chiedeFine: if azione != .avvia { riunioni.rispondiFine(ferma: true) }
+            case .avvio, .chiude: break
+            }
+        }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -56,6 +102,11 @@ final class Delegato: NSObject, NSApplicationDelegate {
         let riapri = UserDefaults.standard.bool(forKey: "riapriFinestra")
         UserDefaults.standard.removeObject(forKey: "riapriFinestra")
         if ambiente.preparazione.aperta || riapri { finestra.mostra() }
+        avviato = true
+        if let comando = inAttesa {
+            inAttesa = nil
+            esegui(comando)
+        }
     }
 
     /// With a meeting open, quit only after closing the files; then stop the engines. 5 seconds at most.

@@ -18,8 +18,13 @@ enum Anteprime {
         await semina(ambiente)
         // Voice suggestions show up even without the model: the fake voice prints are already on disk.
         ambiente.trascrizione?.calcolatoreImpronte = { ImpronteFinte() }
-        for sezione in ["dettature", "riunioni", "cerca", "dizionario", "parola", "impostazioni", "aiuto", "avanzate", "lettore", "correggi", "voci", "revisione"] {
+        for sezione in ["dettature", "riunioni", "cerca", "dizionario", "parola", "rapidi", "impostazioni", "aiuto", "avanzate", "lettore", "correggi", "voci", "revisione"] {
             await scatta(FinestraVoce(ambiente: ambiente, apri: sezione), nome: "finestra-\(sezione)", in: cartella)
+            // The settings pages are longer than the window: a tall shot shows them whole.
+            if ["impostazioni", "avanzate", "voci"].contains(sezione) {
+                await scatta(FinestraVoce(ambiente: ambiente, apri: sezione), nome: "finestra-\(sezione)-intera", in: cartella,
+                             misura: NSSize(width: 980, height: 1_240))
+            }
         }
         let preparazione = Preparazione(modelli: Ambiente.modelliRemoti)
         for (passo, fase) in (0...9).map({ (0, $0) }) + [(1, 9), (2, 9), (3, 9), (4, 9), (5, 9), (6, 9)] {
@@ -28,6 +33,17 @@ enum Anteprime {
                          nome: "avvio-\(passo)-\(fase)", in: cartella)
         }
         if let riunioni = ambiente.riunioni {
+            // The exports of the first made-up meeting, to look at next to the screens.
+            if let riunione = riunioni.riunioni.first, let file = riunione.testo,
+               let markdown = try? String(contentsOfFile: file, encoding: .utf8) {
+                let testo = TestoRiunione.leggi(markdown)
+                let tempi = await riunioni.tempi(per: riunione.id)
+                try? Sottotitoli.srt(testo: testo, tempi: tempi, nome: { $0 })
+                    .write(to: cartella.appendingPathComponent("riunione.srt"), atomically: true, encoding: .utf8)
+                try? PdfRiunione.dati(titolo: riunione.titolo, sottotitolo: riunione.inizio.formatted(date: .long, time: .shortened),
+                                      testo: testo, nome: { $0 })
+                    .write(to: cartella.appendingPathComponent("riunione.pdf"))
+            }
             await scatta(PannelloMenu(coordinatore: ambiente.coordinatore, riunioni: riunioni, trascrizione: ambiente.trascrizione, apri: { _ in }),
                          nome: "pannello", in: cartella, misura: NSSize(width: 292, height: 380))
         }

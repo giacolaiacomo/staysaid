@@ -44,6 +44,159 @@ private struct Banco {
         try Data("non sono audio".utf8).write(to: url)
         return url
     }
+
+    /// An mp4 or mov (from the extension): mono AAC tone and black 64×64 H.264 at 10 fps.
+    @discardableResult
+    func video(_ nome: String, secondi: Double = 2, conAudio: Bool = true, conVideo: Bool = true) async throws -> URL {
+        let url = radice.appendingPathComponent(nome)
+        let scrittore = try AVAssetWriter(outputURL: url, fileType: url.pathExtension == "mp4" ? .mp4 : .mov)
+
+        var audio: AVAssetWriterInput?
+        if conAudio {
+            let ingresso = AVAssetWriterInput(mediaType: .audio, outputSettings: [
+                AVFormatIDKey: kAudioFormatMPEG4AAC,
+                AVSampleRateKey: 44_100,
+                AVNumberOfChannelsKey: 1,
+                AVEncoderBitRateKey: 64_000,
+            ])
+            scrittore.add(ingresso)
+            audio = ingresso
+        }
+        var immagini: AVAssetWriterInputPixelBufferAdaptor?
+        if conVideo {
+            let ingresso = AVAssetWriterInput(mediaType: .video, outputSettings: [
+                AVVideoCodecKey: AVVideoCodecType.h264,
+                AVVideoWidthKey: 64,
+                AVVideoHeightKey: 64,
+            ])
+            immagini = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: ingresso, sourcePixelBufferAttributes: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: 64,
+                kCVPixelBufferHeightKey as String: 64,
+            ])
+            scrittore.add(ingresso)
+        }
+
+        let partito = scrittore.startWriting()
+        try #require(partito)
+        scrittore.startSession(atSourceTime: .zero)
+
+        let campioni = conAudio ? Int(secondi * 44_100) : 0
+        let fotogrammi = conVideo ? Int(secondi * 10) : 0
+        var campione = 0
+        var fotogramma = 0
+        // Fed side by side: the writer holds back one input until the other catches up.
+        while campione < campioni || fotogramma < fotogrammi {
+            var avanzato = false
+            if let audio, campione < campioni, audio.isReadyForMoreMediaData {
+                let quanti = min(4_410, campioni - campione)
+                let aggiunto = audio.append(try tono(da: campione, quanti: quanti))
+                try #require(aggiunto)
+                campione += quanti
+                if campione == campioni { audio.markAsFinished() }
+                avanzato = true
+            }
+            if let immagini, fotogramma < fotogrammi, immagini.assetWriterInput.isReadyForMoreMediaData {
+                let aggiunto = immagini.append(try nero(), withPresentationTime: CMTime(value: CMTimeValue(fotogramma), timescale: 10))
+                try #require(aggiunto)
+                fotogramma += 1
+                if fotogramma == fotogrammi { immagini.assetWriterInput.markAsFinished() }
+                avanzato = true
+            }
+            if !avanzato {
+                try #require(scrittore.status == .writing)
+                try await Task.sleep(for: .milliseconds(5))
+            }
+        }
+        scrittore.endSession(atSourceTime: CMTime(seconds: secondi, preferredTimescale: 44_100))
+        await scrittore.finishWriting()
+        try #require(scrittore.status == .completed)
+        return url
+    }
+
+    /// `quanti` samples of a mono 44.1 kHz tone, starting at sample `inizio`.
+    private func tono(da inizio: Int, quanti: Int) throws -> CMSampleBuffer {
+        let formato = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!
+        let buffer = AVAudioPCMBuffer(pcmFormat: formato, frameCapacity: AVAudioFrameCount(quanti))!
+        buffer.frameLength = AVAudioFrameCount(quanti)
+        let p = buffer.floatChannelData![0]
+        for i in 0..<quanti { p[i] = 0.5 * sin(Float(inizio + i) * 2 * .pi * 440 / 44_100) }
+
+        var tempi = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: 44_100),
+                                       presentationTimeStamp: CMTime(value: CMTimeValue(inizio), timescale: 44_100),
+                                       decodeTimeStamp: .invalid)
+        var esito: CMSampleBuffer?
+        CMSampleBufferCreate(allocator: kCFAllocatorDefault, dataBuffer: nil, dataReady: false,
+                             makeDataReadyCallback: nil, refcon: nil, formatDescription: formato.formatDescription,
+                             sampleCount: quanti, sampleTimingEntryCount: 1, sampleTimingArray: &tempi,
+                             sampleSizeEntryCount: 0, sampleSizeArray: nil, sampleBufferOut: &esito)
+        let campione = try #require(esito)
+        let stato = CMSampleBufferSetDataBufferFromAudioBufferList(campione, blockBufferAllocator: kCFAllocatorDefault,
+                                                                   blockBufferMemoryAllocator: kCFAllocatorDefault,
+                                                                   flags: 0, bufferList: buffer.audioBufferList)
+        try #require(stato == noErr)
+        return campione
+    }
+
+    /// A black frame.
+    private func nero() throws -> CVPixelBuffer {
+        var esito: CVPixelBuffer?
+        CVPixelBufferCreate(kCFAllocatorDefault, 64, 64, kCVPixelFormatType_32BGRA, nil, &esito)
+        let pixel = try #require(esito)
+        CVPixelBufferLockBaseAddress(pixel, [])
+        memset(CVPixelBufferGetBaseAddress(pixel), 0, CVPixelBufferGetDataSize(pixel))
+        CVPixelBufferUnlockBaseAddress(pixel, [])
+        return pixel
+    }
+}
+
+@Suite("ImportaRiunione: video")
+struct ImportaVideoTests {
+    @Test func aSingleMp4OrMovIsAccepted() async throws {
+        let b = try Banco(); defer { b.pulisci() }
+        for nome in ["call.mp4", "call.mov"] {
+            let file = try await b.video(nome)
+            #expect(try ImportaRiunione.scegli([file]) == .pronta(.init(microfono: nil, sistema: file)))
+        }
+    }
+
+    @Test func aMovWithOnlyAudioIsImported() async throws {
+        let b = try Banco(); defer { b.pulisci() }
+        let file = try await b.video("call.mov", conVideo: false)
+        let archivio = try ArchivioRiunioni(cartella: b.archivio)
+        let r = try await ImportaRiunione.importa(.init(microfono: nil, sistema: file), in: archivio)
+        #expect(abs(r.durata - 2) < 0.1)
+    }
+
+    @Test func anMp4WithVideoAndAudioBecomesA16kHzMonoWav() async throws {
+        let b = try Banco(); defer { b.pulisci() }
+        let file = try await b.video("call.mp4")
+        let archivio = try ArchivioRiunioni(cartella: b.archivio)
+        let r = try await ImportaRiunione.importa(.init(microfono: nil, sistema: file), in: archivio)
+        #expect(abs(r.durata - 2) < 0.1)
+        let wav = await archivio.audio(per: r.id, traccia: .sistema)
+        let letto = try AVAudioFile(forReading: try #require(wav))
+        #expect(letto.fileFormat.sampleRate == 16_000)
+        #expect(letto.fileFormat.channelCount == 1)
+    }
+
+    @Test func aVideoWithoutAudioIsEmpty() async throws {
+        let b = try Banco(); defer { b.pulisci() }
+        let file = try await b.video("silent.mp4", conAudio: false)
+        let archivio = try ArchivioRiunioni(cartella: b.archivio)
+        await #expect(throws: ErroreImportazione.vuoto("silent.mp4")) {
+            _ = try await ImportaRiunione.importa(.init(microfono: nil, sistema: file), in: archivio)
+        }
+    }
+
+    @Test func aTextFileNamedMp4IsUnreadable() async throws {
+        let b = try Banco(); defer { b.pulisci() }
+        let file = try b.testo("fake.mp4")
+        let archivio = try ArchivioRiunioni(cartella: b.archivio)
+        await #expect(throws: ErroreImportazione.illeggibile("fake.mp4")) {
+            _ = try await ImportaRiunione.importa(.init(microfono: nil, sistema: file), in: archivio)
+        }
+    }
 }
 
 @Suite("ImportaRiunione: quale file va in quale traccia")

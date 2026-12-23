@@ -41,6 +41,8 @@ struct FinestraVoce: View {
     private let cercaRiunioni: String
     private let apriRevisione: Bool
     private let apriParola: String?
+    /// Previews only: the Dictionary section opens on the quick texts.
+    private let apriRapidi: Bool
     /// Settings opens on the Help tab.
     @State private var aiuto: Bool
     /// `apri` is for previews: the name of the section to show.
@@ -48,7 +50,7 @@ struct FinestraVoce: View {
         self.ambiente = ambiente
         let scelta: Sezione = switch apri {
         case "riunioni", "lettore", "correggi", "revisione": .riunioni
-        case "dizionario", "parola": .dizionario
+        case "dizionario", "parola", "rapidi": .dizionario
         case "cerca": .riunioni
         case "impostazioni", "aiuto", "avanzate", "voci": .impostazioni
         default: .dettature
@@ -58,6 +60,7 @@ struct FinestraVoce: View {
         correggiBattuta = apri == "correggi"
         cercaRiunioni = apri == "cerca" ? "schedule" : ""
         apriParola = apri == "parola" ? "Kubernetes" : nil
+        apriRapidi = apri == "rapidi"
         _aiuto = State(initialValue: apri == "aiuto")
         apriAvanzate = apri == "avanzate"
         apriVoci = apri == "voci"
@@ -101,7 +104,7 @@ struct FinestraVoce: View {
             switch sezione {
             case .dettature: VistaDettature(coordinatore: ambiente.coordinatore)
             case .riunioni: VistaRiunioni(riunioni: ambiente.riunioni, trascrizione: ambiente.trascrizione, apriPrima: apriRiunione, cerca: cercaRiunioni, correggi: correggiBattuta, revisione: apriRevisione)
-            case .dizionario: VistaDizionario(archivio: ambiente.archivio, apriParola: apriParola)
+            case .dizionario: VistaDizionario(archivio: ambiente.archivio, apriParola: apriParola, testiRapidi: apriRapidi)
             case .impostazioni: Impostazioni(preparazione: ambiente.preparazione, preparazioneVoci: ambiente.preparazioneVoci, trascrizione: ambiente.trascrizione, aiuto: $aiuto, avanzateSubito: apriAvanzate, vociSubito: apriVoci) { ambiente.applicaScelte() }
             }
         }
@@ -718,6 +721,10 @@ private struct Impostazioni: View {
     @State private var giorniAudio = Scelte.giorniAudio
     @State private var minutiModello = Scelte.minutiModello
     @State private var suoni = Scelte.suoni
+    @State private var musicaInPausa = Scelte.musicaInPausa
+    @State private var chiediRiunione = Scelte.chiediRiunione
+    @State private var comandiEsterni = Scelte.comandiEsterni
+    @State private var programmiSenzaDomanda = ProgrammiSenzaDomanda.lista
     @State private var riconosciVoci = Scelte.riconosciVoci
     @State private var chiedeCancellaVoci = false
     @State private var vociConosciute: [VoceConosciuta] = []
@@ -901,6 +908,13 @@ private struct Impostazioni: View {
                         }
                         .toggleStyle(.switch)
                         .onChange(of: suoni) { Scelte.suoni = suoni }
+                        Divider().opacity(0.5)
+                        Toggle(isOn: $musicaInPausa) {
+                            Text("Metti in pausa la musica mentre detti").frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .toggleStyle(.switch)
+                        .onChange(of: musicaInPausa) { Scelte.musicaInPausa = musicaInPausa }
+                        Nota(testo: "Se sul Mac sta suonando qualcosa, Staysaid preme play/pausa quando inizi a dettare e lo ripreme quando finisci. Durante una chiamata non lo fa.")
                     }
 
                     Gruppo(titolo: "Invio dopo la dettatura") {
@@ -929,6 +943,27 @@ private struct Impostazioni: View {
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
+                    }
+
+                    Gruppo(titolo: "All'inizio di una chiamata") {
+                        Toggle(isOn: $chiediRiunione) {
+                            Text("Chiedi se registrare").frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .toggleStyle(.switch)
+                        .onChange(of: chiediRiunione) { Scelte.chiediRiunione = chiediRiunione }
+                        Nota(testo: "Anche senza domanda Staysaid riconosce la chiamata: se registri a mano, il muto e la chiusura a fine chiamata funzionano come sempre.")
+                        Divider().opacity(0.5)
+                        Nota(testo: "Per questi programmi non chiede mai:")
+                        ForEach(programmiSenzaDomanda, id: \.self) { programma in
+                            Divider().opacity(0.5)
+                            Riga(nome: ProgrammiInvio.nome(programma)) {
+                                Button("Togli") { cambiaSenzaDomanda(programmiSenzaDomanda.filter { $0 != programma }) }
+                            }
+                        }
+                        Divider().opacity(0.5)
+                        Button("Aggiungi programma…") { aggiungiSenzaDomanda() }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
                     }
 
                     Gruppo(titolo: "Voci") {
@@ -1101,6 +1136,23 @@ private struct Impostazioni: View {
                         Nota(testo: "Va nel file di configurazione MCP dell'assistente. L'assistente legge solo le riunioni già trascritte, sul tuo Mac, e solo quando glielo chiedi: quello che legge lo manda poi al suo servizio, come ogni testo che gli dai.")
                     }
 
+                    Gruppo(titolo: "Comandi da fuori") {
+                        Toggle(isOn: $comandiEsterni) {
+                            Text("Accetta comandi da altri programmi").frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .toggleStyle(.switch)
+                        .onChange(of: comandiEsterni) { Scelte.comandiEsterni = comandiEsterni }
+                        Nota(testo: "Comandi rapidi e altri programmi possono avviare e fermare dettatura e riunioni aprendo un indirizzo. È spento di base perché un indirizzo lo può aprire anche una pagina web.")
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(["staysaid://dictation/toggle", "staysaid://meeting/start", "staysaid://meeting/stop", "staysaid://open/meetings"], id: \.self) { indirizzo in
+                                Text(verbatim: indirizzo)
+                            }
+                        }
+                        .font(.system(size: 11.5, design: .monospaced))
+                        .foregroundStyle(Color.inchiostro.opacity(0.75))
+                        .textSelection(.enabled)
+                    }
+
                     Gruppo(titolo: "Primo avvio") {
                         Riga(nome: "Rivedi la presentazione e la guida") {
                             Button("Rivedi") { preparazione.ricomincia() }
@@ -1232,14 +1284,29 @@ private struct Impostazioni: View {
     }
 
     private func aggiungiProgramma() {
+        guard let identificativo = scegliProgramma(), !programmiInvio.contains(identificativo) else { return }
+        cambiaProgrammi(programmiInvio + [identificativo])
+    }
+
+    private func cambiaSenzaDomanda(_ nuovi: [String]) {
+        ProgrammiSenzaDomanda.lista = nuovi
+        programmiSenzaDomanda = nuovi
+    }
+
+    private func aggiungiSenzaDomanda() {
+        guard let identificativo = scegliProgramma(), !programmiSenzaDomanda.contains(identificativo) else { return }
+        cambiaSenzaDomanda(programmiSenzaDomanda + [identificativo])
+    }
+
+    /// The app picker: the bundle identifier of the chosen program, nil if cancelled.
+    private func scegliProgramma() -> String? {
         let pannello = NSOpenPanel()
         pannello.allowedContentTypes = [.application]
         pannello.allowsMultipleSelection = false
         pannello.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
         pannello.prompt = "Aggiungi".loc
-        guard pannello.runModal() == .OK, let url = pannello.url,
-              let identificativo = Bundle(url: url)?.bundleIdentifier, !programmiInvio.contains(identificativo) else { return }
-        cambiaProgrammi(programmiInvio + [identificativo])
+        guard pannello.runModal() == .OK, let url = pannello.url else { return nil }
+        return Bundle(url: url)?.bundleIdentifier
     }
 
     /// If the folder does not exist yet, it is created here.

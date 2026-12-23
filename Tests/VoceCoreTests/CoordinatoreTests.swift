@@ -162,6 +162,32 @@ private func inErrore(_ s: StatoDettatura) -> Bool { if case .errore = s { true 
         #expect(b.coordinatore.ultime.first?.testo == "uso Cohere oggi")
     }
 
+    @Test func keyPhraseAloneInsertsTheQuickText() async throws {
+        let b = try Banco(risposte: [.testo("Firma.")])
+        defer { b.pulisci() }
+        try await b.archivio.salva(testiRapidi: [TestoRapido(frase: "firma", testo: "Cordiali saluti,\nUfficio")])
+
+        b.coordinatore.tocco()
+        b.coordinatore.tocco()
+        await b.coordinatore.attendi()
+
+        #expect(await b.inseritore.testi == ["Cordiali saluti,\nUfficio"])
+        #expect(await b.archivio.dettature().first?.testo == "Cordiali saluti,\nUfficio")
+    }
+
+    @Test func keyPhraseInsideASentenceStaysNormalText() async throws {
+        let b = try Banco(risposte: [.testo("metti la firma su cohere")])
+        defer { b.pulisci() }
+        try await b.archivio.salva(Dizionario(voci: [VoceDizionario(sentito: "cohere", scritto: "Cohere")]))
+        try await b.archivio.salva(testiRapidi: [TestoRapido(frase: "firma", testo: "Cordiali saluti")])
+
+        b.coordinatore.tocco()
+        b.coordinatore.tocco()
+        await b.coordinatore.attendi()
+
+        #expect(await b.inseritore.testi == ["metti la firma su Cohere"])
+    }
+
     @Test func ripetiRimetteLUltimaDettaturaSenzaInvio() async throws {
         let b = try Banco(risposte: [.testo("prima frase"), .testo("seconda frase")], invio: true)
         defer { b.pulisci() }

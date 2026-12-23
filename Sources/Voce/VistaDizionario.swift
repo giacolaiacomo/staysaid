@@ -7,6 +7,9 @@ struct VistaDizionario: View {
     let archivio: Archivio
     /// Previews only: the name of the word to show open.
     var apriParola: String?
+    /// Previews only: opens on the quick texts.
+    var testiRapidi = false
+    @State private var modo: Modo
     @State private var parole: [ParolaDizionario] = []
     @State private var caricato = false
     @State private var ricerca = ""
@@ -17,7 +20,22 @@ struct VistaDizionario: View {
     @FocusState private var campo: Campo?
     private enum Campo { case sentito, scritto }
 
+    init(archivio: Archivio, apriParola: String? = nil, testiRapidi: Bool = false) {
+        self.archivio = archivio
+        self.apriParola = apriParola
+        self.testiRapidi = testiRapidi
+        _modo = State(initialValue: testiRapidi ? .rapidi : .parole)
+    }
+
     var body: some View {
+        if modo == .rapidi {
+            VistaTestiRapidi(archivio: archivio, modo: $modo)
+        } else {
+            vistaParole
+        }
+    }
+
+    private var vistaParole: some View {
         HStack(spacing: 0) {
             colonna
             VStack(spacing: 10) {
@@ -47,6 +65,7 @@ struct VistaDizionario: View {
 
     private var colonna: some View {
         Colonna(titolo: "Dizionario") {
+            SceltaDizionario(modo: $modo)
             Text("I nomi e le parole che Staysaid sbaglia: da qui in poi le scrive come vuoi tu.")
                 .font(.system(size: 12.5)).lineSpacing(2).foregroundStyle(Color.grigio)
                 .fixedSize(horizontal: false, vertical: true)
@@ -317,7 +336,7 @@ private struct ACapo: Layout {
 }
 
 /// Lightweight text field inside a card.
-private struct CampoParola: View {
+struct CampoParola: View {
     let invito: String
     @Binding var testo: String
 

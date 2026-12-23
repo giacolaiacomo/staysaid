@@ -64,6 +64,7 @@ public actor Archivio {
     private let cartellaAudio: URL
     private var elenco: [Dettatura]
     private var vociDizionario: [VoceDizionario]
+    private var vociRapide: [TestoRapido]
 
     private static let nomeDettature = "dettature.json"
     private static let nomeDizionario = "dizionario.json"
@@ -80,6 +81,7 @@ public actor Archivio {
         self.cartellaAudio = audio
         self.elenco = try Self.carica([Dettatura].self, nome: Self.nomeDettature, in: cartella) ?? []
         self.vociDizionario = try Self.carica([VoceDizionario].self, nome: Self.nomeDizionario, in: cartella) ?? []
+        self.vociRapide = try Self.carica([TestoRapido].self, nome: TestiRapidi.nomeFile, in: cartella) ?? []
         let orfani = Self.orfani(in: audio, noti: Set(elenco.map(\.id)))
         if !orfani.isEmpty {
             elenco += orfani
@@ -129,6 +131,14 @@ public actor Archivio {
     }
 
     public func dizionario() -> Dizionario { Dizionario(voci: vociDizionario) }
+
+    /// Quick texts, kept in their own file next to the dictionary.
+    public func testiRapidi() -> [TestoRapido] { vociRapide }
+
+    public func salva(testiRapidi: [TestoRapido]) throws {
+        try scrivi(testiRapidi, nome: TestiRapidi.nomeFile)
+        vociRapide = testiRapidi
+    }
 
     public func salva(_ dizionario: Dizionario) throws {
         try scrivi(dizionario.voci, nome: Self.nomeDizionario)

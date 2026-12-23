@@ -159,6 +159,7 @@ struct LettoreRiunione: View {
     @State private var bozzaChi = ""
     @FocusState private var scrive: Bool
     @State private var audioNonSalvato = false
+    @State private var fileNonSalvato = false
 
     /// The row to scroll the just-loaded text to.
     @State private var salto: Int?
@@ -279,6 +280,8 @@ struct LettoreRiunione: View {
                         NSPasteboard.general.setString(grezzo, forType: .string)
                     }
                     if let file { Button("Apri il file") { NSWorkspace.shared.open(file) } }
+                    Button("Esporta sottotitoli (SRT)…") { esportaSottotitoli() }
+                    Button("Esporta PDF…") { esportaPdf() }
                     if let azioni {
                         Divider()
                         MenuRiunione(azioni: azioni)
@@ -381,6 +384,11 @@ struct LettoreRiunione: View {
         }
         .onDisappear { riproduttore.libera() }
         .alert("Audio non salvato".loc, isPresented: $audioNonSalvato) {
+            Button("OK") {}
+        } message: {
+            Text("Staysaid non è riuscito a scrivere il file. Riprova, o scegli un'altra cartella.")
+        }
+        .alert("File non salvato".loc, isPresented: $fileNonSalvato) {
             Button("OK") {}
         } message: {
             Text("Staysaid non è riuscito a scrivere il file. Riprova, o scegli un'altra cartella.")
@@ -711,6 +719,48 @@ struct LettoreRiunione: View {
             } catch {
                 audioNonSalvato = true
             }
+        }
+    }
+
+    // MARK: export
+
+    private func esportaSottotitoli() {
+        // Taken before the panel: what gets exported is the meeting on screen at the click.
+        let corretto = testo, id = riunione.id
+        guard let uscita = scegliUscita(estensione: "srt", tipo: UTType(filenameExtension: "srt") ?? .plainText) else { return }
+        Task {
+            // Read again from disk: the player's `tempi` is keyed by row and doesn't keep the order.
+            let salvati = await riunioni?.tempi(per: id) ?? []
+            let srt = Sottotitoli.srt(testo: corretto, tempi: salvati, nome: { $0.nomeMostrato })
+            scriviEsportato(Data(srt.utf8), in: uscita)
+        }
+    }
+
+    private func esportaPdf() {
+        let corretto = testo
+        guard let uscita = scegliUscita(estensione: "pdf", tipo: .pdf) else { return }
+        let riga = [riunione.inizio.formatted(date: .long, time: .shortened), riunione.durataBreve,
+                    corretto.persone.map(\.nomeMostrato).joined(separator: ", ")]
+            .filter { !$0.isEmpty }.joined(separator: " · ")
+        scriviEsportato(PdfRiunione.dati(titolo: riunione.titolo, sottotitolo: riga, testo: corretto, nome: { $0.nomeMostrato }), in: uscita)
+    }
+
+    /// Asks where to save, proposing the meeting's title as the name. Nil if cancelled.
+    private func scegliUscita(estensione: String, tipo: UTType) -> URL? {
+        let pannello = NSSavePanel()
+        pannello.allowedContentTypes = [tipo]
+        pannello.nameFieldStringValue = "\(riunione.titolo).\(estensione)"
+            .replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: ".")
+        pannello.prompt = "Salva".loc
+        return pannello.runModal() == .OK ? pannello.url : nil
+    }
+
+    /// Writes and shows the file in the Finder. Nothing to write counts as a failure.
+    private func scriviEsportato(_ dati: Data, in uscita: URL) {
+        if !dati.isEmpty, (try? dati.write(to: uscita, options: .atomic)) != nil {
+            NSWorkspace.shared.activateFileViewerSelecting([uscita])
+        } else {
+            fileNonSalvato = true
         }
     }
 

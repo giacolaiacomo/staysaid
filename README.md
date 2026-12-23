@@ -92,6 +92,8 @@ The trade-off: Staysaid runs only on a Mac with Apple Silicon, and it does not w
 - Clean style removes filler words; word-for-word keeps everything.
 - Pick the language you dictate in, or let Staysaid detect it.
 - A **dictionary** fixes the names and words the model gets wrong, every time.
+- **Quick texts.** Say "signature" on its own and Staysaid types your whole signature. You choose the phrases and the texts; inside a longer sentence nothing happens.
+- If you turn it on, Staysaid pauses what is playing while you dictate and starts it again when you finish.
 - For the apps you choose, Staysaid presses Return after typing: handy in chats and terminals.
 - Follows the system microphone, or one you pick. Plug in AirPods mid-sentence and it carries on.
 - Every dictation is kept in a history with its audio, for as many days as you choose.
@@ -102,10 +104,10 @@ The trade-off: Staysaid runs only on a Mac with Apple Silicon, and it does not w
 
 ### Recording
 
-- **Asks, never assumes.** Staysaid notices when an app starts a call (Meet in the browser, Zoom, Teams, WhatsApp, FaceTime…) and asks whether to record.
+- **Asks, never assumes.** Staysaid notices when an app starts a call (Meet in the browser, Zoom, Teams, WhatsApp, FaceTime…) and asks whether to record. You can turn the question off, for every call or for the apps you choose.
 - **Two tracks.** Your microphone and the other people's audio are recorded separately, so your voice is always "You".
 - **Muted means muted.** While you are muted in the call, your microphone is not recorded.
-- **Import audio.** Drop a recording made elsewhere and it is transcribed the same way.
+- **Import audio or video.** Drop a recording made elsewhere, mp4 and mov included, and it is transcribed the same way.
 
 ### Reading and listening
 
@@ -132,6 +134,7 @@ Optional, and off until you turn it on.
 - **Quote with proof.** Copy any line as a quote with who said it, the minute and the meeting, and save the audio of just that line to send along.
 - **Summaries, your way.** "Copy for ChatGPT or Claude" puts the transcript and a summary request on the clipboard. Staysaid sends nothing.
 - **Ask your assistant.** A built-in MCP server lets Claude, Cursor and others search and read your meetings: "what did we decide with Sara?". Read-only, set up from Settings, Advanced.
+- **Subtitles and PDF.** Export a meeting as an SRT file, or as a PDF with who spoke and when.
 - **Plain files.** Every transcript is a Markdown file in `~/Staysaid`, ready for your notes or your own tools.
 
 ## Dictionary
@@ -140,11 +143,26 @@ Optional, and off until you turn it on.
 
 Names and jargon the model gets wrong, fixed for good. One searchable list, each word with all the ways it gets misheard, and a box to try a sentence before you trust it.
 
+Quick texts live here too, in a second list: the phrase you say and the text it writes.
+
 ## Settings
 
 <img src="docs/settings.png" alt="The Settings section, with the state of permissions and model at a glance">
 
 Everything is in five tabs, with the state of permissions and model always visible. English and Italian.
+
+## Automate it
+
+Staysaid answers to addresses, so Shortcuts, a launcher or a script can drive it.
+
+| Address | What it does |
+|---|---|
+| `staysaid://dictation/toggle` | Starts dictation, or stops it. `start` and `stop` do one thing only. |
+| `staysaid://meeting/start` | Records a meeting. |
+| `staysaid://meeting/stop` | Stops and saves. |
+| `staysaid://open/meetings` | Opens a section: `dictations`, `meetings`, `dictionary`, `settings`, `help`. |
+
+The addresses that start or stop a recording are off until you turn them on in Settings, Advanced, because a web page can open an address too.
 
 ## What it costs your Mac
 

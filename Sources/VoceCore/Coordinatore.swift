@@ -328,13 +328,17 @@ public final class Coordinatore {
         await ricarica()
     }
 
-    /// Clean style, then dictionary. Empty if there's nothing to write.
+    /// Clean style, then dictionary; a whole dictation that is a key phrase becomes its quick text.
+    /// Empty if there's nothing to write.
     private func testoPulito(da file: URL) async throws -> String {
         let scelte = opzioni()
         let grezzo = try await trascrittore.trascrivi(file, stile: scelte.stile, lingua: scelte.lingua)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !grezzo.isEmpty else { return "" }
-        return await archivio.dizionario().applica(a: grezzo).trimmingCharacters(in: .whitespacesAndNewlines)
+        let corretto = await archivio.dizionario().applica(a: grezzo).trimmingCharacters(in: .whitespacesAndNewlines)
+        // The key phrase may be what was heard or what the dictionary turns it into.
+        let rapidi = await archivio.testiRapidi()
+        return TestiRapidi.espandi(grezzo, con: rapidi) ?? TestiRapidi.espandi(corretto, con: rapidi) ?? corretto
     }
 
     // MARK: state

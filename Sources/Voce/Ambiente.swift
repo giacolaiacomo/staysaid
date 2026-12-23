@@ -53,6 +53,9 @@ final class Ambiente {
     /// Present when there are meetings.
     let trascrizione: TrascrizioneRiunioni?
     private let rilevatore: RilevatoreChiamate?
+    /// Pauses what is playing while a dictation is recorded. While another app holds the microphone
+    /// there is a call: what plays is the call, and the key would start the music.
+    private let musica = MusicaInPausa(suona: { MusicaInPausa.qualcosaSuona() && !RilevatoreChiamate.usaIlMicrofono() })
     private let domanda: DomandaRiunione?
     private let pillola: PillolaRiunione?
     private let supervisore: SupervisoreMotore
@@ -100,6 +103,13 @@ final class Ambiente {
                                                 archivio: archivioRiunioni, lettoreMuto: LettoreMutoAccessibilita(), interruttore: muto,
                                                 controllo: controllo)
             self.riunioni = riunioni
+            riunioni.chiedere = { chiamata in
+                Scelte.chiediRiunione
+                    && !ProgrammiSenzaDomanda.lista.contains { MacchinaChiamate.radice(di: $0) == chiamata.id }
+            }
+            riunioni.viva = { chiamata in
+                await Task.detached { RilevatoreChiamate.usaIlMicrofono(chiamata.id) }.value
+            }
             rilevatore = RilevatoreChiamate { [weak riunioni] evento in riunioni?.ricevi(evento) }
             domanda = DomandaRiunione(riunioni: riunioni)
             // A separate engine: a long meeting must not stall dictation.
@@ -316,6 +326,7 @@ final class Ambiente {
         // While a dictation is being recorded the engine stays, whatever the idle time or the memory pressure.
         let registra = if case .registra = stato { true } else { false }
         Task { [supervisore] in await supervisore.trattieni(registra) }
+        musica.dettatura(registra: registra, permesso: Scelte.musicaInPausa && riunioni?.stato.staRegistrando != true)
         if case .errore(let messaggio) = stato {
             indicatore.avviso(messaggio, errore: true, per: .seconds(4))
         }
@@ -461,10 +472,39 @@ enum Scelte {
         set { d.set(newValue, forKey: "suoniDettatura") }
     }
 
+    /// Pause what is playing while a dictation is recorded: off until the person turns it on.
+    static var musicaInPausa: Bool {
+        get { d.bool(forKey: "musicaInPausa") }
+        set { d.set(newValue, forKey: "musicaInPausa") }
+    }
+
+    /// Commands from other programs (`staysaid://`) that turn the microphone on: off until the person turns them on.
+    static var comandiEsterni: Bool {
+        get { d.bool(forKey: "comandiEsterni") }
+        set { d.set(newValue, forKey: "comandiEsterni") }
+    }
+
+    /// Ask whether to record when a call starts: on unless the person turns it off.
+    static var chiediRiunione: Bool {
+        get { d.object(forKey: "chiediRiunione") as? Bool ?? true }
+        set { d.set(newValue, forKey: "chiediRiunione") }
+    }
+
     /// Recognizing the same voice across meetings: off until the user turns it on.
     static var riconosciVoci: Bool {
         get { d.bool(forKey: "riconosciVoci") }
         set { d.set(newValue, forKey: "riconosciVoci") }
+    }
+}
+
+/// Apps whose calls Staysaid recognises without asking whether to record.
+enum ProgrammiSenzaDomanda {
+    private static let chiave = "programmiSenzaDomanda"
+
+    /// Bundle identifiers, as chosen by the person.
+    static var lista: [String] {
+        get { UserDefaults.standard.stringArray(forKey: chiave) ?? [] }
+        set { UserDefaults.standard.set(newValue, forKey: chiave) }
     }
 }
 

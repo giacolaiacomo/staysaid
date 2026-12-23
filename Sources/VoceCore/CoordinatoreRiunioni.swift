@@ -40,12 +40,23 @@ public final class CoordinatoreRiunioni {
     @ObservationIgnored private var coda: Task<Void, Never>?
     /// The meeting from its creation in the store until the files are closed.
     @ObservationIgnored private var corrente: Riunione?
-    /// The call being recorded; nil if started by hand.
+    /// The call being recorded; nil if started by hand with no call open.
     @ObservationIgnored private var chiamataCorrente: Chiamata?
     /// Time zero of the current meeting's tracks.
     @ObservationIgnored private var origineCorrente: OrigineTempo?
     /// Seconds from the start at which the current pause began.
     @ObservationIgnored private var inizioPausa: TimeInterval?
+    /// Asked when a call starts: false means "don't ask about this one" (the person turned the question off,
+    /// or excluded this app). The call is still remembered in `chiamataAperta`.
+    @ObservationIgnored public var chiedere: (Chiamata) -> Bool = { _ in true }
+    /// Asked before tying a recording started by hand to the open call: is that app using the microphone right now?
+    /// The end of a call is only known half a minute later, and an app that keeps playing something never ends it:
+    /// a recording tied to a call that is already over would stop by itself in the middle of a meeting.
+    @ObservationIgnored public var viva: @Sendable (Chiamata) async -> Bool = { _ in true }
+    /// Calls started and not ended yet, in order of start: asked about, declined or never asked.
+    private var aperte: [Chiamata] = []
+    /// The last started among the calls still open, whether asked about, declined or never asked; nil when there is none.
+    public var chiamataAperta: Chiamata? { aperte.last }
     /// Open calls already asked about: not asked again until they end.
     @ObservationIgnored private var chieste: Set<String> = []
     /// Calls that arrived while busy, still open and never asked about.
@@ -102,7 +113,7 @@ public final class CoordinatoreRiunioni {
     public func rispondi(registra: Bool) { accoda(.risposta(registra)) }
     /// Answer to `chiedeFine`.
     public func rispondiFine(ferma: Bool) { accoda(.rispostaFine(ferma)) }
-    /// Manual start from the menu, with no call detected.
+    /// Manual start from the menu. With a call open, the recording belongs to that call.
     public func avviaAMano() { accoda(.aMano) }
     public func ferma() { accoda(.ferma) }
     /// Stops and discards the current recording: the folder goes to the Trash, no transcription.
@@ -217,7 +228,13 @@ public final class CoordinatoreRiunioni {
             if fermare { await chiudi() } else { stato = .registra(r) }
         case .aMano:
             switch stato {
-            case .nessuna: await avvia(chiamata: nil)
+            case .nessuna:
+                var aperta = chiamataAperta
+                if let c = aperta, !(await viva(c)) { aperta = nil }
+                guard case .nessuna = stato else { return }
+                // As after a yes: once recorded, this call isn't asked about again until it ends.
+                if let aperta { chieste.insert(aperta.id) }
+                await avvia(chiamata: aperta)
             case .chiede(let c): await avvia(chiamata: c)
             default: break
             }
@@ -254,7 +271,8 @@ public final class CoordinatoreRiunioni {
     // MARK: calls
 
     private func iniziata(_ c: Chiamata) {
-        guard !chieste.contains(c.id) else { return }
+        if !aperte.contains(where: { $0.id == c.id }) { aperte.append(c) }
+        guard !chieste.contains(c.id), chiedere(c) else { return }
         if case .nessuna = stato {
             chieste.insert(c.id)
             stato = .chiede(c)
@@ -266,6 +284,7 @@ public final class CoordinatoreRiunioni {
     }
 
     private func finita(_ c: Chiamata) async {
+        aperte.removeAll { $0.id == c.id }
         inSospeso.removeAll { $0.id == c.id }
         switch stato {
         case .chiede(let chiesta) where chiesta.id == c.id:
@@ -285,7 +304,8 @@ public final class CoordinatoreRiunioni {
         if let lettoreMuto { Task { await lettoreMuto.finita() } }
         while !inSospeso.isEmpty {
             let prossima = inSospeso.removeFirst()
-            guard !chieste.contains(prossima.id) else { continue }
+            // The setting may have changed while the call was waiting.
+            guard !chieste.contains(prossima.id), chiedere(prossima) else { continue }
             chieste.insert(prossima.id)
             stato = .chiede(prossima)
             return

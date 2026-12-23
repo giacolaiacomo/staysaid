@@ -163,6 +163,16 @@ public final class RilevatoreChiamate {
         return true
     }
 
+    /// True if an app is using the microphone right now: the one with this root, or any app that can hold a call.
+    /// One read of Core Audio; if it fails, false.
+    public nonisolated static func usaIlMicrofono(_ radice: String? = nil) -> Bool {
+        guard let processi = LetturaAudio.processi() else { return false }
+        return processi.contains { p in
+            guard p.ingresso, let sua = MacchinaChiamate.radice(di: p.bundle) else { return false }
+            return radice == nil || radice == sua
+        }
+    }
+
     /// App name from its file, without `.app`; if not found, the last component of the root.
     nonisolated static func nome(perRadice radice: String) -> String {
         if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: radice) {

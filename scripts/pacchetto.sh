@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSIONE=${VERSIONE:-0.23.0}
+VERSIONE=${VERSIONE:-0.24.0}
 # Updates (Sparkle): the public half of the EdDSA key; the private one is in the keychain (account «staysaid»).
 CHIAVE_AGGIORNAMENTI="q/Cvfgnv/AR+gu79C12gfLaBV4tUqqvJasLSgfCMVKE="
 ELENCO_AGGIORNAMENTI="https://github.com/giacolaiacomo/staysaid/releases/latest/download/appcast.xml"
@@ -60,6 +60,7 @@ cat > "$CONTENTS/Info.plist" <<'PLIST'
 	<key>CFBundleVersion</key><string>__BUILD__</string>
 	<key>CFBundleDevelopmentRegion</key><string>en</string>
 	<key>CFBundleLocalizations</key><array><string>en</string><string>it</string></array>
+	<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>it.gianlucola.staysaid</string><key>CFBundleURLSchemes</key><array><string>staysaid</string></array></dict></array>
 	<key>LSMinimumSystemVersion</key><string>15.0</string>
 	<key>LSUIElement</key><true/>
 	<key>NSHighResolutionCapable</key><true/>

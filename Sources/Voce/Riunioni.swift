@@ -130,13 +130,13 @@ private struct ColonneRiunioni: View {
             colonna
             dettaglio.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        // An audio file dragged onto the window is imported as with the button.
+        // An audio or video file dragged onto the window is imported as with the button.
         .dropDestination(for: URL.self) { file, _ in
             guard !importando, !file.isEmpty else { return false }
             scegli(file)
             return true
         }
-        .fileImporter(isPresented: $importa, allowedContentTypes: [.audio, .folder], allowsMultipleSelection: true) { esito in
+        .fileImporter(isPresented: $importa, allowedContentTypes: ImportaRiunione.tipiAccettati, allowsMultipleSelection: true) { esito in
             guard case .success(let scelti) = esito, !scelti.isEmpty else { return }
             scegli(scelti)
         }
@@ -169,7 +169,7 @@ private struct ColonneRiunioni: View {
             inCalendario = CalendarioRiunioni.oggi()
         }
         // A name given, a finished transcription or freshly computed voice prints change what needs confirming.
-        .task(id: riunioni.riunioni.map { "\($0.id)|\($0.trascrizione)|\(($0.persone ?? [:]).sorted { $0.key < $1.key })" }) {
+        .task(id: riunioni.riunioni.map { "\($0.id)|\(String(describing: $0.trascrizione))|\(($0.persone ?? [:]).sorted { $0.key < $1.key })" }) {
             await aggiornaVoci()
             if revisioneSubito, !apertaPrima { apertaPrima = true; revisione = true }
         }
@@ -188,7 +188,7 @@ private struct ColonneRiunioni: View {
                 }
                 .buttonStyle(PulsanteCapsula(pieno: false))
                 .disabled(importando)
-                .help("Una riunione registrata con un'altra app: un file solo, oppure microfono e audio degli altri")
+                .help("Una riunione registrata con un'altra app, audio o video (mp4, mov): un file solo, oppure microfono e audio degli altri")
             }
             .padding(.horizontal, 16)
 

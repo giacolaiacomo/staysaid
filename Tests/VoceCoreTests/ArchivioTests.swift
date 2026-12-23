@@ -104,6 +104,43 @@ private func giorniFa(_ n: Double, da adesso: Date) -> Date { adesso.addingTimeI
     #expect(await archivio.dettature().count == 1)
 }
 
+@Test func quickTextsAreReadBackOnReopen() async throws {
+    let cartella = cartellaTemporanea()
+    defer { try? FileManager.default.removeItem(at: cartella) }
+    let rapido = TestoRapido(frase: "firma", testo: "Cordiali saluti,\nUfficio")
+    let archivio = try Archivio(cartella: cartella)
+    try await archivio.salva(testiRapidi: [rapido])
+    #expect(await archivio.testiRapidi() == [rapido])
+
+    let altra = try Archivio(cartella: cartella)
+    #expect(await altra.testiRapidi() == [rapido])
+}
+
+@Test func missingQuickTextsFileLeavesDictionaryReadable() async throws {
+    let cartella = cartellaTemporanea()
+    defer { try? FileManager.default.removeItem(at: cartella) }
+    let archivio = try Archivio(cartella: cartella)
+    try await archivio.salva(Dizionario(voci: [VoceDizionario(sentito: "nya", scritto: "NYA")]))
+
+    let altra = try Archivio(cartella: cartella)
+    #expect(await altra.testiRapidi().isEmpty)
+    #expect(await altra.dizionario().voci.map(\.scritto) == ["NYA"])
+}
+
+@Test func brokenQuickTextsFileIsSetAside() async throws {
+    let cartella = cartellaTemporanea()
+    defer { try? FileManager.default.removeItem(at: cartella) }
+    try FileManager.default.createDirectory(at: cartella, withIntermediateDirectories: true)
+    let rotto = Data("{ non e' json".utf8)
+    try rotto.write(to: cartella.appendingPathComponent("testi-rapidi.json"))
+
+    let archivio = try Archivio(cartella: cartella)
+    #expect(await archivio.testiRapidi().isEmpty)
+    let nomi = try FileManager.default.contentsOfDirectory(atPath: cartella.path)
+    #expect(nomi.filter { $0.hasPrefix("testi-rapidi.json.rotto-") }.count == 1)
+    #expect(!nomi.contains("testi-rapidi.json"))
+}
+
 @Test func pulisciAudioCancellaGliAudioVecchiETieneIlTesto() async throws {
     let cartella = cartellaTemporanea()
     defer { try? FileManager.default.removeItem(at: cartella) }

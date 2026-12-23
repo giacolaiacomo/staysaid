@@ -23,6 +23,9 @@ public enum ErroreImportazione: Error, Equatable, Sendable {
 
 /// Brings a meeting recorded elsewhere into the store, as if Staysaid had recorded it.
 public enum ImportaRiunione {
+    /// What the file chooser offers.
+    public static let tipiAccettati: [UTType] = [.audio, .mpeg4Movie, .quickTimeMovie, .folder]
+
     /// The tracks to import. A single file is the whole meeting: it goes into the others' track,
     /// which tells people apart, and nobody shows up as «Tu».
     public struct Tracce: Equatable, Sendable {
@@ -37,7 +40,8 @@ public enum ImportaRiunione {
         case daChiedere(URL, URL)
     }
 
-    /// From the chosen files and folders to tracks. A folder stands for the audio files it contains, without subfolders.
+    /// From the chosen files and folders to tracks. A folder stands for the audio files it contains (or its videos,
+    /// if it has no audio), without subfolders.
     /// The name decides the track: «mic», «microfono», «microphone» for the mic; «system», «sistema» for the others.
     public static func scegli(_ selezione: [URL]) throws -> Scelta {
         let audio = fileAudio(in: selezione)
@@ -67,7 +71,10 @@ public enum ImportaRiunione {
 
         // First check that everything opens: a bad file must not leave an empty meeting.
         var durataStimata: TimeInterval = 0
-        for (_, url) in coppie { durataStimata = max(durataStimata, try durata(di: url)) }
+        for (_, url) in coppie {
+            let d = try await durata(di: url)
+            durataStimata = max(durataStimata, d)
+        }
         let inizio = inizio(di: coppie.map(\.1), durata: durataStimata)
 
         let riunione = try await archivio.crea(app: nil, inizio: inizio, importata: true)
@@ -101,7 +108,11 @@ public enum ImportaRiunione {
             if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
                 let dentro = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: [.isRegularFileKey],
                                                                           options: [.skipsHiddenFiles])) ?? []
-                candidati = dentro.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+                let file = dentro.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+                    .map { $0.resolvingSymlinksInPath() }.filter(eAudio)
+                // A recorder may save the same meeting as audio and as video: a folder's videos count only if it has no audio.
+                let senzaVideo = file.filter { !eVideo($0) }
+                candidati = senzaVideo.isEmpty ? file : senzaVideo
             } else {
                 candidati = [url]
             }
@@ -116,7 +127,16 @@ public enum ImportaRiunione {
     private static func eAudio(_ url: URL) -> Bool {
         guard (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true,
               let tipo = UTType(filenameExtension: url.pathExtension) else { return false }
-        return tipo.conforms(to: .audio)
+        return tipo.conforms(to: .audio) || eVideo(tipo)
+    }
+
+    /// M4A also conforms to the MPEG-4 movie type: audio types stay on the audio path.
+    private static func eVideo(_ tipo: UTType) -> Bool {
+        !tipo.conforms(to: .audio) && (tipo.conforms(to: .mpeg4Movie) || tipo.conforms(to: .quickTimeMovie))
+    }
+
+    private static func eVideo(_ url: URL) -> Bool {
+        UTType(filenameExtension: url.pathExtension).map { eVideo($0) } ?? false
     }
 
     /// From the whole words of the name, without extension. Nil if the name doesn't say.
@@ -131,14 +151,30 @@ public enum ImportaRiunione {
 
     // MARK: - Times
 
-    private static func durata(di url: URL) throws -> TimeInterval {
-        try autoreleasepool {
+    private static func durata(di url: URL) async throws -> TimeInterval {
+        if eVideo(url) { return try await durataVideo(di: url) }
+        return try autoreleasepool {
             guard let file = try? AVAudioFile(forReading: url), file.fileFormat.sampleRate > 0 else {
                 throw ErroreImportazione.illeggibile(url.lastPathComponent)
             }
             guard file.length > 0 else { throw ErroreImportazione.vuoto(url.lastPathComponent) }
             return Double(file.length) / file.fileFormat.sampleRate
         }
+    }
+
+    private static func durataVideo(di url: URL) async throws -> TimeInterval {
+        let nome = url.lastPathComponent
+        let asset = AVURLAsset(url: url)
+        let secondi: TimeInterval
+        let senzaAudio: Bool
+        do {
+            senzaAudio = try await asset.loadTracks(withMediaType: .audio).isEmpty
+            secondi = try await asset.load(.duration).seconds
+        } catch {
+            throw ErroreImportazione.illeggibile(nome)
+        }
+        guard !senzaAudio, secondi > 0 else { throw ErroreImportazione.vuoto(nome) }
+        return secondi
     }
 
     /// The file is created when recording starts and last modified when it ends.
@@ -155,9 +191,10 @@ public enum ImportaRiunione {
 
     // MARK: - Conversion
 
-    /// Any audio macOS can read → 16 kHz mono 16-bit WAV. Channels are mixed, none is lost.
+    /// Any audio macOS can read, or the sound of a video → 16 kHz mono 16-bit WAV. Channels are mixed, none is lost.
     /// Returns the written duration. Blocking work: call it off the main thread.
     static func converti(_ sorgente: URL, in wav: URL) throws -> TimeInterval {
+        if eVideo(sorgente) { return try convertiVideo(sorgente, in: wav) }
         let nome = sorgente.lastPathComponent
         return try autoreleasepool {
             guard let file = try? AVAudioFile(forReading: sorgente) else { throw ErroreImportazione.illeggibile(nome) }
@@ -188,6 +225,68 @@ public enum ImportaRiunione {
             guard scrittore.campioniScritti > 0 else { throw ErroreImportazione.vuoto(nome) }
             return scrittore.durata
         }
+    }
+
+    /// All the audio tracks of a video, mixed into one. Read one sample buffer at a time.
+    private static func convertiVideo(_ sorgente: URL, in wav: URL) throws -> TimeInterval {
+        let nome = sorgente.lastPathComponent
+        let asset = AVURLAsset(url: sorgente)
+        guard let tracce = tracceAudio(di: asset), let lettore = try? AVAssetReader(asset: asset) else {
+            throw ErroreImportazione.illeggibile(nome)
+        }
+        guard !tracce.isEmpty else { throw ErroreImportazione.vuoto(nome) }
+
+        let impostazioni: [String: Any] = [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVSampleRateKey: ScrittoreWAV.frequenza,
+            AVNumberOfChannelsKey: 1,
+            AVLinearPCMBitDepthKey: 16,
+            AVLinearPCMIsFloatKey: false,
+            AVLinearPCMIsBigEndianKey: false,
+            AVLinearPCMIsNonInterleaved: false,
+        ]
+        let uscita = AVAssetReaderAudioMixOutput(audioTracks: tracce, audioSettings: impostazioni)
+        guard lettore.canAdd(uscita) else { throw ErroreImportazione.illeggibile(nome) }
+        lettore.add(uscita)
+        guard lettore.startReading() else { throw ErroreImportazione.illeggibile(nome) }
+
+        let scrittore = try ScrittoreWAV(url: wav)
+        var altri = true
+        while altri {
+            altri = try autoreleasepool {
+                guard let campione = uscita.copyNextSampleBuffer() else { return false }
+                guard let blocco = CMSampleBufferGetDataBuffer(campione) else { return true }
+                var campioni = [Int16](repeating: 0, count: CMBlockBufferGetDataLength(blocco) / MemoryLayout<Int16>.size)
+                guard !campioni.isEmpty else { return true }
+                let stato = campioni.withUnsafeMutableBytes { byte in
+                    CMBlockBufferCopyDataBytes(blocco, atOffset: 0, dataLength: byte.count, destination: byte.baseAddress!)
+                }
+                guard stato == kCMBlockBufferNoErr else { throw ErroreImportazione.illeggibile(nome) }
+                try campioni.withUnsafeBufferPointer { try scrittore.scrivi($0) }
+                return true
+            }
+        }
+        guard lettore.status == .completed else { throw ErroreImportazione.illeggibile(nome) }
+        try scrittore.chiudi()
+        guard scrittore.campioniScritti > 0 else { throw ErroreImportazione.vuoto(nome) }
+        return scrittore.durata
+    }
+
+    /// Waits for the asynchronous track loading, so that `converti` stays synchronous. Nil if the file doesn't open.
+    private static func tracceAudio(di asset: AVURLAsset) -> [AVAssetTrack]? {
+        let esito = EsitoTracce()
+        let pronto = DispatchSemaphore(value: 0)
+        asset.loadTracks(withMediaType: .audio) { tracce, _ in
+            esito.tracce = tracce
+            pronto.signal()
+        }
+        pronto.wait()
+        return esito.tracce
+    }
+
+    /// Written once before the signal, read once after the wait.
+    private final class EsitoTracce: @unchecked Sendable {
+        var tracce: [AVAssetTrack]?
     }
 
     /// Feeds the converter one chunk at a time: memory doesn't grow with duration.
