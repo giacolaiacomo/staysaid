@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.25.0
+- Meeting recap, off by default. Turn it on in Settings, Meetings, and Staysaid lists the decisions, the to-dos and the open questions of a meeting, each with its minute. Click a point to hear that moment.
+- A model on your Mac writes it: choose between two (2.7 GB or 5 GB to download), on request or after every meeting. The model is loaded only while it writes, never while a meeting is being recorded or transcribed, and quits when it is done.
+- Or ask your assistant: Claude, Cursor and the others connected through the MCP server can save the recap of a meeting. It is the only thing they can write.
+- A recap is a draft. It says who wrote it, a point Staysaid could not match to the transcript is marked "to check", and you can remove any point or write the recap again.
+- The PDF of a meeting includes the recap when there is one.
+
 ## 0.24.0
 - Quick texts. Say a phrase on its own and Staysaid writes the text you saved for it: a signature, an address, a reply you send often. They are in the Dictionary, next to the words.
 - Export a meeting as subtitles (SRT) or as a PDF, from the menu of the reader.

@@ -310,7 +310,8 @@ struct VistaRecap: View {
         }
         frase += AttributedString(punto.testo)
         if punto.daControllare == true {
-            var nota = AttributedString("  " + "da controllare".loc)
+            // Non-breaking spaces: the note goes to the next line whole, never split in two.
+            var nota = AttributedString("\u{00A0}\u{00A0}" + "da controllare".loc.replacingOccurrences(of: " ", with: "\u{00A0}"))
             nota.font = Font.system(size: 11.5, weight: .medium)
             nota.foregroundColor = Color.grigio
             frase += nota

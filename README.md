@@ -49,7 +49,7 @@ There are a lot of dictation apps and a lot of meeting notetakers. These are the
 - **No bot joins your call.** Staysaid records on your Mac, asks before it starts, and stops recording your microphone while you are muted.
 - **It keeps the audio, so you can check.** Every line of a transcript can be played back. When you quote someone, you can send the audio of that sentence with it.
 - **It remembers voices.** Name a person once. When the same voice turns up in another meeting, Staysaid suggests the name, plays you a sentence, and you say yes or no. The voice prints never leave your Mac.
-- **Your meetings are files.** Each transcript is a Markdown file in a folder you choose. Claude, Cursor and other assistants can read them through a read-only MCP server.
+- **Your meetings are files.** Each transcript is a Markdown file in a folder you choose. Claude, Cursor and other assistants can read them through an MCP server.
 
 ### How it compares
 
@@ -68,9 +68,9 @@ There are a lot of dictation apps and a lot of meeting notetakers. These are the
 
 <sub>Prices and features as published on each product's own site on 23 December 2026. If something here is out of date, <a href="https://github.com/giacolaiacomo/staysaid/issues/new">tell me</a> and I will fix it.</sub>
 
-These are good apps, and some do things Staysaid does not: summaries written for you, Windows and phone versions, team sharing. What Staysaid gives you is everything on the paid tiers that matters for one person on a Mac (unlimited dictation, unlimited meetings, speakers remembered from one meeting to the next, the audio to check every line) with nothing to pay and nothing uploaded.
+These are good apps, and some do things Staysaid does not: Windows and phone versions, team sharing, summaries written by large models in the cloud. What Staysaid gives you is everything on the paid tiers that matters for one person on a Mac (unlimited dictation, unlimited meetings, speakers remembered from one meeting to the next, the audio to check every line) with nothing to pay and nothing uploaded.
 
-The trade-off: Staysaid runs only on a Mac with Apple Silicon, and it does not write summaries itself. It hands the transcript to the assistant you already use.
+The trade-off: Staysaid runs only on a Mac with Apple Silicon, and its recap is a draft. A small model on your Mac lists decisions, to-dos and open questions, and it makes mistakes a large cloud model would not. For a polished summary, hand the transcript to the assistant you already use.
 
 <p align="center">
   <img src="docs/opening.gif" width="720" alt="Staysaid's opening animation: three voice lines become the S mark">
@@ -132,9 +132,10 @@ Optional, and off until you turn it on.
 ### Getting it out
 
 - **Quote with proof.** Copy any line as a quote with who said it, the minute and the meeting, and save the audio of just that line to send along.
+- **A recap, if you want one.** Off by default. Turn it on in Settings, Meetings, and a model on your Mac lists the decisions, the to-dos and the open questions of a meeting, each with its minute: click a point and you hear that moment. It is a draft. On five scripted test meetings it found about 85 facts out of 100 and named the wrong person for about one task in seven.
 - **Summaries, your way.** "Copy for ChatGPT or Claude" puts the transcript and a summary request on the clipboard. Staysaid sends nothing.
-- **Ask your assistant.** A built-in MCP server lets Claude, Cursor and others search and read your meetings: "what did we decide with Sara?". Read-only, set up from Settings, Advanced.
-- **Subtitles and PDF.** Export a meeting as an SRT file, or as a PDF with who spoke and when.
+- **Ask your assistant.** A built-in MCP server lets Claude, Cursor and others search and read your meetings: "what did we decide with Sara?". They can also save the recap of a meeting into Staysaid, and that is the only thing they can write. Set up from Settings, Advanced.
+- **Subtitles and PDF.** Export a meeting as an SRT file, or as a PDF with who spoke and when. The PDF carries the recap when there is one.
 - **Plain files.** Every transcript is a Markdown file in `~/Staysaid`, ready for your notes or your own tools.
 
 ## Dictionary
@@ -181,6 +182,8 @@ Measured on a MacBook with an M5 chip and 24 GB of memory, macOS 27.2. The audio
 
 The model is the heavy part. While it is loaded it takes about 2.3 GB of memory that Activity Monitor does not list under Staysaid, because the system holds it for the GPU. Staysaid loads it when you start dictating and keeps it for ten minutes after your last dictation (one minute or one hour if you prefer, in Settings, Advanced). When the Mac runs short on memory it gives the model back within half a minute. A meeting is transcribed after it ends, so the model is not working during your call.
 
+The recap is heavier, which is why it is off until you ask for it. Its model is a separate download (2.7 GB, or 5 GB for the larger one) and takes 3.4 or 5.3 GB of memory while it writes. It runs in its own process, waits until nothing is being recorded or transcribed, and quits as soon as the recap is saved: an hour of meeting takes about one minute with the lighter model and two with the larger.
+
 ## Install
 
 1. Download **[Staysaid.dmg](https://github.com/giacolaiacomo/staysaid/releases/latest/download/Staysaid.dmg)** and drag Staysaid to Applications.
@@ -194,7 +197,7 @@ Requirements: macOS 15 or later, a Mac with Apple Silicon, about 5 GB of free di
 ## Privacy
 
 - Audio and text never leave your Mac. Transcription runs in a local process.
-- By itself Staysaid makes two kinds of request: the one-time model download from Hugging Face, verified with a checksum (plus a small voice model if you turn on voice recognition), and a daily check for a new version on GitHub. A report from the Help tab leaves only when you press Send.
+- By itself Staysaid makes two kinds of request: the one-time model download from Hugging Face, verified with a checksum (plus a small voice model if you turn on voice recognition, and the recap model if you turn on the recap), and a daily check for a new version on GitHub. A report from the Help tab leaves only when you press Send.
 - No account, no telemetry, no crash reporting.
 
 Details in [SECURITY.md](SECURITY.md).
