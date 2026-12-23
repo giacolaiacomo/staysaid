@@ -652,7 +652,7 @@ struct BarraLavoro: View {
 // MARK: settings
 
 /// Settings group: bold title and rows in a white card.
-private struct Gruppo<Contenuto: View>: View {
+struct Gruppo<Contenuto: View>: View {
     let titolo: String
     @ViewBuilder let contenuto: Contenuto
 
@@ -668,7 +668,7 @@ private struct Gruppo<Contenuto: View>: View {
 }
 
 /// Row with the name on the left and status or controls on the right.
-private struct Riga<Destra: View>: View {
+struct Riga<Destra: View>: View {
     let nome: String
     @ViewBuilder let destra: Destra
 
@@ -685,7 +685,7 @@ private struct Riga<Destra: View>: View {
 }
 
 /// Small grey note under a row.
-private struct Nota: View {
+struct Nota: View {
     let testo: String
     var colore: Color = .grigio
 
@@ -1345,7 +1345,7 @@ private struct Impostazioni: View {
     }
 }
 
-private struct Stato: View {
+struct Stato: View {
     let attivo: Bool
     let testo: String
 

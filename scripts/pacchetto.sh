@@ -26,6 +26,20 @@ rm -rf "$CONTENTS/Frameworks/CTranscribe.framework/Versions/A/Headers" \
 # The engine looks for the framework next to itself in development, in Contents/Frameworks in the bundle.
 install_name_tool -add_rpath "@executable_path/../Frameworks" "$CONTENTS/MacOS/staysaid-engine"
 
+# The recap engine (llama.cpp's server, from scripts/prepara-recap.sh): the program in MacOS, its libraries in Frameworks.
+# A build without it still works: the recap says the engine is missing. A release must have it.
+RECAP="terze/llama/motore"
+if [ -x "$RECAP/staysaid-recap" ]; then
+    cp "$RECAP/staysaid-recap" "$CONTENTS/MacOS/"
+    cp "$RECAP"/*.dylib "$CONTENTS/Frameworks/"
+    install_name_tool -add_rpath "@executable_path/../Frameworks" "$CONTENTS/MacOS/staysaid-recap" 2>/dev/null
+elif [ "${FIRMA:-}" = "Developer ID Application" ]; then
+    echo "pacchetto: manca il motore del recap, lancia scripts/prepara-recap.sh" >&2
+    exit 1
+else
+    echo "pacchetto: senza il motore del recap (scripts/prepara-recap.sh lo scarica)" >&2
+fi
+
 # Sparkle, without the XPC services: Staysaid isn't sandboxed.
 SPARKLE="$CONTENTS/Frameworks/Sparkle.framework"
 ditto --norsrc --noextattr .build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework "$SPARKLE"
@@ -119,6 +133,10 @@ codesign --force $MARCA --options runtime --sign "$IDENTITA" "$SPARKLE/Versions/
 codesign --force $MARCA --options runtime --sign "$IDENTITA" "$SPARKLE/Versions/B/Updater.app"
 codesign --force $MARCA --options runtime --sign "$IDENTITA" "$SPARKLE"
 codesign --force $MARCA --options runtime --sign "$IDENTITA" "$CONTENTS/MacOS/staysaid-engine"
+if [ -f "$CONTENTS/MacOS/staysaid-recap" ]; then
+    for L in "$CONTENTS"/Frameworks/*.dylib; do codesign --force $MARCA --options runtime --sign "$IDENTITA" "$L"; done
+    codesign --force $MARCA --options runtime --sign "$IDENTITA" "$CONTENTS/MacOS/staysaid-recap"
+fi
 codesign --force $MARCA --options runtime --sign "$IDENTITA" "$CONTENTS/MacOS/staysaid-mcp"
 codesign --force $MARCA --options runtime --entitlements "$LAVORO/voce.entitlements" --sign "$IDENTITA" "$APP"
 codesign --verify --deep --strict "$APP"

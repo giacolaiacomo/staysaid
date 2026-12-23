@@ -495,6 +495,42 @@ enum Scelte {
         get { d.bool(forKey: "riconosciVoci") }
         set { d.set(newValue, forKey: "riconosciVoci") }
     }
+
+    /// The recap of meetings: off until the person turns it on. While it is off nothing is downloaded and nothing runs.
+    static var recap: Bool {
+        get { d.bool(forKey: "recap") }
+        set { d.set(newValue, forKey: "recap") }
+    }
+
+    /// Who writes the recap: the model on this Mac unless the person picks a connected assistant.
+    static var recapAutore: AutoreScelto {
+        get { AutoreScelto(rawValue: d.string(forKey: "recapAutore") ?? "") ?? .mac }
+        set { d.set(newValue.rawValue, forKey: "recapAutore") }
+    }
+
+    /// The id of the model picked for the recap; nil until the person picks one, and then the one proposed for this Mac holds.
+    static var recapModello: String? {
+        get { d.string(forKey: "recapModello") }
+        set { d.set(newValue, forKey: "recapModello") }
+    }
+
+    /// Write the recap as soon as a meeting is transcribed, without being asked.
+    static var recapDopoRiunione: Bool {
+        get { d.bool(forKey: "recapDopoRiunione") }
+        set { d.set(newValue, forKey: "recapDopoRiunione") }
+    }
+
+    /// The kinds of points shown in a recap: all three unless the person turns one off.
+    static var recapTipi: Set<PuntoRecap.Tipo> {
+        get { Set(PuntoRecap.Tipo.allCases.filter { d.object(forKey: "recapTipo." + $0.rawValue) as? Bool ?? true }) }
+        set { for tipo in PuntoRecap.Tipo.allCases { d.set(newValue.contains(tipo), forKey: "recapTipo." + tipo.rawValue) } }
+    }
+
+    /// A few sentences on top of the recap: the freest part, so off unless asked for.
+    static var recapRiassunto: Bool {
+        get { d.bool(forKey: "recapRiassunto") }
+        set { d.set(newValue, forKey: "recapRiassunto") }
+    }
 }
 
 /// Apps whose calls Staysaid recognises without asking whether to record.
