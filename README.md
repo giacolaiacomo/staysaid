@@ -171,9 +171,10 @@ Measured on a MacBook with an M5 chip and 24 GB of memory, macOS 27.2. The audio
 
 | | |
 |---|---|
-| Download | 11 MB |
-| App on disk | 34 MB |
+| Download | 25 MB |
+| App on disk | 71 MB, half of it the recap engine |
 | Models on disk | 2.5 GB, downloaded once |
+| Recap model, only if you turn the recap on | 2.7 GB, or 5 GB for the larger one |
 | At rest | 84 MB of memory, 0.1% of one CPU core |
 | A 25-second dictation | text in 0.4 seconds |
 | An hour of meeting, every word with its time | about 70 seconds |
