@@ -11,7 +11,7 @@ final class Ambiente {
     static let modello = cartellaDati.appendingPathComponent("modelli/cohere-transcribe-2.0-Q8_0.gguf")
     static let modelloParlanti = cartellaDati.appendingPathComponent("modelli/Nemotron-3-Diarization-Q8_0.gguf")
     static let motore = (Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0]))
-        .deletingLastPathComponent().appendingPathComponent("voce-motore")
+        .deletingLastPathComponent().appendingPathComponent("staysaid-engine")
     /// The files Staysaid downloads on first launch, with expected size and hash.
     static let modelliRemoti = [
         ModelloRemoto(nome: "Cohere Transcribe 2",
@@ -357,13 +357,7 @@ final class Ambiente {
 /// Where meeting transcripts are written; the user picks it in Settings.
 enum CartellaTesti {
     private static let chiave = "cartellaTesti"
-    /// Those who used the app when it was called Vocely keep their folder; new users get one with the new name.
-    static let predefinita: URL = {
-        let casa = FileManager.default.homeDirectoryForCurrentUser
-        let vecchia = casa.appendingPathComponent("Vocely", isDirectory: true)
-        if FileManager.default.fileExists(atPath: vecchia.path) { return vecchia }
-        return casa.appendingPathComponent("Staysaid", isDirectory: true)
-    }()
+    static let predefinita = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Staysaid", isDirectory: true)
 
     static var url: URL {
         get {
@@ -469,6 +463,8 @@ private final class Rimando {
 /// Staysaid used to be called Voce: on first launch it brings over the old data and settings.
 enum Trasloco {
     private static let vecchioId = "it.gianlucola.voce"
+    /// The identifier the app had until 0.21: macOS keeps its settings under that name.
+    private static let idDiPrima = "it.gianlucola.vocely"
     private static var fatto = false
 
     static func esegui() {
@@ -491,8 +487,16 @@ enum Trasloco {
                 Ambiente.esciConErrore("Staysaid non riesce a prendere i dati di Voce da Application Support.")
             }
         }
+        // A copy from before the identifier changed, still open: the same files in two hands.
+        // Not with the data folder set from outside: there the files are different ones.
+        if ProcessInfo.processInfo.environment["STAYSAID_DATI"] == nil, Bundle.main.bundleIdentifier != idDiPrima,
+           !NSRunningApplication.runningApplications(withBundleIdentifier: idDiPrima).isEmpty {
+            Ambiente.esciConErrore("Una copia più vecchia di Staysaid è ancora aperta. Chiudila dalla sua icona nella barra dei menu, poi riapri Staysaid.")
+        }
         let preferenze = UserDefaults.standard
-        defer { portaAStaysaid(cartelle, preferenze) }
+        portaPreferenze(preferenze)
+        // With the data folder set from outside (previews, trials) the real folders are not touched.
+        defer { if ProcessInfo.processInfo.environment["STAYSAID_DATI"] == nil { portaAStaysaid(cartelle, preferenze) } }
         guard !preferenze.bool(forKey: "traslocoFatto") else { return }
         preferenze.set(true, forKey: "traslocoFatto")
         // macOS permissions don't carry over to the new name: the audio test must be redone.
@@ -508,6 +512,17 @@ enum Trasloco {
 }
 
 extension Trasloco {
+    /// Settings saved under the previous identifier come over once. macOS permissions do not: the first-run flow asks for them again.
+    fileprivate static func portaPreferenze(_ preferenze: UserDefaults) {
+        guard let id = Bundle.main.bundleIdentifier, id != idDiPrima, !preferenze.bool(forKey: "preferenzePortate") else { return }
+        preferenze.set(true, forKey: "preferenzePortate")
+        // Only what this app has not set itself: the global domain also answers for keys like the language.
+        let mie = preferenze.persistentDomain(forName: id) ?? [:]
+        for (chiave, valore) in preferenze.persistentDomain(forName: idDiPrima) ?? [:] where chiave != "audioChiamateFunziona" && mie[chiave] == nil {
+            preferenze.set(valore, forKey: chiave)
+        }
+    }
+
     /// The folders that carried the app's previous name move to the new one, with the paths saved inside them.
     fileprivate static func portaAStaysaid(_ cartelle: TraslocoStaysaid.Cartelle, _ preferenze: UserDefaults) {
         let scelti = preferenze.string(forKey: "cartellaTesti").flatMap { $0.isEmpty ? nil : $0 }

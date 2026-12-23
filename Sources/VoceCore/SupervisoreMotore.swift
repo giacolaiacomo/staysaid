@@ -2,7 +2,7 @@ import Foundation
 
 public enum ErroreMotore: Error, Equatable, Sendable { case tempoScaduto, terminato, rifiutata(String) }
 
-/// Keeps the `voce-motore` process alive, kills it if it hangs and retries once.
+/// Keeps the `staysaid-engine` process alive, kills it if it hangs and retries once.
 public actor SupervisoreMotore: Trascrittore {
     private let eseguibile: URL
     /// Computed at every engine start: a model downloaded later is used without reopening Staysaid.

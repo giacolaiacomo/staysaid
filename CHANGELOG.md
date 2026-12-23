@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.22.0
+- The last traces of the previous name are gone from inside the app. Your settings come along; macOS asks once more for the microphone, accessibility and system audio permissions, and "Open at login" has to be switched on again.
+- First launch: the window comes back to the front after a permission dialog, and the last step says why "Get started" is not yet available.
+- If you connected an AI assistant to your meetings, copy the command again from Settings: the program is now `staysaid-mcp` only.
+
 ## 0.21.0
 - One name everywhere. Staysaid's data folder is now `Application Support/Staysaid`; on first launch the app moves your existing data there and nothing is lost. The program assistants start is `staysaid-mcp`; a setup made before keeps working.
 - Older dictations can be retried again: their audio was there, but the app was looking for it in the wrong place.

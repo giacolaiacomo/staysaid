@@ -20,8 +20,8 @@ function conGithub(stati, prova) {
 }
 
 test("la issue porta parole, contatto e dati", () => {
-  const i = issue({ tipo: "problema", parole: " Non incolla\nmai ", contatto: "a@b.it", dati: ["Vocely: 1\n# x", 3] });
-  assert.deepEqual(i, { title: "Problema: Non incolla", body: "Non incolla\nmai\n\n---\n- Contatto: a@b.it\n- Vocely: 1 # x", labels: ["problema"], assignees: ["giacolaiacomo"] });
+  const i = issue({ tipo: "problema", parole: " Non incolla\nmai ", contatto: "a@b.it", dati: ["Staysaid: 1\n# x", 3] });
+  assert.deepEqual(i, { title: "Problema: Non incolla", body: "Non incolla\nmai\n\n---\n- Contatto: a@b.it\n- Staysaid: 1 # x", labels: ["problema"], assignees: ["giacolaiacomo"] });
   for (const c of [null, 4, {}, { tipo: "problema", parole: "  " }, { tipo: "altro", parole: "x" }]) assert.equal(issue(c), null);
 });
 

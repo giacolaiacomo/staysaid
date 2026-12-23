@@ -26,7 +26,7 @@ public struct MacchinaChiamate: Sendable {
     static let attesaFine: TimeInterval = 30
 
     private static let ignorati: Set<String> = [
-        "it.gianlucola.vocely", "it.gianlucola.voce", "com.snaply.app", "com.apple.CoreSpeech", "com.apple.VoiceMemos",
+        "it.gianlucola.staysaid", "it.gianlucola.vocely", "it.gianlucola.voce", "com.snaply.app", "com.apple.CoreSpeech", "com.apple.VoiceMemos",
         "com.apple.QuickTimePlayerX", "com.apple.Siri", "com.apple.assistantd",
     ]
 

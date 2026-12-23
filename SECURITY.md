@@ -21,7 +21,7 @@ Staysaid has no account, no telemetry and no crash reporting. It makes three kin
   It goes to `vocely.gianlucola.it` ([its code](servizio/segnala.js)), which files it in a private repository and keeps
   no copy and no IP address.
 
-Transcription runs in a separate local process (`voce-motore`). Audio and text are never sent anywhere.
+Transcription runs in a separate local process (`staysaid-engine`). Audio and text are never sent anywhere.
 
 ## What it reads, and why
 

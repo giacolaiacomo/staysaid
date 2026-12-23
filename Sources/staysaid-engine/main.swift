@@ -2,9 +2,9 @@ import Foundation
 import TranscribeCpp
 import VoceCore
 
-// Usage: voce-motore <modello.gguf> [modello-parlanti.gguf]. Reads requests from stdin, one JSON line each, and answers on stdout.
+// Usage: staysaid-engine <modello.gguf> [modello-parlanti.gguf]. Reads requests from stdin, one JSON line each, and answers on stdout.
 guard CommandLine.arguments.count == 2 || CommandLine.arguments.count == 3 else {
-    FileHandle.standardError.write(Data("uso: voce-motore <modello.gguf> [modello-parlanti.gguf]\n".utf8)); exit(64)
+    FileHandle.standardError.write(Data("uso: staysaid-engine <modello.gguf> [modello-parlanti.gguf]\n".utf8)); exit(64)
 }
 
 enum Misure {

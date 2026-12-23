@@ -7,6 +7,7 @@ EN = {
 # voices across meetings
 "Voci": "Voices",
 "Voci riconosciute": "Recognised voices",
+"Una copia più vecchia di Staysaid è ancora aperta. Chiudila dalla sua icona nella barra dei menu, poi riapri Staysaid.": "An older copy of Staysaid is still open. Quit it from its menu bar icon, then open Staysaid again.",
 "Staysaid non riesce a spostare i suoi dati nella cartella nuova in Application Support. Chiudi le altre app che li stanno usando e riapri Staysaid.": "Staysaid cannot move its data to the new folder in Application Support. Quit the other apps that are using it and open Staysaid again.",
 "Da confermare": "To confirm",
 "Voci da confermare": "Voices to confirm",
@@ -365,7 +366,7 @@ EN = {
 "Prova qui": "Try it here",
 "Premi Command destro, di' una frase, ripremi": "Press Right Command, say a sentence, press again",
 "Così il tasto è pronto appena accendi il Mac.": "So the key is ready as soon as you turn on your Mac.",
-"Manca solo lo scaricamento dei modelli: «Inizia» si accende appena finisce.": "Only the model download is left: “Get started” turns on as soon as it's done.",
+"«Inizia» si accende quando i modelli sono scaricati (%@).": "“Get started” turns on once the models are downloaded (%@).",
 "Scaricamento fermo.": "Download stopped.", "Scarica": "Download", "Ferma": "Stop",
 "%@ di %@. Intanto puoi continuare.": "%@ of %@. You can keep going meanwhile.",
 "Modelli pronti": "Models ready",

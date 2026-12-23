@@ -3,8 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSIONE=0.21.0
-# Updates (Sparkle): the public half of the EdDSA key; the private one is in the keychain (account «vocely»).
+VERSIONE=${VERSIONE:-0.22.0}
+# Updates (Sparkle): the public half of the EdDSA key; the private one is in the keychain (account «staysaid»).
 CHIAVE_AGGIORNAMENTI="q/Cvfgnv/AR+gu79C12gfLaBV4tUqqvJasLSgfCMVKE="
 ELENCO_AGGIORNAMENTI="https://github.com/giacolaiacomo/staysaid/releases/latest/download/appcast.xml"
 
@@ -16,17 +16,15 @@ CONTENTS="$APP/Contents"
 rm -rf "$APP"
 mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Frameworks"
 cp "$BIN/Voce" "$CONTENTS/MacOS/Staysaid"
-cp "$BIN/voce-motore" "$CONTENTS/MacOS/"
+cp "$BIN/staysaid-engine" "$CONTENTS/MacOS/"
 cp "$BIN/staysaid-mcp" "$CONTENTS/MacOS/"
-# The same program under its previous file name: assistants set up before the rename still start it.
-cp "$BIN/staysaid-mcp" "$CONTENTS/MacOS/vocely-mcp"
 ditto --norsrc --noextattr "$BIN/CTranscribe.framework" "$CONTENTS/Frameworks/CTranscribe.framework"
 rm -rf "$CONTENTS/Frameworks/CTranscribe.framework/Versions/A/Headers" \
        "$CONTENTS/Frameworks/CTranscribe.framework/Versions/A/Modules" \
        "$CONTENTS/Frameworks/CTranscribe.framework/Headers" \
        "$CONTENTS/Frameworks/CTranscribe.framework/Modules"
 # The engine looks for the framework next to itself in development, in Contents/Frameworks in the bundle.
-install_name_tool -add_rpath "@executable_path/../Frameworks" "$CONTENTS/MacOS/voce-motore"
+install_name_tool -add_rpath "@executable_path/../Frameworks" "$CONTENTS/MacOS/staysaid-engine"
 
 # Sparkle, without the XPC services: Staysaid isn't sandboxed.
 SPARKLE="$CONTENTS/Frameworks/Sparkle.framework"
@@ -51,7 +49,7 @@ cat > "$CONTENTS/Info.plist" <<'PLIST'
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleIdentifier</key><string>it.gianlucola.vocely</string>
+	<key>CFBundleIdentifier</key><string>it.gianlucola.staysaid</string>
 	<key>CFBundleName</key><string>Staysaid</string>
 	<key>CFBundleDisplayName</key><string>Staysaid</string>
 	<key>CFBundleExecutable</key><string>Staysaid</string>
@@ -72,6 +70,8 @@ cat > "$CONTENTS/Info.plist" <<'PLIST'
 </plist>
 PLIST
 plutil -replace CFBundleShortVersionString -string "$VERSIONE" "$CONTENTS/Info.plist"
+# Trials of the update can give the copy another identifier.
+plutil -replace CFBundleIdentifier -string "${IDENTIFICATIVO:-it.gianlucola.staysaid}" "$CONTENTS/Info.plist"
 plutil -replace CFBundleVersion -string "$(scripts/numero-build.sh "$VERSIONE")" "$CONTENTS/Info.plist"
 # Only the release build updates itself: the everyday one has a different signature and is installed from here.
 if [ "${FIRMA:-}" = "Developer ID Application" ]; then
@@ -117,8 +117,7 @@ codesign --force $MARCA --options runtime --sign "$IDENTITA" "$CONTENTS/Framewor
 codesign --force $MARCA --options runtime --sign "$IDENTITA" "$SPARKLE/Versions/B/Autoupdate"
 codesign --force $MARCA --options runtime --sign "$IDENTITA" "$SPARKLE/Versions/B/Updater.app"
 codesign --force $MARCA --options runtime --sign "$IDENTITA" "$SPARKLE"
-codesign --force $MARCA --options runtime --sign "$IDENTITA" "$CONTENTS/MacOS/voce-motore"
-codesign --force $MARCA --options runtime --sign "$IDENTITA" "$CONTENTS/MacOS/vocely-mcp"
+codesign --force $MARCA --options runtime --sign "$IDENTITA" "$CONTENTS/MacOS/staysaid-engine"
 codesign --force $MARCA --options runtime --sign "$IDENTITA" "$CONTENTS/MacOS/staysaid-mcp"
 codesign --force $MARCA --options runtime --entitlements "$LAVORO/voce.entitlements" --sign "$IDENTITA" "$APP"
 codesign --verify --deep --strict "$APP"

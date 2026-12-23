@@ -46,7 +46,7 @@ spctl -a -t open --context context:primary-signature -v "$DMG"
 
 # The update list: a single entry, signed with the EdDSA key from the keychain (after stapling, which changes the file).
 REPO="https://github.com/giacolaiacomo/staysaid"
-FIRMA_EDDSA="$(.build/artifacts/sparkle/Sparkle/bin/sign_update --account vocely "$DMG")"
+FIRMA_EDDSA="$(.build/artifacts/sparkle/Sparkle/bin/sign_update --account staysaid "$DMG")"
 [[ "$FIRMA_EDDSA" =~ sparkle:edSignature=\"[^\"]+\"\ length=\"[0-9]+\" ]] || { echo "rilascio: firma dell'aggiornamento inattesa" >&2; exit 1; }
 cat > ${PRODOTTI:-prodotti}/appcast.xml <<XML
 <?xml version="1.0" encoding="utf-8"?>

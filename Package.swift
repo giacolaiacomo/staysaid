@@ -11,7 +11,7 @@ let package = Package(
     ],
     targets: [
         .target(name: "VoceCore"),
-        .executableTarget(name: "voce-motore", dependencies: ["VoceCore", .product(name: "TranscribeCpp", package: "swift")]),
+        .executableTarget(name: "staysaid-engine", dependencies: ["VoceCore", .product(name: "TranscribeCpp", package: "swift")]),
         .executableTarget(name: "Voce", dependencies: ["VoceCore", .product(name: "Sparkle", package: "Sparkle")],
                           linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]),
         // The MCP server: lets assistants read the meetings. VoceCore only, no engine.

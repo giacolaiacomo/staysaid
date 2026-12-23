@@ -157,6 +157,27 @@ struct Benvenuto: View {
                 try? await Task.sleep(for: .seconds(1))
             }
         }
+        // A macOS permission dialog, or System Settings, leaves another app in front: with no Dock icon the window looks gone.
+        .onChange(of: microfono) { riportaDavanti() }
+        .onChange(of: accessibilita) { riportaDavanti() }
+        .onChange(of: calendario) { riportaDavanti() }
+    }
+
+    private func riportaDavanti() {
+        guard let finestra = NSApp.windows.first(where: { $0.delegate is FinestraPrincipale }) else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        finestra.makeKeyAndOrderFront(nil)
+        finestra.orderFrontRegardless()
+    }
+
+    /// Why «Inizia» is off, said next to it.
+    private var attesa: String {
+        switch preparazione.stato {
+        case .inCorso: "«Inizia» si accende quando i modelli sono scaricati (%@).".loc("\(Int(preparazione.frazione * 100))%")
+        case .daFare: "Scaricamento dei modelli fermo.".loc
+        case .errore: "Scaricamento dei modelli interrotto.".loc
+        case .fatto: ""
+        }
     }
 
     // MARK: intro
@@ -360,6 +381,14 @@ struct Benvenuto: View {
                     .foregroundStyle(Color.grigio)
                 Spacer()
                 if passo == .pronto {
+                    if preparazione.stato != .fatto {
+                        Text(attesa)
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(Color.inchiostro.opacity(0.65))
+                            .multilineTextAlignment(.trailing)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.trailing, 6)
+                    }
                     Button("Inizia") { preparazione.chiudi() }
                         .buttonStyle(PulsantePieno())
                         .disabled(preparazione.stato != .fatto)
@@ -526,13 +555,6 @@ struct Benvenuto: View {
                         }))
                         .labelsHidden()
                         .toggleStyle(.switch)
-                    }
-                    if preparazione.stato != .fatto {
-                        Divider().opacity(0.5).padding(.vertical, 10)
-                        Text("Manca solo lo scaricamento dei modelli: «Inizia» si accende appena finisce.")
-                            .font(.system(size: 12.5))
-                            .foregroundStyle(Color.inchiostro.opacity(0.65))
-                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 .scheda(margine: 14)
