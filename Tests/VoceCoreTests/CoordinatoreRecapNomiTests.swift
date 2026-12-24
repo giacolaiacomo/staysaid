@@ -2,17 +2,21 @@ import Foundation
 import Testing
 import VoceCore
 
-/// A model with one answer, that tells the test when it has been asked.
+/// A model with one answer, that tells the test the first time it has been asked.
 private actor SessioneConUnaRisposta: SessioneRecap {
     private let risposta: String
     private let chiesto: @Sendable () async -> Void
+    private var avvisato = false
 
     init(risposta: String, chiesto: @escaping @Sendable () async -> Void) {
         self.risposta = risposta; self.chiesto = chiesto
     }
 
     func rispondi(_ domanda: DomandaRecap) async throws -> String {
-        await chiesto()
+        if !avvisato {
+            avvisato = true
+            await chiesto()
+        }
         return risposta
     }
 

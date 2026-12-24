@@ -3,7 +3,8 @@ import Foundation
 
 /// One point of a meeting recap, tied to the line of the transcript it comes from.
 public struct PuntoRecap: Codable, Equatable, Sendable, Identifiable {
-    public enum Tipo: String, Codable, Sendable, CaseIterable { case decisione, compito, domanda }
+    /// `punto` is a key point of the discussion: a conclusion, a figure, a problem, a proposal. Most of a real meeting is that.
+    public enum Tipo: String, Codable, Sendable, CaseIterable { case decisione, compito, domanda, punto }
 
     public var id: UUID
     public var tipo: Tipo
@@ -173,7 +174,7 @@ public enum ModelliRecap {
                     indirizzo: URL(string: "https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/resolve/bfc15c382204943c3a8fff0c750b94ae2364d7a3/gemma-4-E4B-it-Q4_K_M.gguf")!,
                     destinazione: cartella.appendingPathComponent("gemma-4-E4B-it-Q4_K_M.gguf"),
                     byte: 4_977_171_584, sha256: "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87"),
-                memoriaGB: 5.3, secondiPerOra: 126),
+                memoriaGB: 5.3, secondiPerOra: 336),
             ModelloLocaleRecap(
                 id: leggero, nome: "Qwen 3.5 4B",
                 file: ModelloRemoto(
@@ -181,7 +182,7 @@ public enum ModelliRecap {
                     indirizzo: URL(string: "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf")!,
                     destinazione: cartella.appendingPathComponent("Qwen3.5-4B-Q4_K_M.gguf"),
                     byte: 2_740_937_888, sha256: "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"),
-                memoriaGB: 3.4, secondiPerOra: 72),
+                memoriaGB: 3.4, secondiPerOra: 192),
         ]
     }
 

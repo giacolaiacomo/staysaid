@@ -45,8 +45,8 @@ struct FinestraVoce: View {
     private let apriRapidi: Bool
     /// Settings opens on the Help tab.
     @State private var aiuto: Bool
-    /// Settings opens on the Meetings tab.
-    @State private var schedaRiunioni = false
+    /// Settings opens on the Recap tab.
+    @State private var schedaRecap: Bool
     /// `apri` is for previews: the name of the section to show.
     init(ambiente: Ambiente, apri: String? = nil) {
         self.ambiente = ambiente
@@ -54,7 +54,7 @@ struct FinestraVoce: View {
         case "riunioni", "lettore", "recap", "correggi", "revisione": .riunioni
         case "dizionario", "parola", "rapidi": .dizionario
         case "cerca": .riunioni
-        case "impostazioni", "aiuto", "avanzate", "voci": .impostazioni
+        case "impostazioni", "aiuto", "avanzate", "voci", "impostazioni-recap": .impostazioni
         default: .dettature
         }
         _sezione = State(initialValue: scelta)
@@ -64,6 +64,7 @@ struct FinestraVoce: View {
         apriParola = apri == "parola" ? "Kubernetes" : nil
         apriRapidi = apri == "rapidi"
         _aiuto = State(initialValue: apri == "aiuto")
+        _schedaRecap = State(initialValue: apri == "impostazioni-recap")
         apriAvanzate = apri == "avanzate"
         apriVoci = apri == "voci"
         apriRevisione = apri == "revisione"
@@ -106,10 +107,10 @@ struct FinestraVoce: View {
         .accessibilityHidden(true)
     }
 
-    /// The recap of a meeting can bring the window to Settings › Meetings.
+    /// The recap of a meeting can bring the window to Settings › Recap.
     private func collegaRecap() {
         ambiente.porteRecap?.apriImpostazioni = {
-            schedaRiunioni = true
+            schedaRecap = true
             sezione = .impostazioni
         }
     }
@@ -128,7 +129,7 @@ struct FinestraVoce: View {
             case .dettature: VistaDettature(coordinatore: ambiente.coordinatore)
             case .riunioni: VistaRiunioni(riunioni: ambiente.riunioni, trascrizione: ambiente.trascrizione, apriPrima: apriRiunione, cerca: cercaRiunioni, correggi: correggiBattuta, revisione: apriRevisione)
             case .dizionario: VistaDizionario(archivio: ambiente.archivio, apriParola: apriParola, testiRapidi: apriRapidi)
-            case .impostazioni: Impostazioni(preparazione: ambiente.preparazione, preparazioneVoci: ambiente.preparazioneVoci, trascrizione: ambiente.trascrizione, scarichiRecap: ambiente.porteRecap == nil ? nil : ambiente.scarichiRecap, aiuto: $aiuto, schedaRiunioni: $schedaRiunioni, avanzateSubito: apriAvanzate, vociSubito: apriVoci) { ambiente.applicaScelte() }
+            case .impostazioni: Impostazioni(preparazione: ambiente.preparazione, preparazioneVoci: ambiente.preparazioneVoci, trascrizione: ambiente.trascrizione, scarichiRecap: ambiente.porteRecap == nil ? nil : ambiente.scarichiRecap, aiuto: $aiuto, schedaRecap: $schedaRecap, avanzateSubito: apriAvanzate, vociSubito: apriVoci) { ambiente.applicaScelte() }
             }
         }
         .background(Color.carta)
@@ -733,7 +734,7 @@ private struct Impostazioni: View {
     /// Help tab requested from outside: it opens and the request is cleared.
     @Binding var aiuto: Bool
     /// Same for the Meetings tab, requested from the recap of a meeting.
-    @Binding var schedaRiunioni: Bool
+    @Binding var schedaRecap: Bool
     /// Previews only.
     var avanzateSubito = false
     /// Previews only: the Meetings tab, where the voices are.
@@ -783,12 +784,13 @@ private struct Impostazioni: View {
     private static let chiaveAudio = "audioChiamateFunziona"
 
     private enum Scheda: String, CaseIterable, Identifiable {
-        case dettatura = "Dettatura", riunioni = "Riunioni", generale = "Generale", avanzate = "Avanzate", aiuto = "Aiuto"
+        case dettatura = "Dettatura", riunioni = "Riunioni", recap = "Recap", generale = "Generale", avanzate = "Avanzate", aiuto = "Aiuto"
         var id: Self { self }
         var icona: String {
             switch self {
             case .dettatura: "mic"
             case .riunioni: "person.2"
+            case .recap: "list.bullet.clipboard"
             case .generale: "slider.horizontal.3"
             case .avanzate: "wrench.and.screwdriver"
             case .aiuto: "ladybug"
@@ -798,6 +800,7 @@ private struct Impostazioni: View {
             switch self {
             case .dettatura: "Tasto, lingua, microfono"
             case .riunioni: "Registrazione e file"
+            case .recap: "Chi lo scrive e cosa contiene"
             case .generale: "Permessi, avvio, lingua"
             case .avanzate: "Modello, assistenti AI, primo avvio"
             case .aiuto: "Segnala un problema o un'idea"
@@ -810,7 +813,7 @@ private struct Impostazioni: View {
     var body: some View {
         HStack(spacing: 0) {
             Colonna(titolo: "Impostazioni") {
-                ForEach(Scheda.allCases) { s in
+                ForEach(Scheda.allCases.filter { $0 != .recap || scarichiRecap != nil }) { s in
                     let scelta = scheda == s
                     Button { scheda = s } label: {
                         HStack(spacing: 11) {
@@ -1015,11 +1018,6 @@ private struct Impostazioni: View {
                         Nota(testo: "Modello delle voci: WeSpeaker, pyannote e Fluid Inference, licenza CC-BY-4.0, convertito in Core ML.")
                     }
 
-                    if let scarichiRecap {
-                        ImpostazioniRecap(modelli: Ambiente.modelliRecap, scarichi: scarichiRecap, ramGB: Ambiente.ramGB,
-                                          motorePresente: FileManager.default.isExecutableFile(atPath: Ambiente.motoreRecap.path))
-                    }
-
                     if riconosciVoci || !vociConosciute.isEmpty {
                         Gruppo(titolo: "Voci riconosciute") {
                             if vociConosciute.isEmpty {
@@ -1042,6 +1040,12 @@ private struct Impostazioni: View {
                                 }
                             }
                         }
+                    }
+
+                case .recap:
+                    if let scarichiRecap {
+                        ImpostazioniRecap(modelli: Ambiente.modelliRecap, scarichi: scarichiRecap, ramGB: Ambiente.ramGB,
+                                          motorePresente: FileManager.default.isExecutableFile(atPath: Ambiente.motoreRecap.path))
                     }
 
                 case .generale:
@@ -1216,7 +1220,7 @@ private struct Impostazioni: View {
         .sfumaBordi()
         }
         .onChange(of: aiuto, initial: true) { if aiuto { scheda = .aiuto; aiuto = false } else if avanzateSubito, scheda == .dettatura { scheda = .avanzate } else if vociSubito, scheda == .dettatura { scheda = .riunioni } }
-        .onChange(of: schedaRiunioni, initial: true) { if schedaRiunioni { scheda = .riunioni; schedaRiunioni = false } }
+        .onChange(of: schedaRecap, initial: true) { if schedaRecap { scheda = .recap; schedaRecap = false } }
         // Here and not on the group, and also on appear: the download can finish while you are looking elsewhere.
         .onChange(of: preparazioneVoci.stato, initial: true) { seguiScaricamentoVoci() }
         .confirmationDialog("Cancello tutte le impronte delle voci?", isPresented: $chiedeCancellaVoci, titleVisibility: .visible) {

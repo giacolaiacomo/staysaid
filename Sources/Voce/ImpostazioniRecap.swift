@@ -1,7 +1,7 @@
 import SwiftUI
 import VoceCore
 
-/// Settings › Meetings › Recap: on or off, who writes it, which model, when it starts and what it contains.
+/// Settings › Recap: on or off, who writes it, which model, when it starts and what it contains.
 struct ImpostazioniRecap: View {
     let modelli: [ModelloLocaleRecap]
     /// One download per model, by model id.
@@ -21,14 +21,15 @@ struct ImpostazioniRecap: View {
     @Environment(PorteRecap.self) private var porte: PorteRecap?
 
     var body: some View {
-        Gruppo(titolo: "Recap") {
-            Riga(nome: "Recap delle riunioni") { interruttore("Recap delle riunioni", $acceso) }
-            Nota(testo: "Decisioni, cose da fare e domande aperte di una riunione, ognuna con il suo minuto. Finché è spento Staysaid non scarica e non avvia niente.")
+        // A page of its own: three groups, like the other pages of Settings.
+        VStack(spacing: 12) {
+            Gruppo(titolo: "Recap delle riunioni") {
+                Riga(nome: "Scrivi il recap delle riunioni") { interruttore("Scrivi il recap delle riunioni", $acceso) }
+                Nota(testo: "Un riassunto, i punti chiave, le decisioni, le cose da fare e le domande aperte di una riunione, ognuno con il suo minuto. Finché è spento Staysaid non scarica e non avvia niente.")
+            }
             if acceso {
-                Divider().opacity(0.5)
-                chiLoScrive
-                Divider().opacity(0.5)
-                contenuto
+                Gruppo(titolo: "Chi lo scrive") { chiLoScrive }
+                Gruppo(titolo: "Cosa contiene") { contenuto }
             }
         }
         .onChange(of: acceso) {
@@ -51,8 +52,8 @@ struct ImpostazioniRecap: View {
     }
 
     @ViewBuilder private var chiLoScrive: some View {
-        Riga(nome: "Chi lo scrive") {
-            Picker("Chi lo scrive".loc, selection: $autore) {
+        Riga(nome: "Il recap lo scrive") {
+            Picker("Il recap lo scrive".loc, selection: $autore) {
                 Text("Questo Mac".loc).tag(AutoreScelto.mac)
                 Text("Un assistente collegato".loc).tag(AutoreScelto.assistente)
             }
@@ -82,17 +83,13 @@ struct ImpostazioniRecap: View {
     }
 
     @ViewBuilder private var contenuto: some View {
-        Riga(nome: "Cosa contiene") {
-            VStack(alignment: .trailing, spacing: 6) {
-                tipo("Decisioni", .decisione)
-                tipo("Cose da fare", .compito)
-                tipo("Domande aperte", .domanda)
-            }
-            .toggleStyle(.switch)
-            .controlSize(.small)
-        }
         Riga(nome: "Riassunto in cima") { interruttore("Riassunto in cima", $riassunto) }
         Nota(testo: "Poche frasi sopra i punti. È la parte più libera: va riletta.")
+        Divider().opacity(0.5)
+        Riga(nome: "Punti chiave") { tipo("Punti chiave", .punto) }
+        Riga(nome: "Decisioni") { tipo("Decisioni", .decisione) }
+        Riga(nome: "Cose da fare") { tipo("Cose da fare", .compito) }
+        Riga(nome: "Domande aperte") { tipo("Domande aperte", .domanda) }
     }
 
     /// The switch at the end of a row: the row already shows the name, the label stays for VoiceOver.
@@ -108,6 +105,8 @@ struct ImpostazioniRecap: View {
             set: { si in
                 if si { tipi.insert(tipo) } else { tipi.remove(tipo) }
             }))
+            .labelsHidden()
+            .toggleStyle(.switch)
     }
 
     /// Picking a model and downloading it are two things: the row picks, only the button downloads.
@@ -187,10 +186,10 @@ struct ImpostazioniRecap: View {
         let memoria = modello.memoriaGB.formatted(.number.precision(.fractionLength(1))) + " GB"
         let minuti = max(1, Int((Double(modello.secondiPerOra) / 60).rounded()))
         if modello.id == ModelliRecap.leggero {
-            return "Più leggero e più veloce. %@ da scaricare, circa %@ di memoria mentre lavora, %d minuto per un'ora di riunione."
+            return "Più leggero e più veloce. %@ da scaricare, circa %@ di memoria mentre lavora, circa %d minuti per un'ora di riunione."
                 .loc(dimensione, memoria, minuti)
         }
-        return "Più grande. %@ da scaricare, circa %@ di memoria mentre lavora, %d minuti per un'ora di riunione."
+        return "Più grande. %@ da scaricare, circa %@ di memoria mentre lavora, circa %d minuti per un'ora di riunione."
             .loc(dimensione, memoria, minuti)
     }
 }

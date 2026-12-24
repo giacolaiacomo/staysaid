@@ -26,7 +26,7 @@ final class PorteRecap {
     let coordinatore: CoordinatoreRecap
     /// What the recap tab can offer right now: it follows the Settings and the models on disk.
     @ObservationIgnored var pronto: () -> ProntoRecap = { .senzaModello }
-    /// Brings the window to Settings › Meetings.
+    /// Brings the window to Settings › Recap.
     @ObservationIgnored var apriImpostazioni: () -> Void = {}
 
     init(coordinatore: CoordinatoreRecap) { self.coordinatore = coordinatore }
@@ -35,7 +35,7 @@ final class PorteRecap {
 extension TitoliRecap {
     /// The titles in the language of the app.
     static var locali: TitoliRecap {
-        TitoliRecap(recap: "Recap".loc, decisioni: "Decisioni".loc, compiti: "Cose da fare".loc, domande: "Domande aperte".loc,
+        TitoliRecap(recap: "Recap".loc, decisioni: "Decisioni".loc, compiti: "Cose da fare".loc, domande: "Domande aperte".loc, punti: "Punti chiave".loc,
                     daControllare: "da controllare".loc)
     }
 }

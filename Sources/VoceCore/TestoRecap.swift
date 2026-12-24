@@ -6,13 +6,16 @@ public struct TitoliRecap: Sendable, Equatable {
     public var decisioni: String
     public var compiti: String
     public var domande: String
+    public var punti: String
     public var daControllare: String
 
-    public init(recap: String, decisioni: String, compiti: String, domande: String, daControllare: String) {
-        self.recap = recap; self.decisioni = decisioni; self.compiti = compiti; self.domande = domande; self.daControllare = daControllare
+    public init(recap: String, decisioni: String, compiti: String, domande: String, punti: String, daControllare: String) {
+        self.recap = recap; self.decisioni = decisioni; self.compiti = compiti; self.domande = domande; self.punti = punti
+        self.daControllare = daControllare
     }
 
-    public static let inglese = TitoliRecap(recap: "Recap", decisioni: "Decisions", compiti: "To do", domande: "Open questions", daControllare: "to check")
+    public static let inglese = TitoliRecap(recap: "Recap", decisioni: "Decisions", compiti: "To do", domande: "Open questions", punti: "Key points",
+                                            daControllare: "to check")
 }
 
 extension RecapRiunione {
@@ -21,7 +24,7 @@ extension RecapRiunione {
         var blocchi = [titoli.recap]
         if let riassunto = riassunto?.trimmingCharacters(in: .whitespacesAndNewlines), !riassunto.isEmpty { blocchi.append(riassunto) }
         let sezioni: [(tipo: PuntoRecap.Tipo, titolo: String)] = [
-            (.decisione, titoli.decisioni), (.compito, titoli.compiti), (.domanda, titoli.domande),
+            (.punto, titoli.punti), (.decisione, titoli.decisioni), (.compito, titoli.compiti), (.domanda, titoli.domande),
         ]
         for sezione in sezioni where tipi.contains(sezione.tipo) {
             let suoi = punti.filter { $0.tipo == sezione.tipo }.sorted { $0.secondi < $1.secondi }

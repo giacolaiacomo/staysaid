@@ -2,7 +2,7 @@ import Foundation
 import Testing
 import VoceCore
 
-/// A model that answers from a list, and can fail at one question or hang until the test lets it go.
+/// A model that answers from a list, and can fail at one question or hang on the first one until the test lets it go.
 private actor SessioneFinta: SessioneRecap {
     private let scena: Scena
     private var risposte: [String]
@@ -27,8 +27,8 @@ private actor SessioneFinta: SessioneRecap {
     func rispondi(_ domanda: DomandaRecap) async throws -> String {
         domande.append(domanda)
         let numero = domande.count
-        if sospesa {
-            // Ends when the test unlocks it or when the task is cancelled.
+        if sospesa, numero == 1 {
+            // The first request ends when the test unlocks it or when the task is cancelled.
             for await _ in cancello.stream { break }
             try Task.checkCancellation()
         }
@@ -142,9 +142,12 @@ struct CoordinatoreRecapTests {
         #"{"punti":[{"tipo":"decisione","testo":"\#(frase)","chi":"nessuno","riga":\#(riga)}]}"#
     }
 
-    /// One answer per chunk of a meeting, each with a point from the middle of the chunk.
+    /// The answer to the second request of a chunk: no key points.
+    private let niente = #"{"punti":[]}"#
+
+    /// Two answers per chunk of a meeting: a point from the middle of the chunk, then no key points.
     private func risposte(per testo: TestoRiunione) -> [String] {
-        ComponiRecap.pezzi(testo.righe).map { risposta(riga: $0[$0.count / 2].id) }
+        ComponiRecap.pezzi(testo.righe).flatMap { [risposta(riga: $0[$0.count / 2].id), niente] }
     }
 
     private func recapScritto() -> RecapRiunione {
@@ -172,7 +175,7 @@ struct CoordinatoreRecapTests {
         let scena = Scena()
         defer { scena.pulisci() }
         let id = try scena.riunione(breve)
-        let sessione = scena.sessione([risposta()])
+        let sessione = scena.sessione([risposta(), niente])
         let coordinatore = scena.coordinatore()
         let giro = coordinatore.giro
 
@@ -196,7 +199,7 @@ struct CoordinatoreRecapTests {
         defer { scena.pulisci() }
         let prima = try scena.riunione(breve)
         let seconda = try scena.riunione(breve.replacingOccurrences(of: "Marta", with: "Sara"))
-        let sessioni = [scena.sessione([risposta()]), scena.sessione([risposta()])]
+        let sessioni = [scena.sessione([risposta(), niente]), scena.sessione([risposta(), niente])]
         let coordinatore = scena.coordinatore()
 
         coordinatore.chiedi(prima)
@@ -210,9 +213,9 @@ struct CoordinatoreRecapTests {
         // In the order they were asked for.
         let alPrimo = await sessioni[0].domande.map(\.richiesta)
         let alSecondo = await sessioni[1].domande.map(\.richiesta)
-        #expect(alPrimo.count == 1)
+        #expect(alPrimo.count == 2)
         #expect(alPrimo.first?.contains("[0] Marta: Il volantino") == true)
-        #expect(alSecondo.count == 1)
+        #expect(alSecondo.count == 2)
         #expect(alSecondo.first?.contains("[0] Sara: Il volantino") == true)
     }
 
@@ -220,7 +223,7 @@ struct CoordinatoreRecapTests {
         let scena = Scena()
         defer { scena.pulisci() }
         let id = try scena.riunione(breve)
-        _ = scena.sessione([risposta()])
+        _ = scena.sessione([risposta(), niente])
         let coordinatore = scena.coordinatore()
 
         coordinatore.chiedi(id)
@@ -237,7 +240,7 @@ struct CoordinatoreRecapTests {
         defer { scena.pulisci() }
         scena.libero = false
         let id = try scena.riunione(breve)
-        _ = scena.sessione([risposta()])
+        _ = scena.sessione([risposta(), niente])
         let coordinatore = scena.coordinatore()
 
         coordinatore.chiedi(id)
@@ -272,7 +275,7 @@ struct CoordinatoreRecapTests {
 
         scena.libero = true
         await coordinatore.attendi()
-        #expect(scena.file(id)?.punti.count == risposte.count)
+        #expect(scena.file(id)?.punti.count == risposte.count / 2)
         #expect(await seconda.domande.count == risposte.count)
         #expect(await prima.chiusure == 1)
         #expect(await seconda.chiusure == 1)
@@ -288,7 +291,7 @@ struct CoordinatoreRecapTests {
         let prima = try scena.riunione(breve)
         let seconda = try scena.riunione(breve)
         scena.aperturaFallita(.modelloAssente)
-        _ = scena.sessione([risposta()])
+        _ = scena.sessione([risposta(), niente])
         let coordinatore = scena.coordinatore()
 
         coordinatore.chiedi(prima)
@@ -342,7 +345,7 @@ struct CoordinatoreRecapTests {
         let scena = Scena()
         defer { scena.pulisci() }
         let id = try scena.riunione(breve)
-        let sessione = scena.sessione([risposta()], sospesa: true)
+        let sessione = scena.sessione([risposta(), niente], sospesa: true)
         let coordinatore = scena.coordinatore()
 
         coordinatore.chiedi(id)
@@ -360,7 +363,7 @@ struct CoordinatoreRecapTests {
         defer { scena.pulisci() }
         let prima = try scena.riunione(breve)
         let seconda = try scena.riunione(breve)
-        let sessione = scena.sessione([risposta()], sospesa: true)
+        let sessione = scena.sessione([risposta(), niente], sospesa: true)
         let coordinatore = scena.coordinatore()
 
         coordinatore.chiedi(prima)
@@ -381,7 +384,7 @@ struct CoordinatoreRecapTests {
         defer { scena.pulisci() }
         let prima = try scena.riunione(breve)
         let seconda = try scena.riunione(breve)
-        let sessione = scena.sessione([risposta()], sospesa: true)
+        let sessione = scena.sessione([risposta(), niente], sospesa: true)
         let coordinatore = scena.coordinatore()
 
         coordinatore.chiedi(prima)
@@ -405,7 +408,7 @@ struct CoordinatoreRecapTests {
         defer { scena.pulisci() }
         scena.conRiassunto = scelta
         let id = try scena.riunione(breve)
-        let sessione = scena.sessione([risposta()] + dopoIPunti)
+        let sessione = scena.sessione([risposta(), niente] + dopoIPunti)
         let coordinatore = scena.coordinatore()
         coordinatore.chiedi(id)
         await coordinatore.attendi()
@@ -416,7 +419,7 @@ struct CoordinatoreRecapTests {
         let (recap, domande) = try await conRiassunto(true, ["\n  Si stampa il volantino. \n"])
         let lingua = ComponiRecap.lingua(di: TestoRiunione.leggi(breve).righe)
         #expect(recap.riassunto == "Si stampa il volantino.")
-        #expect(domande.count == 2)
+        #expect(domande.count == 3)
         #expect(domande.first?.schema != nil)
         #expect(domande.last?.schema == nil)
         #expect(domande.last == ComponiRecap.domandaRiassunto(recap.punti, lingua: lingua))
@@ -437,7 +440,7 @@ struct CoordinatoreRecapTests {
     @Test func senzaLaSceltaNienteRiassunto() async throws {
         let (recap, domande) = try await conRiassunto(false, ["Non richiesto."])
         #expect(recap.riassunto == nil)
-        #expect(domande.count == 1)
+        #expect(domande.count == 2)
         #expect(domande.allSatisfy { $0.schema != nil })
     }
 

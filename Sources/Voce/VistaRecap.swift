@@ -5,28 +5,40 @@ import VoceCore
 /// The switch between the transcript and the recap, in the meeting reader.
 struct SelettoreLettore: View {
     @Binding var modo: ModoLettore
+    /// A recap is on disk: the segment says so with a dot, also while the transcript is showing.
+    var haRecap = false
 
     var body: some View {
-        HStack(spacing: 4) {
-            voce("Testo", .testo)
-            voce("Recap", .recap)
+        HStack(spacing: 3) {
+            voce("Testo", "text.alignleft", .testo)
+            voce("Recap", "list.bullet.clipboard", .recap)
         }
-        // The width the same two segments have in the dictionary column: the reader is much wider.
-        .frame(maxWidth: 260)
+        // A track under the two segments: without it the one not chosen read as loose text on the page.
+        .padding(3)
+        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.inchiostro.opacity(0.07)))
+        .frame(maxWidth: 300)
     }
 
-    private func voce(_ nome: String, _ valore: ModoLettore) -> some View {
+    private func voce(_ nome: String, _ simbolo: String, _ valore: ModoLettore) -> some View {
         let scelta = modo == valore
         return Button { modo = valore } label: {
-            Text(nome.loc)
-                .font(.system(size: 12.5, weight: scelta ? .semibold : .regular))
-                .foregroundStyle(scelta ? Color.inchiostro : Color.grigio)
-                .frame(maxWidth: .infinity)
-                .frame(height: 28)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(scelta ? Color.white : .clear)
-                    .shadow(color: .black.opacity(scelta ? 0.08 : 0), radius: 3, y: 1))
-                .contentShape(Rectangle())
+            HStack(spacing: 7) {
+                Image(systemName: simbolo)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(scelta ? Color.vermiglio : Color.inchiostro.opacity(0.55))
+                Text(nome.loc)
+                    .font(.system(size: 13.5, weight: scelta ? .semibold : .medium))
+                    .foregroundStyle(scelta ? Color.inchiostro : Color.inchiostro.opacity(0.68))
+                if valore == .recap, haRecap, !scelta {
+                    Circle().fill(Color.vermiglio).frame(width: 6, height: 6)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 32)
+            .background(RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+                .fill(scelta ? Color.white : .clear)
+                .shadow(color: .black.opacity(scelta ? 0.10 : 0), radius: 3, y: 1))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(scelta ? .isSelected : [])
@@ -132,26 +144,34 @@ struct VistaRecap: View {
     }
 
     private func avanzamento(_ parte: Double) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Capsule()
-                .fill(Color.vermiglio.opacity(0.15))
-                .frame(height: 3)
-                .overlay {
-                    GeometryReader { spazio in
-                        Capsule().fill(Color.vermiglio).frame(width: spazio.size.width * parte)
-                    }
-                }
-                .accessibilityHidden(true)
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text("Sto leggendo la riunione… %d%%".loc(Int(parte * 100)))
+        HStack(alignment: .center, spacing: 12) {
+            ProgressView().controlSize(.small).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 7) {
+                // A short meeting is read in one go: a percentage stuck at zero would say nothing.
+                Text(parte > 0 ? "Sto scrivendo il recap… %d%%".loc(Int(parte * 100)) : "Sto leggendo la riunione…".loc)
+                    .font(.system(size: 13.5, weight: .semibold))
                     .monospacedDigit()
+                    .foregroundStyle(Color.inchiostro)
+                Capsule()
+                    .fill(Color.vermiglio.opacity(0.15))
+                    .frame(height: 4)
+                    .overlay {
+                        GeometryReader { spazio in
+                            Capsule().fill(Color.vermiglio).frame(width: spazio.size.width * max(parte, 0.04))
+                        }
+                    }
+                    .accessibilityHidden(true)
+                Text("Il modello lavora su questo Mac. Per un'ora di riunione servono alcuni minuti: intanto puoi fare altro.".loc)
+                    .font(.system(size: 12))
                     .foregroundStyle(Color.grigio)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                azione("Annulla") { porte.coordinatore.annulla(riunione.id) }
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .font(.system(size: 12.5))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            azione("Annulla") { porte.coordinatore.annulla(riunione.id) }
         }
+        .scheda(margine: 16)
         .padding(.horizontal, 12)
+        .padding(.top, 4)
     }
 
     private func avviso(_ errore: ErroreRecap) -> String {
@@ -178,7 +198,8 @@ struct VistaRecap: View {
 
     private func scheda(_ recap: RecapRiunione, inCorso: Bool) -> some View {
         let tipi = Scelte.recapTipi
-        let sezioni = [PuntoRecap.Tipo.decisione, .compito, .domanda].filter { tipo in
+        // What came out of the meeting first, the discussion after.
+        let sezioni = [PuntoRecap.Tipo.punto, .decisione, .compito, .domanda].filter { tipo in
             tipi.contains(tipo) && recap.punti.contains { $0.tipo == tipo }
         }
         // A summary that was saved is always shown: the Settings choice decides whether the model on this Mac writes one,
@@ -188,7 +209,7 @@ struct VistaRecap: View {
         let superato = !testo.righe.isEmpty && recap.impronta != RecapRiunione.impronta(di: testo)
 
         return ScrollView {
-            LazyVStack(alignment: .leading, spacing: 2) {
+            LazyVStack(alignment: .leading, spacing: 14) {
                 testa(recap)
                 if superato {
                     HStack(spacing: 8) {
@@ -196,68 +217,66 @@ struct VistaRecap: View {
                         Text("Il testo è cambiato dopo questo recap.".loc).foregroundStyle(Color.grigio)
                     }
                     .font(.system(size: 12.5))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 4)
+                    .padding(.horizontal, 2)
                 }
-                if !riassunto.isEmpty {
-                    Text(verbatim: riassunto)
-                        .font(.system(size: 13.5))
-                        .lineSpacing(4)
-                        .foregroundStyle(Color.inchiostro)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 12)
-                        .padding(.top, 8)
-                }
+                if !riassunto.isEmpty { inBreve(riassunto) }
                 ForEach(sezioni, id: \.self) { tipo in
-                    let punti = recap.punti.filter { $0.tipo == tipo }.sorted { $0.secondi < $1.secondi }
-                    intestazione(tipo, quanti: punti.count)
-                    ForEach(punti) { punto in
-                        RigaPunto(minuto: Self.minuto(punto.secondi), frase: frase(punto),
-                                  ascolta: { ascolta(punto.secondi) },
-                                  togli: {
-                                      let id = riunione.id
-                                      Task { await porte.coordinatore.togli(punto: punto.id, da: id) }
-                                  })
-                    }
+                    sezione(tipo, recap.punti.filter { $0.tipo == tipo }.sorted { $0.secondi < $1.secondi })
                 }
                 if sezioni.isEmpty && riassunto.isEmpty {
                     Text("Niente da segnare in questa riunione.".loc)
                         .font(.system(size: 13.5))
                         .foregroundStyle(Color.grigio)
-                        .padding(.horizontal, 12)
-                        .padding(.top, 14)
+                        .padding(.top, 6)
                 }
             }
             .padding(.top, 4)
             .padding(.bottom, 28)
-            .padding(.horizontal, 4)
+            // Room for the shadows of the cards, which a scroll view would cut.
+            .padding(.horizontal, 12)
             // Dimmed and off while it is being rewritten; on the content, so it still scrolls.
             .opacity(inCorso ? 0.5 : 1)
             .disabled(inCorso)
         }
         .scrollIndicators(.never)
-        .padding(.horizontal, -4)
         // Another meeting starts from the top.
         .id(riunione.id)
     }
 
     /// Who wrote it, and what can be done with the whole recap.
     private func testa(_ recap: RecapRiunione) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 14) {
+        HStack(alignment: .center, spacing: 8) {
             Text(firma(recap.autore))
                 .font(.system(size: 11.5))
                 .foregroundStyle(Color.grigio)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            azione(copiato ? "Copiato" : "Copia") { copia(recap) }
+            comando(copiato ? "Copiato" : "Copia", copiato ? "checkmark" : "doc.on.doc") { copia(recap) }
             // With the recap off nothing may start the engine, even where a saved recap still shows.
             if Scelte.recap && letto?.pronto == .mac {
-                azione("Rifai") { porte.coordinatore.chiedi(riunione.id) }
+                comando("Rifai", "arrow.clockwise") { porte.coordinatore.chiedi(riunione.id) }
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.bottom, 4)
+        .padding(.horizontal, 2)
+    }
+
+    /// A small command with its symbol, in a pill: the two things one does with a whole recap.
+    private func comando(_ nome: String, _ simbolo: String, _ fai: @escaping () -> Void) -> some View {
+        Button(action: fai) {
+            HStack(spacing: 5) {
+                Image(systemName: simbolo).font(.system(size: 10.5, weight: .semibold))
+                Text(nome.loc).font(.system(size: 12, weight: .semibold))
+            }
+            .foregroundStyle(Color.inchiostro)
+            .padding(.horizontal, 11)
+            .frame(height: 26)
+            .background(Capsule().fill(Color.white))
+            .overlay(Capsule().strokeBorder(Color.filo))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .accessibilityLabel(nome.loc)
     }
 
     private func firma(_ autore: RecapRiunione.Autore) -> String {
@@ -279,32 +298,83 @@ struct VistaRecap: View {
         copie += 1
     }
 
-    private func intestazione(_ tipo: PuntoRecap.Tipo, quanti: Int) -> some View {
+    /// The few sentences on top, in the largest text of the recap: it is what gets read first.
+    private func inBreve(_ riassunto: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("In breve".loc)
+                .textCase(.uppercase)
+                .tracking(0.7)
+                .font(.system(size: 10.5, weight: .bold))
+                .foregroundStyle(Color.vermiglio)
+                .accessibilityAddTraits(.isHeader)
+            Text(verbatim: riassunto)
+                .font(.system(size: 15))
+                .lineSpacing(5)
+                .foregroundStyle(Color.inchiostro)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .scheda(margine: 16)
+    }
+
+    /// The symbol and the colour of a kind of point. The colours are the ones speakers already have in the app.
+    private static func aspetto(_ tipo: PuntoRecap.Tipo) -> (simbolo: String, tinta: Color) {
+        switch tipo {
+        case .decisione: ("checkmark.seal.fill", Color(.sRGB, red: 0x2F / 255, green: 0x6B / 255, blue: 0x5E / 255))
+        case .compito: ("checklist", Color.vermiglio)
+        case .domanda: ("questionmark", Color(.sRGB, red: 0xB0 / 255, green: 0x7A / 255, blue: 0x1E / 255))
+        case .punto: ("text.alignleft", Color(.sRGB, red: 0x3F / 255, green: 0x62 / 255, blue: 0x70 / 255))
+        }
+    }
+
+    /// One kind of point in a card of its own: a coloured mark, the title, how many, then a line per point.
+    private func sezione(_ tipo: PuntoRecap.Tipo, _ punti: [PuntoRecap]) -> some View {
         let titoli = TitoliRecap.locali
         let titolo = switch tipo {
         case .decisione: titoli.decisioni
         case .compito: titoli.compiti
         case .domanda: titoli.domande
+        case .punto: titoli.punti
         }
-        return HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(verbatim: titolo).textCase(.uppercase).tracking(0.5)
-            Text(verbatim: "\(quanti)").monospacedDigit().fontWeight(.regular)
+        let aspetto = Self.aspetto(tipo)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 9) {
+                Image(systemName: aspetto.simbolo)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(aspetto.tinta)
+                    .frame(width: 24, height: 24)
+                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(aspetto.tinta.opacity(0.14)))
+                    .accessibilityHidden(true)
+                Text(verbatim: titolo).font(.system(size: 14, weight: .bold)).foregroundStyle(Color.inchiostro)
+                Text(verbatim: "\(punti.count)")
+                    .font(.system(size: 12, weight: .medium)).monospacedDigit().foregroundStyle(Color.grigio)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 13)
+            .padding(.bottom, 7)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            ForEach(Array(punti.enumerated()), id: \.element.id) { n, punto in
+                if n > 0 { Rectangle().fill(Color.filo).frame(height: 1).padding(.leading, 14) }
+                RigaPunto(minuto: Self.minuto(punto.secondi), frase: frase(punto),
+                          ascolta: { ascolta(punto.secondi) },
+                          togli: {
+                              let id = riunione.id
+                              Task { await porte.coordinatore.togli(punto: punto.id, da: id) }
+                          })
+            }
         }
-        .font(.system(size: 11, weight: .semibold))
-        .foregroundStyle(Color.grigio)
-        .padding(.horizontal, 12)
-        .padding(.top, 16)
-        .padding(.bottom, 4)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
+        .padding(.bottom, 5)
+        .scheda(margine: 0)
     }
 
     /// The text of a point, with the owner of a task in front and the doubt at the end.
     private func frase(_ punto: PuntoRecap) -> AttributedString {
         var frase = AttributedString()
         if punto.tipo == .compito, let chi = punto.chi, !chi.isEmpty {
-            var nome = AttributedString(chi.nomeMostrato + " ")
-            nome.font = Font.system(size: 13.5, weight: .bold)
+            var nome = AttributedString(chi.nomeMostrato + "  ")
+            nome.font = Font.system(size: 14, weight: .bold)
             nome.foregroundColor = colore(chi)
             frase += nome
         }
@@ -339,10 +409,10 @@ struct VistaRecap: View {
             switch pronto {
             case .mac:
                 titolo("Nessun recap, per ora")
-                riga("Decisioni, cose da fare e domande aperte, ognuna con il suo minuto. Lo scrive un modello su questo Mac: niente esce da qui.")
-                Button("Riassumi".loc) { porte.coordinatore.chiedi(riunione.id) }
+                riga("Un riassunto, i punti chiave, le decisioni e le cose da fare, ognuno con il suo minuto. Lo scrive un modello su questo Mac: niente esce da qui.")
+                Button("Scrivi il recap".loc) { porte.coordinatore.chiedi(riunione.id) }
                     .buttonStyle(PulsantePieno())
-                    .accessibilityLabel("Riassumi".loc)
+                    .accessibilityLabel("Scrivi il recap".loc)
                     .padding(.top, 10)
             case .senzaModello:
                 riga("Il modello del recap non è ancora su questo Mac.")
@@ -386,25 +456,29 @@ private struct RigaPunto: View {
     var body: some View {
         let accesa = sopra && attiva
         Button(action: ascolta) {
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
-                Text(verbatim: minuto)
-                    .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-                    .foregroundStyle(Color.grigio)
-                    .frame(width: 58, alignment: .leading)
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                // The minute as a small play button: it says what a click on the row does.
+                HStack(spacing: 4) {
+                    Image(systemName: "play.fill").font(.system(size: 7))
+                    Text(verbatim: minuto).font(.system(size: 11.5, weight: .medium)).monospacedDigit()
+                }
+                .foregroundStyle(accesa ? Color.vermiglio : Color.grigio)
+                .padding(.horizontal, 8)
+                .frame(minWidth: 62, minHeight: 22)
+                .background(Capsule().fill(accesa ? Color.vermiglio.opacity(0.12) : Color.inchiostro.opacity(0.055)))
                 Text(frase)
-                    .font(.system(size: 13.5))
+                    .font(.system(size: 14))
                     .foregroundStyle(Color.inchiostro)
-                    .lineSpacing(3)
+                    .lineSpacing(3.5)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.leading, 12)
+            .padding(.leading, 14)
             // Room for the ✕, always: the text must not move under the pointer.
-            .padding(.trailing, 34)
-            .padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.inchiostro.opacity(accesa ? 0.05 : 0)))
+            .padding(.trailing, 36)
+            .padding(.vertical, 9)
+            .background(Color.inchiostro.opacity(accesa ? 0.03 : 0))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -425,7 +499,7 @@ private struct RigaPunto: View {
                 .pointerStyle(.link)
                 .help("Togli questo punto".loc)
                 .accessibilityLabel("Togli questo punto".loc)
-                .padding(.trailing, 7)
+                .padding(.trailing, 9)
             }
         }
         .onHover { sopra = $0 }

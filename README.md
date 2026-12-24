@@ -70,7 +70,7 @@ There are a lot of dictation apps and a lot of meeting notetakers. These are the
 
 These are good apps, and some do things Staysaid does not: Windows and phone versions, team sharing, summaries written by large models in the cloud. What Staysaid gives you is everything on the paid tiers that matters for one person on a Mac (unlimited dictation, unlimited meetings, speakers remembered from one meeting to the next, the audio to check every line) with nothing to pay and nothing uploaded.
 
-The trade-off: Staysaid runs only on a Mac with Apple Silicon, and its recap is a draft. A small model on your Mac lists decisions, to-dos and open questions, and it makes mistakes a large cloud model would not. For a polished summary, hand the transcript to the assistant you already use.
+The trade-off: Staysaid runs only on a Mac with Apple Silicon, and its recap is a draft. A small model on your Mac writes the key points, the decisions and the to-dos, and it makes mistakes a large cloud model would not. For a polished summary, hand the transcript to the assistant you already use.
 
 <p align="center">
   <img src="docs/opening.gif" width="720" alt="Staysaid's opening animation: three voice lines become the S mark">
@@ -131,14 +131,14 @@ Optional, and off until you turn it on.
 
 ### Recap
 
-<img src="docs/recap.png" alt="The recap of a meeting: a short summary, then the decisions, the to-dos with who owns them and the open questions, each with its minute">
+<img src="docs/recap.png" alt="The recap of a meeting: a short summary, then the key points, the decisions, the to-dos with who owns them and the open questions, each with its minute">
 
-Optional, and off until you turn it on in Settings, Meetings.
+Optional, and off until you turn it on in Settings, Recap.
 
-- **Decisions, to-dos, open questions.** A model on your Mac lists them, each with its minute. Click a point and you hear that moment.
+- **Key points, decisions, to-dos, open questions.** A model on your Mac writes them in its own words, each with its minute. Click a point and you hear that moment. A switch for each part decides what the recap shows.
 - **On your Mac.** Pick one of two models (2.7 GB or 5 GB to download). The model loads only while it writes, never during a recording or a transcription, and quits when it is done.
 - **Or your assistant writes it.** Claude, Cursor and the others connected to Staysaid can save the recap of a meeting into the app.
-- **It is a draft.** On five scripted test meetings it found about 85 facts out of 100 and named the wrong person for about one task in seven. A point Staysaid could not tie to what was said is marked "to check", and you can remove any point or write the recap again.
+- **It is a draft.** On a scripted 25-minute meeting written to sound like real talk, with broken sentences, small talk and changes of mind, it found 12 of the 15 to-dos, each with the right person, and 2 of the 5 decisions. It also wrote one decision the wrong way round and kept a to-do the meeting had dropped. A point Staysaid could not tie to what was said is marked "to check", and you can remove any point or write the recap again.
 
 ### Getting it out
 
@@ -193,7 +193,7 @@ Measured on a MacBook with an M5 chip and 24 GB of memory, macOS 27.2. The audio
 
 The model is the heavy part. While it is loaded it takes about 2.3 GB of memory that Activity Monitor does not list under Staysaid, because the system holds it for the GPU. Staysaid loads it when you start dictating and keeps it for ten minutes after your last dictation (one minute or one hour if you prefer, in Settings, Advanced). When the Mac runs short on memory it gives the model back within half a minute. A meeting is transcribed after it ends, so the model is not working during your call.
 
-The recap is heavier, which is why it is off until you ask for it. Its model is a separate download (2.7 GB, or 5 GB for the larger one) and takes 3.4 or 5.3 GB of memory while it writes. It runs in its own process, waits until nothing is being recorded or transcribed, and quits as soon as the recap is saved: an hour of meeting takes about one minute with the lighter model and two with the larger. These numbers come from the same Mac with 24 GB; the recap has not been measured on a Mac with 8 GB.
+The recap is heavier, which is why it is off until you ask for it. Its model is a separate download (2.7 GB, or 5 GB for the larger one) and takes 3.4 or 5.3 GB of memory while it writes. It runs in its own process, waits until nothing is being recorded or transcribed, and quits as soon as the recap is saved: an hour of meeting takes about six minutes with the larger model, and less with the lighter one. These numbers come from the same Mac with 24 GB; the recap has not been measured on a Mac with 8 GB.
 
 ## Install
 

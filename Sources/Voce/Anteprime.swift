@@ -21,15 +21,15 @@ enum Anteprime {
         await semina(ambiente)
         // Voice suggestions show up even without the model: the fake voice prints are already on disk.
         ambiente.trascrizione?.calcolatoreImpronte = { ImpronteFinte() }
-        for sezione in ["dettature", "riunioni", "cerca", "dizionario", "parola", "rapidi", "impostazioni", "aiuto", "avanzate", "lettore", "recap", "correggi", "voci", "revisione"] {
+        for sezione in ["dettature", "riunioni", "cerca", "dizionario", "parola", "rapidi", "impostazioni", "impostazioni-recap", "aiuto", "avanzate", "lettore", "recap", "correggi", "voci", "revisione"] {
             apreRecap = sezione == "recap"
             await scatta(FinestraVoce(ambiente: ambiente, apri: sezione), nome: "finestra-\(sezione)", in: cartella)
-            apreRecap = false
-            // The settings pages are longer than the window: a tall shot shows them whole.
-            if ["impostazioni", "avanzate", "voci"].contains(sezione) {
+            // The settings pages and the recap are longer than the window: a tall shot shows them whole.
+            if ["impostazioni", "impostazioni-recap", "avanzate", "voci", "recap"].contains(sezione) {
                 await scatta(FinestraVoce(ambiente: ambiente, apri: sezione), nome: "finestra-\(sezione)-intera", in: cartella,
                              misura: NSSize(width: 980, height: 1_240))
             }
+            apreRecap = false
         }
         let preparazione = Preparazione(modelli: Ambiente.modelliRemoti)
         for (passo, fase) in (0...9).map({ (0, $0) }) + [(1, 9), (2, 9), (3, 9), (4, 9), (5, 9), (6, 9)] {
@@ -121,6 +121,9 @@ enum Anteprime {
                 punto(.compito, "Check the written confirmation before the client is told", chi: "Persona 3", riga: 3, daControllare: true),
                 punto(.compito, "Get the supplier's written confirmation in today", chi: "Sara", riga: 4),
                 punto(.domanda, "Tell the client today, or wait until tomorrow?", riga: 3),
+                punto(.punto, "The supplier confirmed the delivery date, so the schedule holds.", riga: 1),
+                punto(.punto, "Someone would rather wait for the written confirmation before telling the client.", riga: 3),
+                punto(.punto, "The numbers for the quarter come after the delivery schedule.", riga: 0),
             ],
             riassunto: "The supplier confirmed the date, so delivery stays on the twentieth. The written confirmation arrives today, then the numbers for the quarter.",
             impronta: RecapRiunione.impronta(di: testo))

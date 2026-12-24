@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.25.1
+- The recap is rewritten. It now has key points: the conclusions, the figures and the problems of the discussion, in the model's own words. In 0.25.0 a real meeting often came back as a list of open questions copied from the transcript.
+- To-dos, decisions and open questions get a reading of their own, so a long discussion no longer hides them. A recap takes longer to write: about six minutes for an hour of meeting with the larger model.
+- The recap has its own page in Settings, with a switch for each part: summary, key points, decisions, to-dos, open questions.
+- In a meeting the Transcript and Recap tabs are easier to see, "Write the recap" sits next to them, and the recap is laid out in sections.
+- Assistants connected through the MCP server can save key points too.
+
 ## 0.25.0
 - Meeting recap, off by default. Turn it on in Settings, Meetings, and Staysaid lists the decisions, the to-dos and the open questions of a meeting, each with its minute. Click a point to hear that moment.
 - A model on your Mac writes it: choose between two (2.7 GB or 5 GB to download), on request or after every meeting. The model is loaded only while it writes, never while a meeting is being recorded or transcribed, and quits when it is done.

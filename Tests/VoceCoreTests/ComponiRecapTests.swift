@@ -70,17 +70,44 @@ import VoceCore
 
     @Test func domandaInItaliano() throws {
         let pezzo = festa
-        let domanda = ComponiRecap.domanda(pezzo: pezzo, parte: 2, di: 3, nomi: ["Marta", "Luca"], lingua: .italiano)
+        let domanda = ComponiRecap.domanda(pezzo: pezzo, parte: 2, di: 3, nomi: ["Marta", "Luca"], lingua: .italiano, cerca: .esiti)
 
         #expect(domanda.richiesta.contains("[\(pezzo[0].id)] Marta: \(pezzo[0].testo)"))
         #expect(domanda.richiesta.contains("Qui sotto c'è la parte 2 di 3"))
-        #expect(domanda.sistema.hasPrefix("Estrai fatti"))
-        #expect(domanda.massimo == 2000)
-        #expect(try schema(domanda, elenco: "punti", chi: "chi") == ["Luca", "Marta", "nessuno"])
-        try ordine(domanda, ["\"tipo\":{", "\"testo\":{", "\"chi\":{", "\"riga\":{"])
+        #expect(domanda.sistema.hasPrefix("Scrivi il verbale"))
+        #expect(domanda.massimo == 1500)
+        #expect(try schema(domanda, elenco: "compiti", chi: "chi") == ["Luca", "Marta", "nessuno"])
+        try ordine(domanda, ["\"compiti\":{", "\"testo\":{", "\"chi\":{", "\"riga\":{", "\"decisioni\":{", "\"domande\":{"])
     }
 
-    /// The model writes the fields in the schema's order: kind and sentence come before person and line.
+    @Test func domandaDeiPuntiChiave() throws {
+        let italiano = ComponiRecap.domanda(pezzo: festa, parte: 1, di: 1, nomi: ["Marta", "Luca"], lingua: .italiano, cerca: .punti)
+        let inglese = ComponiRecap.domanda(pezzo: festa, parte: 1, di: 1, nomi: ["Marta", "Luca"], lingua: .inglese, cerca: .punti)
+
+        #expect(italiano.richiesta.contains("Qui sotto c'è il testo della trascrizione"))
+        #expect(italiano.richiesta.contains("al massimo 6 per questa parte"))
+        #expect(!italiano.richiesta.contains("{massimo}"))
+        #expect(inglese.richiesta.contains("at most 6 for this part"))
+        // Nobody owns a key point: the schema has no person to pick.
+        let scritto = String(decoding: try #require(italiano.schema), as: UTF8.self)
+        #expect(!scritto.contains("enum"))
+        try ordine(italiano, ["\"punti\":{", "\"testo\":{", "\"riga\":{"])
+        try ordine(inglese, ["\"points\":{", "\"text\":{", "\"line\":{"])
+    }
+
+    /// Every request that wants JSON shows the JSON it wants: without it the model thinks aloud and answers nothing.
+    @Test func ogniRichiestaMostraIlSuoJSON() throws {
+        for lingua in [LinguaRecap.italiano, .inglese] {
+            for cerca in ComponiRecap.Cerca.allCases {
+                let domanda = ComponiRecap.domanda(pezzo: festa, parte: 1, di: 1, nomi: ["Marta"], lingua: lingua, cerca: cerca)
+                #expect(domanda.richiesta.contains("{\""))
+                #expect(!domanda.richiesta.contains("{{"))
+                #expect(!domanda.richiesta.contains("{parte}"))
+            }
+        }
+    }
+
+    /// The model writes lists and fields in the schema's order: tasks first, and the sentence before person and line.
     private func ordine(_ domanda: DomandaRecap, _ chiavi: [String]) throws {
         let scritto = String(decoding: try #require(domanda.schema), as: UTF8.self)
         let posti = try chiavi.map { try #require(scritto.range(of: $0)).lowerBound }
@@ -88,11 +115,11 @@ import VoceCore
     }
 
     @Test func domandaInInglese() throws {
-        let domanda = ComponiRecap.domanda(pezzo: festa, parte: 1, di: 1, nomi: ["Marta", "Luca"], lingua: .inglese)
+        let domanda = ComponiRecap.domanda(pezzo: festa, parte: 1, di: 1, nomi: ["Marta", "Luca"], lingua: .inglese, cerca: .esiti)
 
         #expect(domanda.richiesta.contains("Below is the whole of a meeting transcript"))
-        #expect(try schema(domanda, elenco: "points", chi: "who") == ["Luca", "Marta", "nobody"])
-        try ordine(domanda, ["\"type\":{", "\"text\":{", "\"who\":{", "\"line\":{"])
+        #expect(try schema(domanda, elenco: "tasks", chi: "who") == ["Luca", "Marta", "nobody"])
+        try ordine(domanda, ["\"tasks\":{", "\"text\":{", "\"who\":{", "\"line\":{", "\"decisions\":{", "\"questions\":{"])
     }
 
     // MARK: answers
@@ -173,6 +200,35 @@ import VoceCore
         #expect(ComponiRecap.punti(dalla: #"{"punti":[]}"#, pezzo: festa, lingua: .italiano) == [])
     }
 
+    /// One list a kind: the kind of an entry is the list it sits in.
+    @Test func puntiDaElenchiPerTipo() {
+        let risposta = #"{"compiti":[{"testo":"Chiamare la tipografia entro venerdì.","chi":"Marta","riga":2}],"#
+            + #""decisioni":[{"testo":"Il volantino si stampa in trecento copie.","riga":1}],"domande":[]}"#
+        let punti = ComponiRecap.punti(dalla: risposta, pezzo: festa, lingua: .italiano)
+
+        #expect(punti.map(\.tipo) == [.compito, .decisione])
+        #expect(punti.map(\.chi) == ["Marta", nil])
+        #expect(punti.map(\.riga) == [2, 1])
+        #expect(ComponiRecap.siLegge(risposta))
+
+        let chiave = ComponiRecap.punti(dalla: #"{"points":[{"text":"Il volantino esce in trecento copie.","line":1}]}"#,
+                                        pezzo: festa, lingua: .inglese)
+        #expect(chiave.map(\.tipo) == [.punto])
+        #expect(chiave.map(\.riga) == [1])
+    }
+
+    /// Cut in half, an entry still belongs to the last list opened before it.
+    @Test func elenchiPerTipoTagliati() {
+        let risposta = #"{"compiti":[{"testo":"Chiamare la tipografia entro venerdì.","chi":"Marta","riga":2}],"#
+            + #""decisioni":[{"testo":"Il volantino si stampa in trecento copie.","riga":1},{"testo":"La tipogr"#
+        let punti = ComponiRecap.punti(dalla: risposta, pezzo: festa, lingua: .italiano)
+
+        #expect(punti.map(\.tipo) == [.compito, .decisione])
+        #expect(ComponiRecap.siLegge(risposta))
+        #expect(!ComponiRecap.siLegge(#"{"compiti":[{"testo":"Chiam"#))
+        #expect(!ComponiRecap.siLegge(""))
+    }
+
     // MARK: merge and summary
 
     @Test func unisciToglieIDoppioni() {
@@ -194,6 +250,70 @@ import VoceCore
         ])
         #expect(compiti.map(\.riga) == [10, 20])
         #expect(compiti.map(\.chi) == [nil, "Luca"])
+    }
+
+    /// A key point that only says a task or a decision again is dropped; one that says something else stays.
+    @Test func unisciToglieIPuntiCheRipetono() {
+        func punto(_ tipo: PuntoRecap.Tipo, _ testo: String, riga: Int) -> PuntoRecap {
+            PuntoRecap(tipo: tipo, testo: testo, riga: riga, secondi: TimeInterval(riga))
+        }
+        let uniti = ComponiRecap.unisci([
+            punto(.punto, "È stato deciso che la sala grande viene prenotata per sabato sera.", riga: 4),
+            punto(.punto, "L'anno scorso i volantini sono finiti subito.", riga: 2),
+            punto(.decisione, "La sala grande viene prenotata per sabato.", riga: 30),
+            punto(.punto, "L'anno scorso i volantini sono finiti quasi subito.", riga: 40),
+            punto(.domanda, "I volantini dell'anno scorso sono finiti subito?", riga: 41),
+        ])
+
+        #expect(uniti.map(\.tipo) == [.punto, .decisione, .domanda])
+        #expect(uniti.map(\.riga) == [2, 30, 41])
+    }
+
+    // MARK: choice of key points
+
+    private func tanti(_ quanti: Int) -> [PuntoRecap] {
+        [PuntoRecap(tipo: .compito, testo: "Chiamare la tipografia.", chi: "Marta", riga: 0, secondi: 0)]
+            + (1...quanti).map { PuntoRecap(tipo: .punto, testo: "Punto numero \($0).", riga: $0, secondi: TimeInterval($0 * 65)) }
+    }
+
+    @Test func tettoDeiPuntiChiave() {
+        #expect(ComponiRecap.tetto(secondi: 0) == 8)
+        #expect(ComponiRecap.tetto(secondi: 12 * 60) == 8)
+        #expect(ComponiRecap.tetto(secondi: 25 * 60) == 12)
+        #expect(ComponiRecap.tetto(secondi: 90 * 60) == 16)
+    }
+
+    @Test func domandaDellaScelta() throws {
+        #expect(ComponiRecap.domandaScelta(tanti(8), tetto: 8, lingua: .italiano) == nil)
+
+        let domanda = try #require(ComponiRecap.domandaScelta(tanti(9), tetto: 8, lingua: .italiano))
+        #expect(domanda.richiesta.contains("Scegli i 8 punti"))
+        #expect(domanda.richiesta.contains("1 · 01:05 · Punto numero 1."))
+        #expect(domanda.richiesta.contains("9 · 09:45 · Punto numero 9."))
+        // Tasks are not up for choice.
+        #expect(!domanda.richiesta.contains("tipografia"))
+        #expect(domanda.richiesta.contains(#"{"tieni":[1,2,5]}"#))
+        #expect(String(decoding: try #require(domanda.schema), as: UTF8.self).contains(#""tieni":{"type":"array""#))
+
+        let inglese = try #require(ComponiRecap.domandaScelta(tanti(9), tetto: 8, lingua: .inglese))
+        #expect(inglese.richiesta.contains(#"{"keep":[1,2,5]}"#))
+        #expect(String(decoding: try #require(inglese.schema), as: UTF8.self).contains(#""keep":{"type":"array""#))
+    }
+
+    @Test func sceltaDeiPuntiChiave() {
+        let punti = tanti(12)
+
+        let scelti = ComponiRecap.scelti(dalla: #"{"tieni":[2,2,5,7,9,40,0]}"#, tra: punti, tetto: 8)
+        #expect(scelti.map(\.riga) == [0, 2, 5, 7, 9])
+
+        // More than asked: the first ones in the model's order hold.
+        let troppi = ComponiRecap.scelti(dalla: #"{"keep":[12,1,2,3,4,5,6,7,8,9]}"#, tra: punti, tetto: 8)
+        #expect(troppi.map(\.riga) == [0, 1, 2, 3, 4, 5, 6, 7, 12])
+
+        // Too few, or nothing to read: no choice was made and every point stays.
+        #expect(ComponiRecap.scelti(dalla: #"{"tieni":[1,2,3]}"#, tra: punti, tetto: 8) == punti)
+        #expect(ComponiRecap.scelti(dalla: "", tra: punti, tetto: 8) == punti)
+        #expect(ComponiRecap.scelti(dalla: #"{"tieni":"tutti"}"#, tra: punti, tetto: 8) == punti)
     }
 
     @Test func domandaDelRiassunto() {

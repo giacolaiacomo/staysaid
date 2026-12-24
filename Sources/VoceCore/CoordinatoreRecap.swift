@@ -234,24 +234,27 @@ public final class CoordinatoreRecap {
         let nomi = Set(testo.righe.filter { !$0.testo.isEmpty }.compactMap(\.chi)).sorted()
         let conRiassunto = agganci.conRiassunto()
 
+        // Two requests a chunk, then the choice among the key points and the summary.
+        let passi = Double(pezzi.count * ComponiRecap.Cerca.allCases.count + (conRiassunto ? 2 : 1))
+        var fatti = 0.0
         var trovati: [PuntoRecap] = []
         for (i, pezzo) in pezzi.enumerated() {
-            var domanda = ComponiRecap.domanda(pezzo: pezzo, parte: i + 1, di: pezzi.count, nomi: nomi, lingua: lingua)
-            guard var risposta = try await manda(domanda, a: sessione) else { return nil }
-            try Task.checkCancellation()
-            if !ComponiRecap.siLegge(risposta) {
-                // At temperature zero the model would write the same thing again: the second try gets a little freedom.
-                domanda.temperatura = 0.4
-                guard let seconda = try await manda(domanda, a: sessione) else { return nil }
-                try Task.checkCancellation()
-                // Better no recap than an empty one over the recap that was there.
-                guard ComponiRecap.siLegge(seconda) else { throw ErroreRecap.illeggibile }
-                risposta = seconda
+            for cerca in ComponiRecap.Cerca.allCases {
+                let domanda = ComponiRecap.domanda(pezzo: pezzo, parte: i + 1, di: pezzi.count, nomi: nomi, lingua: lingua, cerca: cerca)
+                guard let risposta = try await leggibile(domanda, da: sessione) else { return nil }
+                trovati += ComponiRecap.punti(dalla: risposta, pezzo: pezzo, lingua: lingua)
+                fatti += 1
+                stati[id] = .inCorso(fatti / passi)
             }
-            trovati += ComponiRecap.punti(dalla: risposta, pezzo: pezzo, lingua: lingua)
-            stati[id] = .inCorso(Double(i + 1) / Double(pezzi.count) * (conRiassunto ? 0.9 : 1))
         }
-        let punti = ComponiRecap.unisci(trovati)
+        var punti = ComponiRecap.unisci(trovati)
+        let tetto = ComponiRecap.tetto(secondi: testo.righe.last?.tempo ?? 0)
+        if let domanda = ComponiRecap.domandaScelta(punti, tetto: tetto, lingua: lingua) {
+            guard let risposta = try await manda(domanda, a: sessione) else { return nil }
+            try Task.checkCancellation()
+            punti = ComponiRecap.scelti(dalla: risposta, tra: punti, tetto: tetto)
+        }
+        stati[id] = .inCorso((fatti + 1) / passi)
 
         var riassunto: String?
         if conRiassunto, !punti.isEmpty {
@@ -265,6 +268,21 @@ public final class CoordinatoreRecap {
             }
         }
         return RecapRiunione(autore: autore, punti: punti, riassunto: riassunto, impronta: RecapRiunione.impronta(di: testo))
+    }
+
+    /// An answer that can be read, or nil if the Mac stopped being free. An answer with nothing to read is asked again once.
+    private func leggibile(_ domanda: DomandaRecap, da sessione: any SessioneRecap) async throws -> String? {
+        guard let risposta = try await manda(domanda, a: sessione) else { return nil }
+        try Task.checkCancellation()
+        if ComponiRecap.siLegge(risposta) { return risposta }
+        // At temperature zero the model would write the same thing again: the second try gets a little freedom.
+        var seconda = domanda
+        seconda.temperatura = 0.4
+        guard let ritentata = try await manda(seconda, a: sessione) else { return nil }
+        try Task.checkCancellation()
+        // Better no recap than an empty one over the recap that was there.
+        guard ComponiRecap.siLegge(ritentata) else { throw ErroreRecap.illeggibile }
+        return ritentata
     }
 
     /// The model's answer, or nil if a recording or a transcription began while it was writing: the request is dropped

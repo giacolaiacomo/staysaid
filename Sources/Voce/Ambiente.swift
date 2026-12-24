@@ -606,15 +606,15 @@ enum Scelte {
         set { d.set(newValue, forKey: "recapDopoRiunione") }
     }
 
-    /// The kinds of points shown in a recap: all three unless the person turns one off.
+    /// The kinds of points shown in a recap: all of them unless the person turns one off.
     static var recapTipi: Set<PuntoRecap.Tipo> {
         get { Set(PuntoRecap.Tipo.allCases.filter { d.object(forKey: "recapTipo." + $0.rawValue) as? Bool ?? true }) }
         set { for tipo in PuntoRecap.Tipo.allCases { d.set(newValue.contains(tipo), forKey: "recapTipo." + tipo.rawValue) } }
     }
 
-    /// A few sentences on top of the recap: the freest part, so off unless asked for.
+    /// A few sentences on top of the recap. On unless turned off: on real meetings it is the part people read first.
     static var recapRiassunto: Bool {
-        get { d.bool(forKey: "recapRiassunto") }
+        get { d.object(forKey: "recapRiassunto") as? Bool ?? true }
         set { d.set(newValue, forKey: "recapRiassunto") }
     }
 }

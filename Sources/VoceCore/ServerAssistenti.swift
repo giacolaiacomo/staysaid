@@ -93,12 +93,13 @@ public struct ServerAssistenti: Sendable {
             "query": ["type": "string", "description": "A word or a short phrase as it was said."],
             "limit": ["type": "integer", "description": "How many lines at most, 40 by default."],
         ], richiesti: ["query"]),
-        strumento("save_recap", "Save the recap of one meeting in Staysaid: decisions, tasks and open questions, each with the time it was said. It replaces the recap the meeting already has. Read the transcript with read_meeting first and use its timestamps.", campiRecap,
+        strumento("save_recap", "Save the recap of one meeting in Staysaid: key points, decisions, tasks and open questions, each with the time it was said. It replaces the recap the meeting already has. Read the transcript with read_meeting first and use its timestamps.", campiRecap,
                   richiesti: ["meeting", "points"], annotazioni: ["readOnlyHint": false, "destructiveHint": false, "idempotentHint": true]),
     ] }
 
     private static var campiRecap: [String: Any] {
-        let tipo: [String: Any] = ["type": "string", "enum": ["decision", "task", "question"], "description": "What the point is."]
+        let tipo: [String: Any] = ["type": "string", "enum": ["point", "decision", "task", "question"],
+                                    "description": "What the point is. point: a key point of the discussion (a conclusion, a figure, a problem, a proposal)."]
         let punto: [String: Any] = [
             "type": "object",
             "properties": [
@@ -231,7 +232,8 @@ public struct ServerAssistenti: Sendable {
             case "decision": tipo = .decisione
             case "task": tipo = .compito
             case "question": tipo = .domanda
-            default: throw Rifiuto(frase: dove + "type must be decision, task or question.")
+            case "point": tipo = .punto
+            default: throw Rifiuto(frase: dove + "type must be point, decision, task or question.")
             }
             guard let testo = try frase(campi["text"], dove + "text", massimo: massimoTesto) else { throw Rifiuto(frase: dove + "text is empty.") }
             guard let secondi = (campi["time"] as? String).flatMap({ Self.secondi($0) }) else {

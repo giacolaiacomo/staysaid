@@ -339,7 +339,23 @@ struct LettoreRiunione: View {
             }
 
             // Same left margin as the lines of the transcript.
-            if conSelettore { SelettoreLettore(modo: $modo).padding(.leading, 12) }
+            if conSelettore {
+                HStack(spacing: 12) {
+                    SelettoreLettore(modo: $modo, haRecap: haRecap)
+                    Spacer(minLength: 0)
+                    // The one thing still to do on a meeting without a recap, said out loud next to the transcript.
+                    if let porte, modo == .testo, !haRecap, scriveQui, Scelte.recap, porte.coordinatore.stato(riunione.id) == .fermo {
+                        Button {
+                            porte.coordinatore.chiedi(riunione.id)
+                            modo = .recap
+                        } label: {
+                            Label("Scrivi il recap".loc, systemImage: "list.bullet.clipboard")
+                        }
+                        .buttonStyle(PulsantePieno(basso: true))
+                    }
+                }
+                .padding(.leading, 12)
+            }
 
             if suRecap, let porte {
                 VistaRecap(riunione: riunione, testo: testo, porte: porte,

@@ -48,6 +48,9 @@ private actor Aperture {
 
     """
 
+    /// The answer to a request that finds nothing.
+    private static let niente = #"{"punti":[]}"#
+
     private func cartella() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -96,7 +99,7 @@ private actor Aperture {
 
     @Test @MainActor func ilSecondoTentativoPuoRiuscire() async throws {
         let dove = try cartella()
-        let coordinatore = coordinatore(in: dove, aperture: Aperture([SessioneInFila(["non lo so", buona])]))
+        let coordinatore = coordinatore(in: dove, aperture: Aperture([SessioneInFila(["non lo so", buona, Self.niente])]))
         let id = UUID()
         coordinatore.chiedi(id)
         await coordinatore.attendi()
@@ -107,7 +110,7 @@ private actor Aperture {
 
     @Test @MainActor func unElencoVuotoEUnRecapValido() async throws {
         let dove = try cartella()
-        let coordinatore = coordinatore(in: dove, aperture: Aperture([SessioneInFila(["{\"punti\":[]}"])]))
+        let coordinatore = coordinatore(in: dove, aperture: Aperture([SessioneInFila([Self.niente, Self.niente])]))
         let id = UUID()
         coordinatore.chiedi(id)
         await coordinatore.attendi()
@@ -121,7 +124,7 @@ private actor Aperture {
         let interruttore = Interruttore()
         // The first model never answers: the recording starts as soon as it has been asked.
         let prima = SessioneInFila([nil]) { await MainActor.run { interruttore.libero = false } }
-        let seconda = SessioneInFila([buona])
+        let seconda = SessioneInFila([buona, Self.niente])
         let coordinatore = coordinatore(in: dove, aperture: Aperture([prima, seconda])) { interruttore.libero }
         let id = UUID()
         coordinatore.chiedi(id)
