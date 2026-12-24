@@ -5,7 +5,7 @@
 # Staysaid
 
 **Talk instead of typing. Keep every meeting, word for word.**<br>
-Dictation in any app and meeting transcripts with who said what.<br>
+Dictation in any app, meeting transcripts with who said what, and a recap of each meeting.<br>
 Free, open source, and nothing you say leaves your Mac.
 
 <a href="https://github.com/giacolaiacomo/staysaid/releases/latest/download/Staysaid.dmg"><img src="docs/download.svg" width="280" height="60" alt="Download for macOS"></a>
@@ -31,13 +31,15 @@ Free, open source, and nothing you say leaves your Mac.
 </p>
 <p align="center"><sub>Images use made-up demo data.</sub></p>
 
-Staysaid lives in the menu bar and does two things.
+Staysaid lives in the menu bar and does three things.
 
 **Dictation.** Tap a key, talk, tap again: the text lands where your cursor is, in any app, without the "ehm".
 
 **Meetings.** When a call starts, Staysaid asks whether to record it. Afterwards you get the transcript with one line per speaker, and you can listen back with the text following the audio word by word.
 
-Both run on your Mac with [Cohere Transcribe 2](https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf).
+**Recap.** Turn it on and a meeting also gets a short summary, its key points, the decisions and the to-dos with who owns them. Each one carries its minute: click it and you hear that moment.
+
+Dictation and transcripts run on your Mac with [Cohere Transcribe 2](https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf).
 
 ## Why Staysaid
 
@@ -49,6 +51,7 @@ There are a lot of dictation apps and a lot of meeting notetakers. These are the
 - **No bot joins your call.** Staysaid records on your Mac, asks before it starts, and stops recording your microphone while you are muted.
 - **It keeps the audio, so you can check.** Every line of a transcript can be played back. When you quote someone, you can send the audio of that sentence with it.
 - **It remembers voices.** Name a person once. When the same voice turns up in another meeting, Staysaid suggests the name, plays you a sentence, and you say yes or no. The voice prints never leave your Mac.
+- **The recap shows where it comes from.** A small model on your Mac writes it, so it is a draft. The minute next to each point is how you check it: one click and you hear what was said.
 - **Your meetings are files.** Each transcript is a Markdown file in a folder you choose. Claude, Cursor and other assistants can read them through an MCP server.
 
 ### How it compares
